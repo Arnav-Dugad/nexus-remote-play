@@ -6,6 +6,7 @@ import { SignInPanel } from '../components/SignIn'
 import { fmt, Modal } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { consoleTypeLabel, orderedConsoles, powerLabel, useStore } from '../lib/store'
+import { runningOn, useNowPlaying } from '../lib/xbl'
 
 export function ConsolesScreen() {
   const s = useStore()
@@ -81,6 +82,7 @@ function ConsoleCard({ c, i }: { c: ConsoleInfo; i: number }) {
   const p = powerLabel(c.powerState)
   const fav = s.settings.favoriteConsoleId === c.serverId
   const last = s.history.find((h) => h.consoleId === c.serverId)
+  const running = runningOn(c, useNowPlaying(s.account.signedIn).data, s.consoles)
   const usedPct = c.storage?.total ? Math.round(((c.storage.total - (c.storage.free ?? 0)) / c.storage.total) * 100) : null
 
   const power = async (cmd: PowerCommand) => {
@@ -121,6 +123,12 @@ function ConsoleCard({ c, i }: { c: ConsoleInfo; i: number }) {
             {consoleTypeLabel(c.consoleType)}
             {last ? ` · played ${fmt.ago(last.startedAt)}` : ''}
           </span>
+          {running && (
+            <span className="console-running">
+              <i className="np-live" aria-hidden /> Playing <b>{running.name}</b>
+              {running.detail ? <span className="muted"> · {running.detail}</span> : null}
+            </span>
+          )}
         </div>
         {usedPct !== null && (
           <div className="col" style={{ gap: 6 }}>

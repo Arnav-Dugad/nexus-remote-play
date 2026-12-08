@@ -4988,3 +4988,22 @@ html[data-reduced-motion='true'] .osk-caret {
   font-size: 11px;
   color: var(--text-3);
 }
+
+/* Consoles: what each console is running right now */
+.console-running {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.console-running b {
+  color: var(--text-1);
+}
+.console-running .np-live {
+  flex: none;
+}

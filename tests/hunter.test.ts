@@ -197,3 +197,19 @@ describe('game features', async () => {
     expect(parseFeatures(null)).toEqual([])
   })
 })
+
+describe('which console is running what', async () => {
+  const { runningOn } = await import('../src/renderer/src/lib/xbl')
+  const np = [{ titleId: '1', name: 'Game', family: 'series' as const }]
+  const sx = { consoleType: 'XboxSeriesX', powerState: 'On' }
+  const one = { consoleType: 'XboxOneS', powerState: 'On' }
+  it('maps presence to the one switched-on console of that family', () => {
+    expect(runningOn(sx, np, [sx, one])?.name).toBe('Game')
+    expect(runningOn(one, np, [sx, one])).toBeNull()
+  })
+  it('says nothing when two consoles of the family are on, or the console is asleep', () => {
+    const ss = { consoleType: 'XboxSeriesS', powerState: 'On' }
+    expect(runningOn(sx, np, [sx, ss])).toBeNull()
+    expect(runningOn({ ...sx, powerState: 'ConnectedStandby' }, np, [sx])).toBeNull()
+  })
+})

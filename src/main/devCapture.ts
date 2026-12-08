@@ -746,6 +746,18 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'realpages') {
+    // Real account (data copy): screenshots of the pages not covered elsewhere.
+    await wait(3000)
+    await clickText('button', 'Got it')
+    for (const tab of ['Consoles', 'Network', 'Captures', 'Keyboard']) {
+      await clickText('.tab', tab)
+      await wait(3500)
+      await shot(`rp-${tab.toLowerCase()}`)
+    }
+    app.quit()
+    return
+  }
   if (only === 'realhunter') {
     // Read-only, real account: time to first game tile (cold vs cached start), now-playing card,
     // achievement hunter ordering checked against the achievements service.

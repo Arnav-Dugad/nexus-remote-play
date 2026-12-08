@@ -12,7 +12,7 @@ import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
 import { focusFriend } from '../lib/friends'
 import { renderSessionCard, saveCard } from '../lib/shareCard'
-import { sameFamily, useFriends, useNowPlaying, useRecentTitles } from '../lib/xbl'
+import { runningOn, useFriends, useNowPlaying, useRecentTitles } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
@@ -46,10 +46,8 @@ export function HomeScreen() {
   const recentTitles = useRecentTitles(account.signedIn).data
   const running = useMemo<TitleInfo | null>(() => {
     if (!primary || primary.powerState !== 'On') return null
-    const np = nowPlaying?.find((n) => sameFamily(primary.consoleType, n.family))
+    const np = runningOn(primary, nowPlaying, consoles)
     if (!np) return null
-    // With two consoles of the same family switched on, presence cannot say which one it is.
-    if (consoles.filter((x) => x.powerState === 'On' && sameFamily(x.consoleType, np.family)).length > 1) return null
     const known = recentTitles?.find((t) => t.titleId === np.titleId)
     return { ...(known ?? { titleId: np.titleId, name: np.name, devices: [] }), name: known?.name ?? np.name, detail: np.detail } as TitleInfo & { detail?: string }
   }, [primary, consoles, nowPlaying, recentTitles])

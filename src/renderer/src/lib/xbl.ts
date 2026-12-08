@@ -20,3 +20,14 @@ export async function loadAchievements(titleId: string): Promise<AchievementSumm
   return peek<AchievementSummary>(`ach.${titleId}`)
 }
 export const cachedAchievements = (titleId: string) => peek<AchievementSummary>(`ach.${titleId}`)
+
+/**
+ * What a console is running, from the player's presence. Presence names the console family only,
+ * so with two switched-on consoles of the same family the answer is unknown (null).
+ */
+export function runningOn(c: { consoleType: string; powerState: string }, now: NowPlaying[] | undefined, consoles: { consoleType: string; powerState: string }[]): NowPlaying | null {
+  if (c.powerState !== 'On' || !now?.length) return null
+  const np = now.find((n) => sameFamily(c.consoleType, n.family))
+  if (!np) return null
+  return consoles.filter((x) => x.powerState === 'On' && sameFamily(x.consoleType, np.family)).length > 1 ? null : np
+}

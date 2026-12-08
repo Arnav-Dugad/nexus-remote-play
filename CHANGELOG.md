@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.54.0 (2026-12-08)
+
+- **Consoles** shows what each console is running right now, with the game's own status line (for example "Minecraft · Playing in Survival Mode"). When two switched-on consoles are the same model family, Xbox Live can't tell which is which, so nothing is guessed.
+
 ## 0.53.0 (2026-12-08)
 
 **Keep running in the background** (Settings › General, off by default)
