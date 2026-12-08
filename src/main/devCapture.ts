@@ -365,6 +365,26 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'tilt') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '9.9.9' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    const zoom = win.webContents.getZoomFactor()
+    const r = await js(`(() => { const b = document.querySelectorAll('.game .art')[2].getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } })()`)
+    for (let k = 0; k <= 6; k++) {
+      await win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round((r.x + r.w * (0.2 + k * 0.1)) * zoom), y: Math.round((r.y + r.h * 0.25) * zoom) })
+      await wait(40)
+    }
+    await wait(150)
+    await shot('tilt-01')
+    const state = await js(`(() => { const el = document.querySelectorAll('.game .art')[2]; return { tilting: el.classList.contains('tilting'), transform: getComputedStyle(el).transform } })()`)
+    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 20, y: 300 })
+    await wait(300)
+    const after = await js(`document.querySelectorAll('.game .art')[2].classList.contains('tilting')`)
+    fs.writeFileSync(path.join(outDir, 'tilt.json'), JSON.stringify({ state, after }))
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0 (2026-12-08)
+
+**Feels like a console**
+- **Gliding focus**: when you move around with a controller or the keyboard, one bright outline springs smoothly from item to item, like the Xbox dashboard, instead of jumping.
+- **3D tilt**: game art, library tiles, the Home tiles, screenshots and captures lean gently toward your mouse with a soft light sheen.
+- Both switch off with Reduce motion; tilt follows a mouse only, never touch or a controller.
+
 ## 0.33.0 (2026-12-08)
 
 **Game Network Mode** (on by default; Settings › General or the stream's Stream settings panel)

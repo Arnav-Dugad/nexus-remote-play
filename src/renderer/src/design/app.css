@@ -3984,3 +3984,72 @@ html[data-reduced-motion='true'] .ambience img {
 .lat-list b {
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Gliding focus (controller / keyboard) and 3D tilt (mouse)
+   --------------------------------------------------------------------------------------------- */
+.focus-glider {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10000;
+  pointer-events: none;
+  opacity: 0;
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 6px rgba(255, 255, 255, 0.1),
+    0 0 28px rgba(255, 255, 255, 0.22);
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.4, 0.5, 1),
+    width 260ms cubic-bezier(0.34, 1.4, 0.5, 1),
+    height 260ms cubic-bezier(0.34, 1.4, 0.5, 1),
+    border-radius 200ms ease,
+    opacity 160ms ease;
+  will-change: transform, width, height;
+}
+/* While the glider shows focus, the per-control outlines step aside. */
+html[data-glider='on'] *:focus,
+html[data-glider='on'] *:focus-visible {
+  outline: none !important;
+}
+html[data-glider='on'][data-input='pad'] *:focus {
+  box-shadow: none !important;
+}
+html[data-reduced-motion='true'] .focus-glider {
+  transition: opacity 120ms ease;
+}
+.tile,
+.game .art,
+.lib-art,
+.capture,
+.game-shot,
+.closest-card {
+  position: relative;
+}
+.lib-art,
+.game-shot {
+  overflow: hidden;
+}
+.tilting {
+  transform: var(--tilt) !important;
+  transition: transform 90ms linear !important;
+  z-index: 2;
+}
+.tile::after,
+.game .art::after,
+.lib-art::after,
+.capture::after,
+.game-shot::after,
+.closest-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.16), transparent 45%);
+}
+.tilting::after {
+  opacity: 1;
+}

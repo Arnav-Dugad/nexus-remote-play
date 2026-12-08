@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ButtonHints } from './components/ButtonHints'
 import { ShortcutsDialog } from './components/Shortcuts'
 import { BatteryIndicator } from './components/Batteries'
+import { FocusGlider, useTilt } from './components/Motion'
 import { restoreGameAccent } from './components/GameAmbience'
 
 restoreGameAccent()
@@ -83,6 +84,7 @@ export function App() {
   )
   useGamepadNav(route !== 'stream', handlers)
   const inputMode = useInputMode()
+  useTilt(route !== 'stream')
   // With a controller, a new page starts with its first control focused (there is no pointer to aim).
   useEffect(() => {
     if (inputMode !== 'pad' || immersive) return
@@ -277,6 +279,7 @@ export function App() {
       )}
 
       <CommandPalette />
+      <FocusGlider enabled={route !== 'stream'} />
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
       <WhatsNew />
       {!immersive && <ButtonHints />}
