@@ -16,7 +16,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.10.0: Jump back in tile, copy screenshots, shortcuts sheet, global F11
 - [x] v0.11.0: restart-to-update, weekly play summary, hero drift
 - [x] v0.12.0: audio night mode (verified on real WebRTC loopback audio), WCAG AA text contrast, game tile labels
-- [ ] v0.13.0: further refinements
+- [x] v0.13.0: captures named and filtered by game, local-time file names
+- [ ] v0.14.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

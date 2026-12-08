@@ -237,6 +237,8 @@ export interface CaptureFile {
   modified: number
   /** Served URL (nexus-capture://) for previews. */
   url: string
+  /** The game it was taken in, when known. */
+  game?: string
 }
 
 // ----- Streaming session signaling (main <-> engine) -----

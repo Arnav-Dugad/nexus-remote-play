@@ -23,7 +23,7 @@ const api: NexusApi = {
     onPowerEvent: (cb) => subscribe(IPC.powerEvent, cb),
     relaunch: () => invoke(IPC.relaunch),
     deleteAllData: () => invoke(IPC.deleteAllData),
-    saveScreenshot: (b64) => invoke(IPC.saveScreenshot, b64),
+    saveScreenshot: (b64, title) => invoke(IPC.saveScreenshot, b64, title),
     exportFile: (name, content) => invoke(IPC.exportFile, name, content),
     importFile: () => invoke(IPC.importFile),
     hardware: () => invoke(IPC.hardware),
@@ -55,7 +55,7 @@ const api: NexusApi = {
     remove: (name) => invoke(IPC.capRemove, name),
     reveal: (name) => invoke(IPC.capReveal, name),
     copy: (name) => invoke(IPC.capCopy, name),
-    clipBegin: (ext) => invoke(IPC.clipBegin, ext),
+    clipBegin: (ext, title) => invoke(IPC.clipBegin, ext, title),
     clipChunk: (id, chunk) => ipcRenderer.send(IPC.clipChunk, id, chunk),
     clipEnd: (id) => invoke(IPC.clipEnd, id)
   },

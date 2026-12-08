@@ -340,7 +340,8 @@ function seedDemoScreenshots(): void {
       }
     }
     const png = nativeImage.createFromBitmap(buf, { width: w, height: h }).toPNG()
-    const file = path.join(dir, `Arnav-Xbox-Streaming-2026-12-0${i + 1}-20-00-00.png`)
+    const games = ['Demo Racer', 'Demo Racer', 'Sample Quest', 'Test Arena', 'Demo Racer', 'Arnav Xbox Streaming']
+    const file = path.join(dir, `${games[i]} 2026-12-0${i + 1} 20-00-00.png`)
     fs.writeFileSync(file, png)
     const when = new Date(Date.now() - i * 86_400_000)
     fs.utimesSync(file, when, when)

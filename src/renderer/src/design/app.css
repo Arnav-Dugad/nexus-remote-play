@@ -2658,3 +2658,40 @@ html[data-reduced-motion='true'] .update-ready {
 html[data-reduced-motion='true'] .stage-media {
   animation: none;
 }
+
+/* Captures: filter by game */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -10px 0 -8px;
+}
+.chip-row .chip {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  transition:
+    background var(--t-fast, 120ms) ease,
+    color var(--t-fast, 120ms) ease;
+}
+.chip-row .chip:hover {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+.chip-row .chip.on {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+.capture-meta {
+  max-width: calc(100% - 20px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

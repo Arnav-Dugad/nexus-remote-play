@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
 
 const { XboxAuth } = await import('../src/main/auth/xboxAuth')
 const { XHomeClient, deviceInfoHeader, parseTitles, parseFriends, parseAchievements } = await import('../src/main/xbox/xhome')
-const { isSafeCaptureName } = await import('../src/main/captures')
+const { isSafeCaptureName, safeTitle, captureName, gameOf, localStamp } = await import('../src/main/captures')
 const { fitToDisplays } = await import('../src/main/windowState')
 const { buildSigningPayload, generateSigningKey, signRequest, verifySignatureForTest, windowsTimestamp } = await import('../src/main/auth/signer')
 const { parseNetshWlan } = await import('../src/main/diagnostics')
@@ -349,5 +349,27 @@ describe('achievements', () => {
     expect(s.list[0].icon).toBeUndefined()
     expect(s.list[1].description).toBe('Secret achievement')
     expect(s.list[3].description).toBe('Did it')
+  })
+})
+
+describe('capture names by game', () => {
+  it('keeps titles readable and safe, falls back to the app name', () => {
+    expect(safeTitle('Forza Horizon 5')).toBe('Forza Horizon 5')
+    expect(safeTitle('Pokémon: Legends™ / Arceus')).toBe('Pokemon Legends Arceus')
+    expect(safeTitle('../../etc/passwd')).toBe('etc passwd')
+    expect(safeTitle('ゼルダ')).toBe('')
+    expect(safeTitle(undefined)).toBe('')
+  })
+  it('builds local-time names that pass the guard, avoid collisions and map back to the game', () => {
+    const d = new Date(2026, 11, 8, 14, 3, 22)
+    expect(localStamp(d)).toBe('2026-12-08 14-03-22')
+    const dir = os.tmpdir()
+    const name = captureName(dir, 'Halo: Infinite', 'png', d)
+    expect(name).toBe('Halo Infinite 2026-12-08 14-03-22.png')
+    expect(isSafeCaptureName(name)).toBe(true)
+    expect(gameOf(name)).toBe('Halo Infinite')
+    expect(gameOf('Halo Infinite 2026-12-08 14-03-22-2.mp4')).toBe('Halo Infinite')
+    expect(gameOf(captureName(dir, null, 'mp4', d))).toBeUndefined()
+    expect(gameOf('Arnav-Xbox-Streaming-2026-12-08-08-51-59.mp4')).toBeUndefined()
   })
 })

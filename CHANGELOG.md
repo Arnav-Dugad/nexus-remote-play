@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0 (2026-12-08)
+
+- **Captures are organised by game.** New screenshots and clips are named after the game you were playing (for example `Forza Horizon 5 2026-12-08 14-03-22.png`), and the Captures page has a chip for each game so you can filter to one.
+- Capture file names now use your local time instead of UTC.
+
 ## 0.12.0 (2026-12-08)
 
 - **Night mode** for audio (stream Audio panel or Settings › Audio): evens out loud and quiet sounds, so explosions are quieter and voices clearer. Good for late nights and laptop speakers.

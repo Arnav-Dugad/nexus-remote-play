@@ -16,6 +16,43 @@ export function isSafeCaptureName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,120}\.(png|webm|mp4)$/.test(name) && !name.includes('..')
 }
 
+const APP_PREFIX = 'Arnav Xbox Streaming'
+
+/** Keeps only characters allowed in capture names; non-Latin titles fall back to the app name. */
+export function safeTitle(title: string | undefined | null): string {
+  const t = (title ?? '')
+    .replace(/[\u2122\u00ae\u00a9]/g, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 ._-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[^A-Za-z0-9]+/, '')
+    .trim()
+    .slice(0, 60)
+    .trim()
+  return t.length >= 2 ? t : ''
+}
+
+/** Local-time stamp, e.g. 2026-12-08 14-03-22 (file names match the user's clock). */
+export function localStamp(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`
+}
+
+/** "<Game> 2026-12-08 14-03-22.png", unique in its folder. */
+export function captureName(dir: string, title: string | undefined | null, ext: 'png' | 'mp4' | 'webm', d = new Date()): string {
+  const base = `${safeTitle(title) || APP_PREFIX} ${localStamp(d)}`
+  let name = `${base}.${ext}`
+  for (let i = 2; fs.existsSync(path.join(dir, name)) && i < 100; i++) name = `${base}-${i}.${ext}`
+  return name
+}
+
+/** The game a capture belongs to, from its name; undefined for app-named or older files. */
+export function gameOf(name: string): string | undefined {
+  const m = /^(.+?) \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}(?:-\d+)?\.(png|webm|mp4)$/.exec(name)
+  return m && m[1] !== APP_PREFIX ? m[1] : undefined
+}
+
 const kindOf = (name: string): CaptureFile['kind'] => (name.endsWith('.png') ? 'screenshot' : 'clip')
 const dirOf = (name: string) => (kindOf(name) === 'screenshot' ? screenshotDir() : clipDir())
 
@@ -33,7 +70,7 @@ export function listCaptures(): CaptureFile[] {
       try {
         const st = fs.statSync(path.join(dir, name))
         if (!st.isFile() || st.size === 0) continue
-        out.push({ name, kind: kindOf(name), size: st.size, modified: st.mtimeMs, url: `nexus-capture://file/${encodeURIComponent(name)}` })
+        out.push({ name, kind: kindOf(name), size: st.size, modified: st.mtimeMs, url: `nexus-capture://file/${encodeURIComponent(name)}`, game: gameOf(name) })
       } catch {
         /* vanished */
       }
@@ -82,10 +119,9 @@ export function revealCapture(name: string | null): void {
 const open = new Map<string, { stream: fs.WriteStream; file: string; bytes: number }>()
 const MAX_CLIP_BYTES = 8 * 1024 * 1024 * 1024 // 8 GB safety cap
 
-export function clipBegin(ext: 'mp4' | 'webm'): string {
+export function clipBegin(ext: 'mp4' | 'webm', title?: string | null): string {
   fs.mkdirSync(clipDir(), { recursive: true })
-  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
-  const name = `Arnav-Xbox-Streaming-${stamp}.${ext}`
+  const name = captureName(clipDir(), title, ext)
   const file = path.join(clipDir(), name)
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   open.set(id, { stream: fs.createWriteStream(file), file, bytes: 0 })

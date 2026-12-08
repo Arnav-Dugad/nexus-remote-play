@@ -13,7 +13,7 @@ import { HistoryStore, SecureStore, SettingsStore } from './stores'
 import { Updater } from './updater'
 import { devCapture, installDemoData } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
-import { clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
+import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
 import { parseLaunchAction } from './launchAction'
 
@@ -263,12 +263,11 @@ function registerIpc(): void {
     mlog.info('All local data deleted at user request')
   })
 
-  handle(IPC.saveScreenshot, async (b64: unknown) => {
+  handle(IPC.saveScreenshot, async (b64: unknown, title: unknown) => {
     if (!isStr(b64, 64 * 1024 * 1024)) throw new Error('Invalid screenshot data')
     const dir = screenshotDir()
     fs.mkdirSync(dir, { recursive: true })
-    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
-    const file = path.join(dir, `Arnav-Xbox-Streaming-${stamp}.png`)
+    const file = path.join(dir, captureName(dir, isStr(title, 200) ? title : null, 'png'))
     fs.writeFileSync(file, Buffer.from(b64, 'base64'))
     return file
   })
@@ -337,7 +336,7 @@ function registerIpc(): void {
   handle(IPC.capRemove, (name: unknown) => deleteCapture(String(name)))
   raw(IPC.capCopy, (name: unknown) => (typeof name === 'string' ? copyCapture(name) : false))
   raw(IPC.capReveal, (name: unknown) => revealCapture(typeof name === 'string' ? name : null))
-  raw(IPC.clipBegin, (ext: unknown) => clipBegin(ext === 'mp4' ? 'mp4' : 'webm'))
+  raw(IPC.clipBegin, (ext: unknown, title: unknown) => clipBegin(ext === 'mp4' ? 'mp4' : 'webm', isStr(title, 200) ? title : null))
   ipcMain.on(IPC.clipChunk, (_e, id: unknown, chunk: unknown) => {
     if (typeof id === 'string' && chunk instanceof Uint8Array) clipChunk(id, chunk)
   })

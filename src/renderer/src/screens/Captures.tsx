@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CaptureFile } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { Segmented, fmt } from '../components/ui'
@@ -12,10 +12,17 @@ export function CapturesScreen() {
   const [files, setFiles] = useState<CaptureFile[] | null>(null)
   const [filter, setFilter] = useState<'all' | 'screenshot' | 'clip'>('all')
   const [open, setOpen] = useState<number | null>(null)
+  const [game, setGame] = useState<string | null>(null)
   const load = useCallback(() => void nx().captures.list().then(setFiles), [])
   useEffect(load, [load])
 
-  const shown = (files ?? []).filter((f) => filter === 'all' || f.kind === filter)
+  // Games with captures, most captured first (chips appear once there is more than one).
+  const games = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const f of files ?? []) if (f.game) n.set(f.game, (n.get(f.game) ?? 0) + 1)
+    return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g)
+  }, [files])
+  const shown = (files ?? []).filter((f) => (filter === 'all' || f.kind === filter) && (!game || f.game === game))
   const current = open !== null ? shown[open] : null
 
   const remove = async (f: CaptureFile) => {
@@ -66,6 +73,19 @@ export function CapturesScreen() {
         </div>
       </div>
 
+      {games.length > 1 && (
+        <div className="chip-row" role="group" aria-label="Filter by game">
+          <button className={`chip ${game === null ? 'on' : ''}`} aria-pressed={game === null} onClick={() => setGame(null)}>
+            All games
+          </button>
+          {games.map((g) => (
+            <button key={g} className={`chip ${game === g ? 'on' : ''}`} aria-pressed={game === g} onClick={() => setGame(game === g ? null : g)}>
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+
       {files === null ? (
         <div className="capture-grid">
           {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -81,10 +101,11 @@ export function CapturesScreen() {
       ) : (
         <div className="capture-grid stagger">
           {shown.map((f, i) => (
-            <button key={f.name} className="capture" style={{ ['--i' as string]: Math.min(i, 12) }} onClick={() => setOpen(i)} aria-label={`Open ${f.kind} from ${new Date(f.modified).toLocaleString()}`}>
+            <button key={f.name} className="capture" style={{ ['--i' as string]: Math.min(i, 12) }} onClick={() => setOpen(i)} aria-label={`Open ${f.kind}${f.game ? ` of ${f.game}` : ''} from ${new Date(f.modified).toLocaleString()}`}>
               {f.kind === 'screenshot' ? <img src={f.url} alt="" loading="lazy" /> : <video src={`${f.url}#t=0.5`} preload="metadata" muted />}
               <span className="capture-meta">
                 {f.kind === 'clip' && <Icon name="play" size={12} />}
+                {f.game && !game ? `${f.game} · ` : ''}
                 {fmt.ago(f.modified)}
               </span>
             </button>
@@ -97,10 +118,10 @@ export function CapturesScreen() {
           <div className="lightbox-media">{current.kind === 'screenshot' ? <img src={current.url} alt="" /> : <video src={current.url} controls autoPlay />}</div>
           <div className="lightbox-bar">
             <span>
-              <strong>{current.kind === 'screenshot' ? 'Screenshot' : 'Clip'}</strong>
+              <strong>{current.game ?? (current.kind === 'screenshot' ? 'Screenshot' : 'Clip')}</strong>
               <span className="muted">
                 {' '}
-                · {new Date(current.modified).toLocaleString()} · {sizeLabel(current.size)}
+                · {current.game ? `${current.kind === 'screenshot' ? 'Screenshot' : 'Clip'} · ` : ''}{new Date(current.modified).toLocaleString()} · {sizeLabel(current.size)}
               </span>
             </span>
             <div className="row">

@@ -52,7 +52,7 @@ export interface NexusApi {
     onPowerEvent(cb: (e: 'suspend' | 'resume' | 'lock-screen' | 'unlock-screen') => void): () => void
     relaunch(): Promise<void>
     deleteAllData(): Promise<IpcResult<void>>
-    saveScreenshot(pngBase64: string): Promise<IpcResult<string>>
+    saveScreenshot(pngBase64: string, title?: string | null): Promise<IpcResult<string>>
     exportFile(defaultName: string, content: string): Promise<IpcResult<string | null>>
     importFile(): Promise<IpcResult<string | null>>
     hardware(): Promise<HardwareInfo>
@@ -84,7 +84,7 @@ export interface NexusApi {
     remove(name: string): Promise<IpcResult<void>>
     reveal(name: string | null): Promise<void>
     copy(name: string): Promise<boolean>
-    clipBegin(ext: 'mp4' | 'webm'): Promise<string>
+    clipBegin(ext: 'mp4' | 'webm', title?: string | null): Promise<string>
     clipChunk(id: string, chunk: Uint8Array): void
     clipEnd(id: string): Promise<string | null>
   }

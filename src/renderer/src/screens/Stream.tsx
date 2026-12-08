@@ -275,7 +275,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     } catch (e) {
       return toast({ title: 'Recording is not available', body: (e as Error).message, tone: 'danger' })
     }
-    const id = await nx().captures.clipBegin(ext)
+    const id = await nx().captures.clipBegin(ext, titleRef.current)
     const state = { rec, id, queue: Promise.resolve() }
     // Chunks are forwarded strictly in order so the file is never corrupted.
     rec.ondataavailable = (e) => {
@@ -292,7 +292,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     if (!s) return
     try {
       const b64 = await s.renderer.screenshot()
-      const r = await nx().app.saveScreenshot(b64)
+      const r = await nx().app.saveScreenshot(b64, titleRef.current)
       toast(r.ok ? { title: 'Screenshot saved', body: r.value, tone: 'ok' } : { title: 'Screenshot failed', body: r.error.message, tone: 'danger' })
     } catch (e) {
       toast({ title: 'Screenshot failed', body: (e as Error).message, tone: 'danger' })
