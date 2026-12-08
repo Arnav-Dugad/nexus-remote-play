@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { playUiSound } from '../lib/sounds'
+import { closeKeyboard, isTextInput, keyboardOpen, openKeyboard, typeKey } from '../components/OnScreenKeyboard'
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -10,7 +11,7 @@ function visible(el: HTMLElement): boolean {
 
 /** Moves focus to the nearest focusable element in the given direction (spatial navigation). */
 export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): boolean {
-  const root = document.querySelector<HTMLElement>('.modal, .palette, .lightbox') ?? document.querySelector<HTMLElement>('.pad-scope') ?? document.body
+  const root = document.querySelector<HTMLElement>('.osk') ?? document.querySelector<HTMLElement>('.modal, .palette, .lightbox') ?? document.querySelector<HTMLElement>('.pad-scope') ?? document.body
   const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible)
   const cur = document.activeElement as HTMLElement | null
   if (!cur || !all.includes(cur)) {
@@ -118,19 +119,25 @@ export function useGamepadNav(enabled: boolean, handlers: { back: () => void; pr
         const el = document.activeElement as HTMLElement | null
         if (el && el !== document.body) {
           playUiSound('select')
-          el.click()
+          // A text box has nothing to click: A opens the on-screen keyboard for it.
+          if (isTextInput(el) && !keyboardOpen()) openKeyboard(el)
+          else el.click()
         }
       })
       press('b', b(1), false, () => {
         playUiSound('back')
-        h().back()
+        if (keyboardOpen()) closeKeyboard()
+        else h().back()
       })
-      press('y', b(3), false, () => h().search?.())
+      press('x', b(2), true, () => keyboardOpen() && typeKey('Backspace'))
+      press('y', b(3), false, () => (keyboardOpen() ? typeKey(' ') : h().search?.()))
       press('lb', b(4), false, () => {
+        if (keyboardOpen()) return
         playUiSound('tab')
         h().prevSection()
       })
       press('rb', b(5), false, () => {
+        if (keyboardOpen()) return
         playUiSound('tab')
         h().nextSection()
       })

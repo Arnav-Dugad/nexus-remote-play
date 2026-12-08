@@ -792,6 +792,56 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'osk') {
+    // Controller typing: a fake standard gamepad opens the on-screen keyboard on Library search,
+    // types "f", "o", space, deletes, and closes; the search box must hold what was typed.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await js(`(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
+      const pad = { id: 'Fake Xbox Controller', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 }
+      navigator.getGamepads = () => [pad]
+      window.__press = (i, ms = 90) => new Promise((r) => { buttons[i].pressed = true; setTimeout(() => { buttons[i].pressed = false; setTimeout(r, 90) }, ms) })
+    })()`)
+    const press = (i: number) => js(`window.__press(${i})`)
+    await clickText('button', 'Got it') // What's new
+    await clickText('.tab', 'Library')
+    await wait(1500)
+    await js(`document.querySelector('.lib-search input')?.focus()`)
+    await press(0) // A: open the keyboard on the search box
+    await wait(400)
+    const opened = await js(`({ open: !!document.querySelector('.osk'), focused: document.activeElement?.textContent ?? null })`)
+    // Focus starts on "q" (row 2). Down to "a", right 3 → "f"; A types it.
+    await press(13)
+    await press(15)
+    await press(15)
+    await press(15)
+    const onF = await js(`document.activeElement?.textContent`)
+    await press(0)
+    await shot('osk-01-typed-f')
+    await press(3) // Y: space
+    await press(2) // X: delete the space
+    // Up to "r" (row 2), right to "t", A? No: go to "o": up then right 5 from "f" column.
+    await press(12)
+    for (let i = 0; i < 5; i++) await press(15)
+    const onO = await js(`document.activeElement?.textContent`)
+    await press(0)
+    await wait(300)
+    const typed = await js(`document.querySelector('.lib-search input')?.value`)
+    const preview = await js(`document.querySelector('.osk-value')?.textContent`)
+    await shot('osk-02-typed-fo')
+    const tiles = await js(`document.querySelectorAll('.lib-tile').length`)
+    await press(1) // B: close
+    await wait(300)
+    const after = await js(`({ open: !!document.querySelector('.osk'), focusIsInput: document.activeElement === document.querySelector('.lib-search input'), value: document.querySelector('.lib-search input')?.value })`)
+    await press(1) // B again: now goes back (Home)
+    await wait(600)
+    const route = await js(`document.querySelector('.tab[aria-current="page"]')?.textContent`)
+    fs.writeFileSync(path.join(outDir, 'osk.json'), JSON.stringify({ opened, onF, onO, typed, preview, tiles, after, route }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'pad') {
     // Drives the real controller-navigation code with a fake standard gamepad.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)

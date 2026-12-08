@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.0 (2026-12-08)
+
+**Type with your controller**
+- Press **A** on any search box to open an on-screen keyboard. Move with the D-pad and press A to type, **X** deletes, **Y** adds a space, and **B** (or Done) closes it. Results update as you type.
+- Works everywhere you can type: search (Y), Library, Friends, achievements and Settings.
+
 ## 0.43.0 (2026-12-08)
 
 **Opens instantly**

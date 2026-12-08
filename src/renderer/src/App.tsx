@@ -22,6 +22,7 @@ import { LibraryScreen } from './screens/Library'
 import { GameScreen } from './screens/Game'
 import { FriendsScreen } from './screens/Friends'
 import { focusFriend } from './lib/friends'
+import { OnScreenKeyboard } from './components/OnScreenKeyboard'
 import { accentPalette, applyAccent } from './lib/accent'
 import { useProfile } from './lib/xbl'
 import { HomeScreen } from './screens/Home'
@@ -309,6 +310,7 @@ export function App() {
       <WhatsNew />
       {!immersive && <ButtonHints />}
 
+      <OnScreenKeyboard />
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="toast" role="status">

@@ -41,6 +41,7 @@ Run with `npm test` (Vitest). Last run: **145 tests, 6 files, all passing** (202
 | `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |
+| `osk` | Controller typing with a fake standard gamepad: A on Library search opens the keyboard, keys are reached with the D-pad, X/Y delete and add a space; the box and the preview must read `fo`, focus returns to the box, and the next B goes back |
 | `clip`, `copy`, `night`, `launch` | Real MP4 clip pipeline, clipboard image round trip, night-mode audio on a WebRTC loopback, taskbar launch action |
 
 **Checking an Xbox Live answer before building on it.** `NEXUS_PROBE_IN=<probes.json> NEXUS_PROBE_OUT=<out.json> NEXUS_USERDATA=<data copy> npx electron .` (unpackaged builds only) runs read-only requests listed as `[{ "name", "url", "method"?, "contract"?, "body"?, "raw"? }]` and writes the *shape* of each answer (keys, types, URL hosts). `{xuid}` is the signed-in user; `{friend}` is a friend. Delete the output afterwards: answers about friends can contain personal details.

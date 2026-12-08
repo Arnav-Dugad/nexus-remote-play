@@ -4733,3 +4733,127 @@ html[data-mini='true'] .toast-stack {
   opacity: 0.45;
   cursor: default;
 }
+
+/* On-screen keyboard (controller typing) */
+.osk {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 300;
+  width: min(860px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(18, 18, 18, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(20px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: osk-in 220ms var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+}
+@keyframes osk-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+}
+.osk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px 12px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: #0b0b0b;
+  border: 1px solid var(--accent-line);
+}
+.osk-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.osk-value {
+  font-size: 22px;
+  font-weight: 600;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  overflow: hidden;
+}
+.osk-placeholder {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.osk-caret {
+  width: 2px;
+  height: 24px;
+  margin-left: 2px;
+  background: var(--accent-text);
+  animation: osk-caret 1s steps(1) infinite;
+}
+@keyframes osk-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.osk-row {
+  display: flex;
+  gap: 6px;
+}
+.osk-key {
+  flex: 1;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    background 90ms ease,
+    transform 90ms ease;
+}
+.osk-key:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.osk-key:focus-visible {
+  outline: none;
+  background: #fff;
+  color: #000;
+  transform: scale(1.06);
+}
+.osk-key:active {
+  transform: scale(0.96);
+}
+.osk-key.wide {
+  flex: 1.6;
+  font-size: 14px;
+}
+.osk-key.space {
+  flex: 4;
+  font-size: 14px;
+}
+.osk-key.on {
+  background: var(--accent);
+}
+.osk-key.done {
+  background: var(--accent);
+}
+.osk-key.done:focus-visible {
+  background: #fff;
+}
+html[data-reduced-motion='true'] .osk,
+html[data-reduced-motion='true'] .osk-caret {
+  animation: none;
+}
