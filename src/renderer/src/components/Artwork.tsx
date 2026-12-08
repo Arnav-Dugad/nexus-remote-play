@@ -8,7 +8,20 @@ import { ButtonBit, type GamepadState } from '../../../engine/protocol/inputPack
  * drop the files into `src/renderer/public/brand/` with the names below (see the README there) and
  * rebuild; every screen picks them up automatically. Otherwise NEXUS uses its own original artwork.
  */
-export type BrandSlot = 'console-series-x' | 'console-series-s' | 'console-xbox-one' | 'controller' | 'logo-platform' | 'logo-account' | 'hero-background'
+export type BrandSlot =
+  | 'console-series-x'
+  | 'console-series-s'
+  | 'console-xbox-one'
+  | 'controller'
+  | 'logo-platform'
+  | 'logo-account'
+  | 'hero-background'
+  | 'hero-series-x'
+  | 'hero-series-s'
+  | 'tile-controls'
+  | 'tile-quality'
+  | 'tile-network'
+  | 'tile-consoles'
 
 const EXTENSIONS = ['svg', 'png', 'webp', 'jpg']
 const cache = new Map<BrandSlot, Promise<string | null>>()
@@ -69,7 +82,7 @@ export function ConsoleVisual({ consoleType, on, size = 200, glow = true, style 
             position: 'absolute',
             inset: '10%',
             borderRadius: '50%',
-            background: on ? 'radial-gradient(circle, rgba(47,184,114,0.28), transparent 65%)' : 'radial-gradient(circle, rgba(255,255,255,0.06), transparent 65%)',
+            background: 'radial-gradient(circle, rgba(255,255,255,0.07), transparent 65%)',
             filter: 'blur(8px)'
           }}
         />
@@ -179,7 +192,6 @@ export function ConsoleIllustration({ kind, on, size = 200 }: { kind: ConsoleKin
  */
 export function ControllerDiagram({ state, width = 420 }: { state: GamepadState | null; width?: number }) {
   const id = useId().replace(/:/g, '')
-  const asset = useBrandAsset('controller')
   const on = (b: keyof typeof ButtonBit) => !!state && (state.buttons & ButtonBit[b]) !== 0
   const accent = '#2fb872'
   const btnFill = (b: keyof typeof ButtonBit) => (on(b) ? accent : '#1c2122')
@@ -203,7 +215,6 @@ export function ControllerDiagram({ state, width = 420 }: { state: GamepadState 
   )
   return (
     <div style={{ position: 'relative', width, maxWidth: '100%' }}>
-      {asset && <img src={asset} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', opacity: 0.18 }} />}
       <svg viewBox="0 0 300 200" width="100%" role="img" aria-label="Controller input diagram" style={{ display: 'block', position: 'relative' }}>
         <defs>
           <linearGradient id={`${id}shell`} x1="0" y1="0" x2="0" y2="1">

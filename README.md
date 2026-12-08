@@ -1,6 +1,6 @@
-<p align="center"><img src="resources/icon.png" width="96" alt="NEXUS"></p>
+<p align="center"><img src="resources/icon.png" width="96" alt="Arnav Xbox Streaming"></p>
 
-<h1 align="center">NEXUS</h1>
+<h1 align="center">Arnav Xbox Streaming</h1>
 <p align="center"><b>A fast, independent Xbox Remote Play client for Windows.</b><br>
 Low-latency streaming from your own Xbox, GPU image enhancement, an adaptive network engine and a clean interface.</p>
 
@@ -16,20 +16,20 @@ Low-latency streaming from your own Xbox, GPU image enhancement, an adaptive net
 ## Download and install
 
 1. Open the **[latest release](https://github.com/Arnav-Dugad/nexus-remote-play/releases/latest)**.
-2. Download **`NEXUS-Setup-<version>.exe`** (installer, recommended, updates itself) or **`NEXUS-Portable-<version>.exe`** (no install, no auto-update).
+2. Download **`Arnav Xbox Streaming-Setup-<version>.exe`** (installer, recommended, updates itself) or **`Arnav Xbox Streaming-Portable-<version>.exe`** (no install, no auto-update).
 3. Run it. Builds are **not code-signed yet**, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. You can verify the download against the SHA-512 in `latest.yml` on the release page.
 
 Requirements: Windows 10 (1809+) or 11, 64-bit; an Xbox One or Xbox Series X|S with **remote features enabled**; the Microsoft account signed in on that console.
 
-On the Xbox: *Settings › Devices & connections › Remote features › Enable remote features*, and set *Power mode* to *Sleep* so NEXUS can wake it.
+On the Xbox: *Settings › Devices & connections › Remote features › Enable remote features*, and set *Power mode* to *Sleep* so Arnav Xbox Streaming can wake it.
 
 ## Features
 
-- **Microsoft sign-in** on Microsoft's own page (browser window or a code at microsoft.com/link). NEXUS never sees your password; tokens are encrypted with Windows DPAPI and refreshed automatically.
+- **Microsoft sign-in** on Microsoft's own page (browser window or a code at microsoft.com/link). Arnav Xbox Streaming never sees your password; tokens are encrypted with Windows DPAPI and refreshed automatically.
 - **Console management**: all consoles on the account, power state, storage, favourites, wake/turn off/restart, one-click streaming of the last console.
 - **Remote Play** over LAN or the internet: video, stereo audio, controllers with rumble (including impulse triggers where Windows exposes them), fullscreen or windowed, automatic reconnection, graceful sleep/resume.
 - **Streaming profiles**: Competitive, Balanced, Cinematic, Long Distance (tuned for international links such as Saudi Arabia → India), plus unlimited custom profiles you can duplicate, rename, import and export.
-- **NEXUS Adaptive**: a deterministic engine that watches RTT, jitter, loss, bitrate, decode and GPU time, and adjusts the jitter buffer, requests recovery keyframes and steps enhancement down, with an explanation for every change.
+- **the Adaptive Engine**: a deterministic engine that watches RTT, jitter, loss, bitrate, decode and GPU time, and adjusts the jitter buffer, requests recovery keyframes and steps enhancement down, with an explanation for every change.
 - **GPU enhancement** (WebGPU): FSR 1 (EASU + RCAS), CAS, Lanczos, debanding, compression-artifact reduction, colour controls, render at native/1080p/1440p/1600p/4K, live before/after split, **measured** per-pass GPU cost.
 - **Performance overlay**: Minimal / Detailed / Engineering (frame-interval, RTT and jitter-buffer graphs), movable and scalable.
 - **Network Lab**: Wi-Fi and link details, latency to your Xbox streaming region, route trace, per-session RTT/jitter/loss/bitrate history, automatic diagnosis, direct-vs-relay comparison, privacy-safe diagnostic export.
@@ -40,7 +40,7 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 
 ## Status
 
-NEXUS 0.2 has completed its first real-console session. Please read this before relying on it:
+Arnav Xbox Streaming 0.2 has completed its first real-console session. Please read this before relying on it:
 
 | Area | State |
 |---|---|
@@ -58,8 +58,9 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist i
 | Shortcut | Action |
 |---|---|
 | F1 | Keyboard & mouse key guide |
+| Caps Lock | Switch keyboard layout: On foot → Driving → Menus |
 | F2 | Cycle performance overlay |
-| F8 | Screenshot (saved to Pictures\NEXUS) |
+| F8 | Screenshot (saved to Pictures\Arnav Xbox Streaming) |
 | F9 | Mute / unmute |
 | F10 | Request a keyframe |
 | F11 | Toggle fullscreen |
@@ -71,7 +72,7 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist i
 
 | Action | Keys / mouse |
 |---|---|
-| Move | W A S D (Left Alt = walk) |
+| Move | W A S D (Left Alt = walk). In the Driving layout W accelerates, S brakes, Space is the handbrake |
 | Look / aim | Mouse |
 | Fire (RT) / Aim (LT) | Left click / Right click |
 | A / B / X / Y | Space or Enter / Left Ctrl, C or Backspace / E or R / F |
@@ -91,7 +92,7 @@ npm ci
 npm run dev          # run with hot reload
 npm test             # 70+ unit and integration tests
 npm run typecheck
-npm run dist         # release\NEXUS-Setup-<v>.exe and NEXUS-Portable-<v>.exe
+npm run dist         # release\Arnav Xbox Streaming-Setup-<v>.exe and Arnav Xbox Streaming-Portable-<v>.exe
 ```
 
 Node 22+ (developed with Node 24). Releases are built reproducibly by GitHub Actions from version tags (`.github/workflows/release.yml`).
@@ -102,4 +103,4 @@ Node 22+ (developed with Node 24). Releases are built reproducibly by GitHub Act
 
 ## Legal
 
-NEXUS is open source under the [MIT license](LICENSE). It is an independent project and is **not affiliated with, endorsed by or sponsored by Microsoft**. Xbox is a trademark of Microsoft Corporation. NEXUS only connects to consoles signed in with your own account, using the same services as Microsoft's own clients. It does not modify consoles or bypass any authentication, entitlement or DRM.
+Arnav Xbox Streaming is open source under the [MIT license](LICENSE). It is an independent project and is **not affiliated with, endorsed by or sponsored by Microsoft**. Xbox is a trademark of Microsoft Corporation. Arnav Xbox Streaming only connects to consoles signed in with your own account, using the same services as Microsoft's own clients. It does not modify consoles or bypass any authentication, entitlement or DRM.

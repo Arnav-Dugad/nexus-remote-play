@@ -52,8 +52,8 @@ export function ConsolesScreen() {
         <div className="grid cols-2" style={{ gap: 'var(--s6)' }}>
           <ol className="muted" style={{ margin: 0, paddingLeft: 'var(--s5)', display: 'flex', flexDirection: 'column', gap: 'var(--s2)' }}>
             <li>On the Xbox: Settings › Devices & connections › Remote features › <strong>Enable remote features</strong>.</li>
-            <li>Set Power mode to <strong>Sleep</strong> so NEXUS can wake the console from anywhere.</li>
-            <li>Sign in to the console with the same Microsoft account you use in NEXUS, and make it your home Xbox.</li>
+            <li>Set Power mode to <strong>Sleep</strong> so Arnav Xbox Streaming can wake the console from anywhere.</li>
+            <li>Sign in to the console with the same Microsoft account you use in Arnav Xbox Streaming, and make it your home Xbox.</li>
             <li>Under Remote features, select <strong>Test remote play</strong> to check the console's network.</li>
           </ol>
           <ol start={5} className="muted" style={{ margin: 0, paddingLeft: 'var(--s5)', display: 'flex', flexDirection: 'column', gap: 'var(--s2)' }}>
@@ -159,7 +159,7 @@ function ConsoleCard({ c }: { c: ConsoleInfo }) {
             </>
           }
         >
-          <p>Anyone playing on the console will be interrupted and unsaved progress may be lost.{confirm === 'TurnOff' ? ' In Sleep power mode you can wake it again from NEXUS.' : ''}</p>
+          <p>Anyone playing on the console will be interrupted and unsaved progress may be lost.{confirm === 'TurnOff' ? ' In Sleep power mode you can wake it again from Arnav Xbox Streaming.' : ''}</p>
         </Modal>
       )}
     </section>

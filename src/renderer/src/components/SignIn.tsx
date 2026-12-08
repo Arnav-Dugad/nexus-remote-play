@@ -5,7 +5,7 @@ import { useBrandAsset } from './Artwork'
 import { Icon } from './Icon'
 import { Callout } from './ui'
 
-/** Microsoft sign-in. Both flows run on Microsoft's own pages; NEXUS never handles the password. */
+/** Microsoft sign-in. Both flows run on Microsoft's own pages; Arnav Xbox Streaming never handles the password. */
 export function SignInPanel({ compact = false, onDone }: { compact?: boolean; onDone?: () => void }) {
   const { toast } = useStore()
   const [busy, setBusy] = useState<'browser' | 'code' | null>(null)
@@ -40,7 +40,7 @@ export function SignInPanel({ compact = false, onDone }: { compact?: boolean; on
       {error && <Callout tone="danger">{error}</Callout>}
       {!compact && (
         <p className="faint" style={{ fontSize: 'var(--fs-12)' }}>
-          You sign in on Microsoft's own page. NEXUS receives a sign-in token, not your password, and stores it encrypted with Windows DPAPI for your Windows account only.
+          You sign in on Microsoft's own page. Arnav Xbox Streaming receives a sign-in token, not your password, and stores it encrypted with Windows DPAPI for your Windows account only.
         </p>
       )}
     </div>

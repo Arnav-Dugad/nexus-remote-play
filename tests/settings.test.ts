@@ -78,7 +78,7 @@ describe('streaming profiles', () => {
   })
 
   it('rejects files that are not NEXUS profiles and sanitizes hostile values', () => {
-    expect(() => parseProfileImport('{}', [])).toThrow(/not a NEXUS/)
+    expect(() => parseProfileImport('{}', [])).toThrow(/not a streaming profile/)
     expect(() => parseProfileImport('{{', [])).toThrow(/not valid JSON/)
     const p = sanitizeProfileSettings({ resolution: '8k', sharpness: 99, maxBitrateKbps: -5, renderMode: 'magic' })
     expect(p.resolution).toBe('1080p')

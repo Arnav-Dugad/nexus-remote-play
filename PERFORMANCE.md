@@ -2,7 +2,7 @@
 
 All numbers below were **measured** on the primary development machine unless marked as a target. Nothing here is synthesized.
 
-Test machine: ASUS ROG Strix G16 (G614JV) · Intel Core i7-13650HX (20 threads) · NVIDIA GeForce RTX 4060 Laptop GPU (driver 621.47) · 16 GB DDR5 · Windows 11 (build 26300) · 165 Hz internal display · NEXUS 0.1.0, Electron 45.6.1.
+Test machine: ASUS ROG Strix G16 (G614JV) · Intel Core i7-13650HX (20 threads) · NVIDIA GeForce RTX 4060 Laptop GPU (driver 621.47) · 16 GB DDR5 · Windows 11 (build 26300) · 165 Hz internal display · Arnav Xbox Streaming 0.1.0, Electron 45.6.1.
 
 ## Measured results (2026-12-08)
 
@@ -25,7 +25,7 @@ Enhanced presentation also adds roughly **one display refresh** of latency (≈6
 | Metric | Result | Target |
 |---|---|---|
 | Cold start to visible window (packaged build) | 2.0–2.1 s | < 3 s ✔ |
-| Idle CPU on Home (all NEXUS processes, 30 s window) | 0.03 % of the machine (0.68 % of one core) | < 2 % ✔ |
+| Idle CPU on Home (all Arnav Xbox Streaming processes, 30 s window) | 0.03 % of the machine (0.68 % of one core) | < 2 % ✔ |
 | Idle private memory (5 processes) | ≈ 292 MB | — |
 | Gamepad polling | 4 ms timer (≈ 250 Hz); measured live in Settings › Controller › Input tester | — |
 | Installer size | 122 MB (NSIS), 111 MB (portable) | — |
@@ -34,22 +34,22 @@ Enhanced presentation also adds roughly **one display refresh** of latency (≈6
 
 Decode time, client pipeline latency (receive → display), dropped frames, network RTT and multi-hour stability are measured **live** by the app (overlay and Network Lab) but have not been recorded in this document yet because no console was reachable during development. Fill in using the methodology below.
 
-| Metric | Target | How NEXUS measures it |
+| Metric | Target | How Arnav Xbox Streaming measures it |
 |---|---|---|
 | Hardware decode time at 1080p60 | < 3 ms | `totalDecodeTime / framesDecoded` (WebRTC stats) |
-| Client pipeline latency | < 10 ms added by NEXUS where achievable | per frame: `expectedDisplayTime − receiveTime` (requestVideoFrameCallback); median and p95 |
+| Client pipeline latency | < 10 ms added by Arnav Xbox Streaming where achievable | per frame: `expectedDisplayTime − receiveTime` (requestVideoFrameCallback); median and p95 |
 | Dropped frames, healthy LAN | < 0.1 % | `framesDropped / (framesDecoded + framesDropped)` |
 | Streaming stability | multi-hour | session history, stability score, reconnection count |
 
 ## Methodology
 
-* **Never** report end-to-end input-to-photon latency from inside the app; it cannot be measured there. NEXUS reports network RTT (ICE candidate pair), jitter-buffer delay, decode time, client pipeline latency and GPU cost separately.
+* **Never** report end-to-end input-to-photon latency from inside the app; it cannot be measured there. Arnav Xbox Streaming reports network RTT (ICE candidate pair), jitter-buffer delay, decode time, client pipeline latency and GPU cost separately.
 * Report median, p95 and p99. Session summaries store median and p95 RTT; the engine keeps rolling windows for all metrics.
 * GPU cost: Quality Studio (or the Engineering overlay) with the target profile; WebGPU timestamps per pass.
 * Startup: the log line `Window ready N ms after process start`.
-* Idle CPU: sum `TotalProcessorTime` of all `NEXUS` processes over 30 s after the Home screen settles (PowerShell snippet in TESTING.md).
+* Idle CPU: sum `TotalProcessorTime` of all `Arnav Xbox Streaming` processes over 30 s after the Home screen settles (PowerShell snippet in TESTING.md).
 
-## Benchmarking NEXUS against the official app and other clients (manual)
+## Benchmarking Arnav Xbox Streaming against the official app and other clients (manual)
 
 1. Same console, same network, same game scene (a static menu and a fast camera pan), same 1080p tier.
 2. **Input-to-photon**: film the controller and the laptop screen with a 240 fps phone camera; count frames from button press to on-screen reaction; 20 presses per client; report median and p95.
@@ -60,7 +60,7 @@ Decode time, client pipeline latency (receive → display), dropped frames, netw
 ## Optimizations in place
 
 * Hardware decode and zero-copy GPU import (no CPU readback in the video path).
-* Jitter buffer minimum = 0 in Competitive; NEXUS Adaptive only adds buffering when measured jitter p95 exceeds 4 ms (verified by tests on clean 5–200 ms links).
+* Jitter buffer minimum = 0 in Competitive; the Adaptive Engine only adds buffering when measured jitter p95 exceeds 4 ms (verified by tests on clean 5–200 ms links).
 * Renderer background throttling disabled; dedicated 4 ms input loop; state sent on change plus 32 ms heartbeat.
 * `force_high_performance_gpu` by default so decode and render stay on the RTX GPU (no cross-adapter copy on Optimus laptops).
 * Host ICE candidates are exposed (mDNS obfuscation off) so LAN sessions can connect directly.

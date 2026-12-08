@@ -6,15 +6,15 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 
 ## Authentication
 
-* Sign-in always happens on Microsoft's own pages: either an isolated `BrowserWindow` (separate session partition, sandboxed, no preload, no Node, only Microsoft login domains, pop-ups denied) or the OAuth device-code flow at microsoft.com/link. NEXUS never asks for, receives or stores a password.
+* Sign-in always happens on Microsoft's own pages: either an isolated `BrowserWindow` (separate session partition, sandboxed, no preload, no Node, only Microsoft login domains, pop-ups denied) or the OAuth device-code flow at microsoft.com/link. Arnav Xbox Streaming never asks for, receives or stores a password.
 * The Xbox app flow uses PKCE (S256) and a random `state` that is checked on return, plus ECDSA P-256 proof-of-possession signatures on device/SISU/XSTS requests.
-* Client identifiers are Microsoft's public Xbox client IDs, as used by other open-source Xbox clients. They are not secrets; NEXUS contains no private secrets.
+* Client identifiers are Microsoft's public Xbox client IDs, as used by other open-source Xbox clients. They are not secrets; Arnav Xbox Streaming contains no private secrets.
 
 ## Credential storage
 
 * Only what is needed to stay signed in is persisted: refresh token, the device signing key, the latest SISU token, gamertag and XUID.
-* Stored in `%APPDATA%\NEXUS\credentials.bin`, encrypted with Electron `safeStorage`, which uses **Windows DPAPI** bound to the current Windows user.
-* If OS encryption is unavailable, NEXUS refuses to persist credentials instead of writing plain text.
+* Stored in `%APPDATA%\NEXUS\credentials.bin` (the data folder keeps the app's original name so data survives the rename), encrypted with Electron `safeStorage`, which uses **Windows DPAPI** bound to the current Windows user.
+* If OS encryption is unavailable, Arnav Xbox Streaming refuses to persist credentials instead of writing plain text.
 * Short-lived service tokens (XSTS, gssv) live only in main-process memory.
 * "Sign out" and "Delete all local data" remove the credential file and clear the sign-in partition.
 
@@ -33,7 +33,7 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 * All log lines and diagnostic reports pass through `src/shared/redact.ts`: JWTs, bearer/XBL3.0 headers, MSA tokens, long opaque blobs, OAuth `code`/`state`, e-mail addresses and public IP addresses are removed; sensitive keys (token, gamertag, xuid, credential…) are masked in structured data. Unit tests cover this.
 * Updater errors are logged as one line (HTTP headers including cookies are dropped).
 * Logs rotate daily and keep 7 days. Crash minidumps are stored locally and **never uploaded**.
-* NEXUS has **no telemetry**. It contacts only Microsoft/Xbox Live services, your console, GitHub (update checks, which can be turned off) and any STUN/TURN server you configure yourself.
+* Arnav Xbox Streaming has **no telemetry**. It contacts only Microsoft/Xbox Live services, your console, GitHub (update checks, which can be turned off) and any STUN/TURN server you configure yourself.
 
 ## Updates
 
@@ -46,6 +46,6 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 * Runtime dependency: `electron-updater` only (plus Electron itself). `npm audit --omit=dev` reported 0 vulnerabilities at release time.
 * `package-lock.json` pins exact versions; CI uses `npm ci`.
 
-## Platform rules NEXUS follows
+## Platform rules Arnav Xbox Streaming follows
 
 No console modification, developer mode or jailbreaking. No bypassing of authentication, entitlement, region or DRM checks. Only consoles linked to the signed-in account are listed and streamed.

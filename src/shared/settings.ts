@@ -1,4 +1,4 @@
-import type { ControllerSettings, KbmMode, MouseInput, Settings, StreamProfile } from './types'
+import type { ControllerSettings, KbmLayout, KbmMode, MouseInput, Settings, StreamProfile } from './types'
 import { sanitizeProfileSettings } from './profiles'
 
 export const SETTINGS_SCHEMA_VERSION = 1
@@ -77,6 +77,24 @@ export const KEY_TARGETS = [
 
 export const MOUSE_INPUTS: MouseInput[] = ['Left', 'Right', 'Middle', 'Back', 'Forward', 'WheelUp', 'WheelDown']
 
+export const KBM_LAYOUTS: { id: KbmLayout; name: string; summary: string }[] = [
+  { id: 'foot', name: 'On foot', summary: 'Move with WASD, aim with the mouse. For walking, shooting and most games.' },
+  { id: 'driving', name: 'Driving', summary: 'W accelerates (RT), S brakes or reverses (LT), A/D steer, Space is the handbrake (RB).' },
+  { id: 'menus', name: 'Menus', summary: 'WASD and arrows move the selection, Space/Enter selects, Backspace goes back.' }
+]
+
+/** Keys that change meaning in a layout; everything else comes from the main key map. */
+export const KBM_LAYOUT_OVERRIDES: Record<KbmLayout, Record<string, string>> = {
+  foot: {},
+  driving: { KeyW: 'RightTrigger', KeyS: 'LeftTrigger', Space: 'RightShoulder', ShiftLeft: 'LeftThumb' },
+  menus: { KeyW: 'DPadUp', KeyS: 'DPadDown', KeyA: 'DPadLeft', KeyD: 'DPadRight', Space: 'A', Enter: 'A', Backspace: 'B', KeyQ: 'LeftShoulder', KeyE: 'RightShoulder' }
+}
+
+/** Effective key map for a layout. */
+export function layoutKeyMap(keyMap: Record<string, string>, layout: KbmLayout): Record<string, string> {
+  return { ...keyMap, ...KBM_LAYOUT_OVERRIDES[layout] }
+}
+
 export const DEFAULT_MOUSE_MAP: Record<MouseInput, string> = {
   Left: 'RightTrigger',
   Right: 'LeftTrigger',
@@ -101,6 +119,8 @@ export const DEFAULT_CONTROLLER: ControllerSettings = {
   buttonMap: { ...DEFAULT_BUTTON_MAP },
   guideChordMs: 800,
   kbmMode: 'auto',
+  kbmLayout: 'foot',
+  layoutSwitchKey: 'CapsLock',
   mouse: { sensitivity: 1, yRatio: 0.8, invertY: false, antiDeadzone: 0.18, curve: 0.85, smoothingMs: 10 },
   mouseMap: { ...DEFAULT_MOUSE_MAP },
   keyMap: { ...DEFAULT_KEY_MAP }
@@ -219,6 +239,8 @@ export function sanitizeSettings(raw: unknown): Settings {
       guideChordMs: num(c.guideChordMs, 0, 3000, d.controller.guideChordMs),
       // Settings from 0.1/0.2 stored a boolean `keyboardMouse` and a single `mouseSensitivity`.
       kbmMode: pick<KbmMode>(c.kbmMode, ['off', 'auto', 'on'] as const, c.keyboardMouse === true ? 'on' : d.controller.kbmMode),
+      kbmLayout: pick<KbmLayout>(c.kbmLayout, ['foot', 'driving', 'menus'] as const, d.controller.kbmLayout),
+      layoutSwitchKey: typeof c.layoutSwitchKey === 'string' && /^[A-Za-z0-9]{0,24}$/.test(c.layoutSwitchKey) ? c.layoutSwitchKey : d.controller.layoutSwitchKey,
       mouse: {
         sensitivity: num(m.sensitivity ?? c.mouseSensitivity, 0.1, 5, d.controller.mouse.sensitivity),
         yRatio: num(m.yRatio, 0.3, 2, d.controller.mouse.yRatio),

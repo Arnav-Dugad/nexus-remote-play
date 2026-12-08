@@ -1,4 +1,4 @@
-import type { ControllerSettings } from '../../shared/types'
+import type { ControllerSettings, KbmLayout } from '../../shared/types'
 import { neutralGamepad, type GamepadState, type VibrationReport } from '../protocol/inputPacket'
 import { GuideChord, KeyboardMouseMapper, mapStandardGamepad, mergeStates, sameState } from './mapping'
 
@@ -209,6 +209,16 @@ export class InputManager {
   private kbmTarget: HTMLElement | null = null
   private kbmListening = false
   onKbmChange: ((s: { active: boolean; captured: boolean }) => void) | null = null
+  onLayoutChange: ((layout: KbmLayout) => void) | null = null
+
+  kbmLayout(): KbmLayout {
+    return this.kbm.getLayout()
+  }
+
+  setKbmLayout(layout: KbmLayout): void {
+    this.kbm.setLayout(layout)
+    this.onLayoutChange?.(layout)
+  }
   onPointerLockError: ((message: string) => void) | null = null
 
   /** Whether keyboard & mouse currently drive virtual controller slot 0. */
@@ -281,6 +291,12 @@ export class InputManager {
   private onKeyDown = (e: KeyboardEvent) => {
     if (!this.isKbmActive() || /^F\d+$/.test(e.code)) return
     if (e.ctrlKey && e.altKey && e.code === 'KeyQ') return // disconnect shortcut
+    if (this.cfg.layoutSwitchKey && e.code === this.cfg.layoutSwitchKey && !e.repeat) {
+      e.preventDefault()
+      const order: KbmLayout[] = ['foot', 'driving', 'menus']
+      this.setKbmLayout(order[(order.indexOf(this.kbm.getLayout()) + 1) % order.length])
+      return
+    }
     if (this.kbm.keyDown(e.code)) e.preventDefault()
   }
 

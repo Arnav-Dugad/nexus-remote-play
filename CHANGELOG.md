@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 (2026-12-08)
+
+**New name: Arnav Xbox Streaming.** Sign-in, settings, history and brand images carry over automatically (the data folder keeps its original name). The app is independent and not affiliated with Microsoft.
+
+**Redesigned interface**
+- Console-style look: neutral black canvas, a single top bar with pill tabs, full-bleed product photography on Home, image tiles, bold type, and a white focus outline for keyboard and controller navigation.
+- Much less clutter: no icon beside every heading, fewer boxes and helper text, one green for the main action.
+
+**Keyboard & mouse made easy**
+- New **Keyboard & mouse** page: a visual keyboard showing what every key does, the mouse map, and a practice area with a live controller diagram.
+- Three layouts: **On foot**, **Driving** (W accelerates, S brakes, Space handbrake; made for games like GTA) and **Menus**. Switch while playing with **Caps Lock**; a small on-screen chip shows the current layout.
+- A quick-start card appears when you begin playing with keyboard & mouse; F1 still shows every key.
+
 ## 0.3.1 (2026-12-08)
 
 **Toward 1080p streams**

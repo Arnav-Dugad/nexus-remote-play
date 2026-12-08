@@ -67,6 +67,10 @@ export interface ControllerSettings {
   guideChordMs: number
   /** off: never; auto: whenever no controller is connected; on: always (merged with any controller). */
   kbmMode: KbmMode
+  /** Keyboard layout in use when a stream starts (switch in-game with layoutSwitchKey). */
+  kbmLayout: KbmLayout
+  /** Key that cycles On foot -> Driving -> Menus while playing. '' disables. */
+  layoutSwitchKey: string
   mouse: MouseLookSettings
   /** Mouse button / wheel -> virtual controller control. */
   mouseMap: Record<MouseInput, string>
@@ -74,6 +78,7 @@ export interface ControllerSettings {
 }
 
 export type KbmMode = 'off' | 'auto' | 'on'
+export type KbmLayout = 'foot' | 'driving' | 'menus'
 export type MouseInput = 'Left' | 'Right' | 'Middle' | 'Back' | 'Forward' | 'WheelUp' | 'WheelDown'
 
 /** Mouse motion -> right stick ("mouse look"). */

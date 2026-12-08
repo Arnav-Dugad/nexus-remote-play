@@ -1,5 +1,5 @@
 appId: com.arnavdugad.nexus
-productName: NEXUS
+productName: Arnav Xbox Streaming
 copyright: Copyright © 2026 Arnav Dugad
 directories:
   output: release
@@ -13,7 +13,7 @@ extraMetadata:
   main: ./out/main/index.js
 win:
   icon: build/icon.ico
-  executableName: NEXUS
+  executableName: ArnavXboxStreaming
   target:
     - target: nsis
       arch: [x64]
@@ -26,14 +26,14 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: NEXUS
-  uninstallDisplayName: NEXUS
-  artifactName: NEXUS-Setup-${version}.${ext}
+  shortcutName: Arnav Xbox Streaming
+  uninstallDisplayName: Arnav Xbox Streaming
+  artifactName: Arnav-Xbox-Streaming-Setup-${version}.${ext}
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   license: LICENSE
 portable:
-  artifactName: NEXUS-Portable-${version}.${ext}
+  artifactName: Arnav-Xbox-Streaming-Portable-${version}.${ext}
 publish:
   provider: github
   owner: Arnav-Dugad

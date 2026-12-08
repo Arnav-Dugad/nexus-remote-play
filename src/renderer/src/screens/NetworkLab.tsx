@@ -246,14 +246,14 @@ export function NetworkLab() {
               Light in optical fibre travels at about 200 km per millisecond. Jubail and Manipal are roughly 3,000 km apart in a straight line, so even a perfect straight fibre would need about <strong style={{ color: 'var(--text-1)' }}>30 ms for a round trip</strong>.
             </p>
             <p>
-              Real routes follow submarine cables and peering points (often via the Gulf, Mumbai or Chennai), so a realistic floor is higher. No client software can remove propagation delay. What NEXUS can do is keep its own processing small, avoid unnecessary buffering, and recover quickly from loss. The overlay shows the client pipeline separately from network RTT for exactly this reason.
+              Real routes follow submarine cables and peering points (often via the Gulf, Mumbai or Chennai), so a realistic floor is higher. No client software can remove propagation delay. What Arnav Xbox Streaming can do is keep its own processing small, avoid unnecessary buffering, and recover quickly from loss. The overlay shows the client pipeline separately from network RTT for exactly this reason.
             </p>
           </div>
         </Card>
         <Card title="Direct vs. relayed sessions" icon="route" actions={<button className="btn sm ghost" onClick={() => navigate('settings', { section: 'network' })}>Relay settings</button>}>
           <div className="col" style={{ fontSize: 'var(--fs-13)' }}>
             <p className="muted">
-              A TURN relay you control can sometimes give a better international route, but it can just as easily add latency. NEXUS records the path of every session so the choice is made from measurements.
+              A TURN relay you control can sometimes give a better international route, but it can just as easily add latency. Arnav Xbox Streaming records the path of every session so the choice is made from measurements.
             </p>
             <div className="grid cols-2">
               <StatTile label={`Direct sessions (${relayCompare.direct.length})`} value={fmt.ms(percentile(relayCompare.direct, 50))} unit="ms median" />

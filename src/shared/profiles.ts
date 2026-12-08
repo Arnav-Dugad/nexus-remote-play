@@ -5,7 +5,7 @@ import type { StreamProfile, StreamProfileSettings } from './types'
  *
  * Notes on what each knob really does (see ARCHITECTURE.md):
  * - `resolution` is requested from the console through the session's device profile. The console
- *   negotiates the final value; NEXUS always shows the measured stream resolution.
+ *   negotiates the final value; Arnav Xbox Streaming always shows the measured stream resolution.
  * - `jitterBufferTargetMs` maps to RTCRtpReceiver.jitterBufferTarget (0 = minimum WebRTC allows).
  * - `renderMode: 'direct'` presents the decoded video element with no extra GPU pass (lowest latency,
  *   NVIDIA RTX Video Super Resolution can be applied by the driver when enabled in NVIDIA settings).
@@ -144,7 +144,7 @@ export function sanitizeProfileSettings(raw: unknown): StreamProfileSettings {
   }
 }
 
-/** Validates an imported profile file. Throws with a readable message when it is not a NEXUS profile. */
+/** Validates an imported profile file. Throws with a readable message when it is not a streaming profile. */
 export function parseProfileImport(json: string, existingIds: string[]): StreamProfile {
   let data: unknown
   try {
@@ -154,7 +154,7 @@ export function parseProfileImport(json: string, existingIds: string[]): StreamP
   }
   const d = data as Record<string, unknown>
   if (!d || typeof d !== 'object' || d.format !== 'nexus-profile' || typeof d.profile !== 'object') {
-    throw new Error('This file is not a NEXUS streaming profile.')
+    throw new Error('This file is not a streaming profile for this app.')
   }
   const p = d.profile as Record<string, unknown>
   const name = typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 48) : 'Imported profile'

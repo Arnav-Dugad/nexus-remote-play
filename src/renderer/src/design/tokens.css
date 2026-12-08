@@ -1,32 +1,35 @@
-/* NEXUS design tokens. Every colour, size, radius and timing in the UI comes from here. */
+/* Design tokens. Every colour, size, radius and timing in the UI comes from here.
+   Console-style: true neutral blacks (no tint), white type, one green for the primary action. */
 :root {
-  /* Surfaces: graphite to near-black, cool-neutral */
-  --bg-0: #07080a;
-  --bg-1: #0b0d0e;
-  --surface-1: #111415;
-  --surface-2: #161a1b;
-  --surface-3: #1c2122;
-  --surface-4: #232829;
-  --surface-hover: #1f2425;
-  --border-subtle: #1d2223;
-  --border: #272d2e;
-  --border-strong: #353c3d;
+  /* Surfaces: neutral near-black */
+  --bg-0: #080808;
+  --bg-1: #0e0e0e;
+  --surface-1: #161616;
+  --surface-2: #1d1d1d;
+  --surface-3: #252525;
+  --surface-4: #2f2f2f;
+  --surface-hover: #222222;
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
 
   /* Text */
-  --text-1: #f2f5f3;
-  --text-2: #a9b2ae;
-  --text-3: #707a76;
-  --text-inverse: #06110b;
+  --text-1: #ffffff;
+  --text-2: #b8b8b8;
+  --text-3: #808080;
+  --text-inverse: #ffffff;
 
-  /* Accent: restrained emerald */
-  --accent: #2fb872;
-  --accent-hover: #38c97f;
-  --accent-press: #27a263;
-  --accent-soft: rgba(47, 184, 114, 0.12);
-  --accent-line: rgba(47, 184, 114, 0.35);
+  /* Accent: deep green, white text on it (contrast 4.9:1) */
+  --accent: #13873b;
+  --accent-hover: #179c45;
+  --accent-press: #0f7231;
+  --accent-text: #45d27a;
+  --accent-soft: rgba(69, 210, 122, 0.12);
+  --accent-line: rgba(69, 210, 122, 0.4);
+  --focus-ring: #ffffff;
 
   /* Status */
-  --ok: #2fb872;
+  --ok: #45d27a;
   --warn: #e0ad3a;
   --danger: #e5574f;
   --info: #5ea6e0;

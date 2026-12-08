@@ -4,7 +4,7 @@ import type { AccountInfo, ConsoleInfo, HardwareInfo, NetworkProbeResult, Sessio
 import type { DeviceCodePrompt } from '../../../shared/ipc'
 import { nx } from './bridge'
 
-export type Route = 'home' | 'consoles' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
+export type Route = 'home' | 'consoles' | 'controls' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
 
 export interface Toast {
   id: number
@@ -100,7 +100,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }),
       nx().updates.onStatus((s) => {
         setUpdate(s)
-        if (s.state === 'downloaded') toast({ title: `Update ${s.version} ready`, body: 'It will be installed the next time NEXUS restarts.', tone: 'ok' })
+        if (s.state === 'downloaded') toast({ title: `Update ${s.version} ready`, body: 'It will be installed the next time Arnav Xbox Streaming restarts.', tone: 'ok' })
       }),
       nx().app.onFullscreenChange(setFullscreen)
     ]

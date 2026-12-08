@@ -72,9 +72,9 @@ export function Onboarding() {
           {step === 0 && (
             <>
               <NexusMark size={56} />
-              <h1>Welcome to NEXUS</h1>
+              <h1>Welcome to Arnav Xbox Streaming</h1>
               <p className="muted">A fast, independent Remote Play client for your Xbox, built for responsive play at home and across borders. Setup takes about a minute.</p>
-              <Callout tone="neutral">NEXUS is not affiliated with Microsoft or Xbox. It signs in with your own Microsoft account and connects only to your own consoles, the same way the official Xbox app does.</Callout>
+              <Callout tone="neutral">Arnav Xbox Streaming is not affiliated with Microsoft or Xbox. It signs in with your own Microsoft account and connects only to your own consoles, the same way the official Xbox app does.</Callout>
             </>
           )}
 

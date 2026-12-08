@@ -56,12 +56,7 @@ export function Card({ title, icon, actions, children, className = '', style }: 
     <section className={`card ${className}`} style={style}>
       {(title || actions) && (
         <div className="card-title">
-          {title && (
-            <h3>
-              {icon && <Icon name={icon} size={16} style={{ color: 'var(--text-3)' }} />}
-              {title}
-            </h3>
-          )}
+          {title && <h3 data-icon={icon}>{title}</h3>}
           {actions && <div className="row">{actions}</div>}
         </div>
       )}

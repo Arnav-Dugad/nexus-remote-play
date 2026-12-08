@@ -1,6 +1,7 @@
 import type {
   AdaptiveDecision,
   AudioSettings,
+  KbmLayout,
   ControllerSettings,
   NetworkSettings,
   ProvisionState,
@@ -76,6 +77,7 @@ export interface SessionEvents {
   dialog: { id: string; title: string; text: string; buttons: string[] }
   negotiated: { codec: string; resolutionTier: string }
   kbm: { active: boolean; captured: boolean }
+  kbmLayout: KbmLayout
   warning: string
 }
 
@@ -133,6 +135,7 @@ export class StreamSession {
       onPadsChanged: (pads) => this.onPadsChanged(pads)
     })
     this.input.onKbmChange = (k) => this.emit('kbm', k)
+    this.input.onLayoutChange = (l) => this.emit('kbmLayout', l)
     this.input.onPointerLockError = (m) => this.emit('warning', `Mouse capture was blocked by the system (${m}). Click the stream again to retry.`)
     this.enhancementLevel = opts.profile.renderMode === 'enhanced' ? 2 : 0
     this.adaptive = new AdaptiveEngine({

@@ -64,7 +64,7 @@ function startTestPattern(canvas: HTMLCanvasElement): () => void {
     }
     g.fillStyle = '#f2f5f3'
     g.font = '600 28px Segoe UI, sans-serif'
-    g.fillText('NEXUS QUALITY STUDIO · 1280×720 source', 360, H - 70)
+    g.fillText('QUALITY STUDIO · 1280×720 source', 360, H - 70)
     g.font = '14px Segoe UI, sans-serif'
     g.fillStyle = '#a9b2ae'
     g.fillText('Fine text, thin lines and smooth gradients show the effect of each filter.', 360, H - 44)
@@ -201,7 +201,7 @@ export function QualityStudio() {
               </div>
             </div>
             <p className="faint" style={{ fontSize: 'var(--fs-12)', marginTop: 'var(--s3)' }}>
-              Frame budget at {refresh} Hz is {budget.toFixed(1)} ms. NEXUS Adaptive steps enhancement down automatically if it exceeds 60% of that. A dash means timestamp queries are unavailable on this GPU or driver.
+              Frame budget at {refresh} Hz is {budget.toFixed(1)} ms. Adaptive Engine steps enhancement down automatically if it exceeds 60% of that. A dash means timestamp queries are unavailable on this GPU or driver.
             </p>
           </Card>
           <Card title="About these technologies" icon="info">
@@ -210,7 +210,7 @@ export function QualityStudio() {
                 <strong style={{ color: 'var(--text-1)' }}>FSR 1 (EASU + RCAS)</strong> and <strong style={{ color: 'var(--text-1)' }}>CAS</strong> are AMD's published spatial algorithms, implemented in WebGPU. They work on any modern GPU and use only the current frame.
               </p>
               <p>
-                <strong style={{ color: 'var(--text-1)' }}>NVIDIA RTX Video Super Resolution</strong> runs inside the NVIDIA driver on video elements. Use a profile with Direct presentation and enable "RTX video enhancement" in the NVIDIA Control Panel or NVIDIA App. NEXUS cannot measure or verify when the driver applies it.
+                <strong style={{ color: 'var(--text-1)' }}>NVIDIA RTX Video Super Resolution</strong> runs inside the NVIDIA driver on video elements. Use a profile with Direct presentation and enable "RTX video enhancement" in the NVIDIA Control Panel or NVIDIA App. Arnav Xbox Streaming cannot measure or verify when the driver applies it.
               </p>
               <p>
                 <strong style={{ color: 'var(--text-1)' }}>DLSS and frame generation</strong> need engine data (motion vectors, depth) that a compressed video stream does not contain, so they are not offered. The stream is never labelled as more than its measured resolution.

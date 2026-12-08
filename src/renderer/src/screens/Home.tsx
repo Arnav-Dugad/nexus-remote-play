@@ -1,22 +1,34 @@
 import { useEffect } from 'react'
-import { allProfiles } from '../../../shared/profiles'
-import type { ConsoleInfo, SessionRecord } from '../../../shared/types'
-import { ConsoleVisual, HeroBackdrop, useBrandAsset } from '../components/Artwork'
-import { Sparkline } from '../components/Charts'
-import { Icon } from '../components/Icon'
+import type { ConsoleInfo } from '../../../shared/types'
+import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
+import { Icon, type IconName } from '../components/Icon'
 import { SignInPanel } from '../components/SignIn'
-import { Callout, Card, Field, fmt, Segmented, Select, Switch } from '../components/ui'
+import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
-import { consoleTypeLabel, powerLabel, primaryConsole, useStore } from '../lib/store'
+import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
 function greeting(): string {
   const h = new Date().getHours()
   return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
+const HERO_FOR_KIND = { tower: 'hero-series-x', compact: 'hero-series-s', classic: null } as const
+
+/** Stage backdrop: the console's product photo when provided, otherwise the console art on black. */
+function StageMedia({ consoleType, on }: { consoleType: string; on: boolean }) {
+  const slot = HERO_FOR_KIND[consoleKind(consoleType)] as BrandSlot | null
+  const photo = useBrandAsset(slot)
+  if (photo) return <img className="stage-media" src={photo} alt="" />
+  return (
+    <div className="stage-art">
+      <ConsoleVisual consoleType={consoleType} on={on} size={380} />
+    </div>
+  )
+}
+
 export function HomeScreen() {
   const s = useStore()
-  const { account, settings, consoles, consolesLoading, consolesError, profile, probe, history } = s
+  const { account, settings, consoles, consolesLoading, consolesError, history, probe } = s
   const primary = primaryConsole(consoles, settings)
 
   useEffect(() => {
@@ -26,283 +38,178 @@ export function HomeScreen() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <div>
-          <span className="eyebrow">{new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>
-          <h1 style={{ marginTop: 'var(--s1)' }}>
-            {greeting()}
-            {account.gamertag ? <span style={{ color: 'var(--text-2)' }}>, {account.gamertag}</span> : ''}
-          </h1>
-        </div>
-        {account.signedIn && (
-          <button className="btn ghost" onClick={() => void s.refreshConsoles(true)} disabled={consolesLoading}>
-            {consolesLoading ? <span className="spinner" /> : <Icon name="refresh" size={16} />} Refresh
-          </button>
-        )}
-      </div>
-
       {!account.signedIn ? (
-        <section className="hero">
-          <HeroBackdrop tone="idle" />
-          <div className="hero-body">
-            <div className="col" style={{ gap: 'var(--s5)', flex: 1, maxWidth: 520 }}>
-              <span className="eyebrow">Get started</span>
-              <h1 className="hero-title">Play your Xbox from anywhere.</h1>
-              <p className="muted" style={{ fontSize: 'var(--fs-16)' }}>Sign in with the Microsoft account that is signed in on your console. Your password never touches NEXUS.</p>
-              <SignInPanel compact />
-            </div>
-            <ConsoleVisual consoleType="XboxSeriesX" on={false} size={300} />
+        <section className="stage">
+          <StageMedia consoleType="XboxSeriesX" on={false} />
+          <div className="stage-scrim" />
+          <div className="stage-content">
+            <h1 className="stage-title">Play your Xbox on this PC.</h1>
+            <p className="stage-meta">Sign in with the Microsoft account that's on your console.</p>
+            <SignInPanel compact />
           </div>
         </section>
       ) : consolesLoading && !consoles.length ? (
-        <section className="hero">
-          <HeroBackdrop tone="idle" />
-          <div className="hero-body" style={{ justifyContent: 'center' }}>
-            <div className="empty">
-              <span className="spinner lg" />
-              Looking for your consoles…
-            </div>
+        <section className="stage">
+          <div className="stage-content" style={{ justifyContent: 'center', alignItems: 'flex-start' }}>
+            <span className="spinner lg" />
+            <span className="stage-meta">Finding your consoles…</span>
           </div>
         </section>
       ) : primary ? (
-        <HeroConsole c={primary} />
+        <Stage c={primary} />
       ) : (
-        <section className="hero">
-          <HeroBackdrop tone="idle" />
-          <div className="hero-body">
-            <div className="col" style={{ gap: 'var(--s4)', flex: 1 }}>
-              <span className="eyebrow">No consoles yet</span>
-              <h1 className="hero-title">Let's find your Xbox.</h1>
-              <p className="muted" style={{ maxWidth: 520 }}>{consolesError ?? 'This account has no Xbox with remote features enabled. On the console, open Settings › Devices & connections › Remote features.'}</p>
-              <div className="row">
-                <button className="btn primary" onClick={() => void s.refreshConsoles(true)}>
-                  <Icon name="refresh" size={16} /> Search again
-                </button>
-                <button className="btn" onClick={() => s.navigate('consoles')}>
-                  Troubleshooting
-                </button>
-              </div>
+        <section className="stage">
+          <StageMedia consoleType="XboxSeriesX" on={false} />
+          <div className="stage-scrim" />
+          <div className="stage-content">
+            <h1 className="stage-title">No console found</h1>
+            <p className="stage-meta">{consolesError ?? 'On your Xbox, turn on Settings › Devices & connections › Remote features.'}</p>
+            <div className="row">
+              <button className="btn primary xl" onClick={() => void s.refreshConsoles(true)}>
+                Search again
+              </button>
+              <button className="btn secondary xl" onClick={() => s.navigate('consoles')}>
+                Help
+              </button>
             </div>
-            <ConsoleVisual consoleType="XboxSeriesX" on={false} size={260} />
           </div>
         </section>
       )}
 
-      {account.signedIn && <StatStrip last={history[0]} />}
+      <section>
+        <h2 className="rail-title">
+          {greeting()}
+          {account.gamertag ? `, ${account.gamertag}` : ''}
+        </h2>
+        <div className="tiles">
+          <Tile slot="tile-controls" icon="keyboard" title="Keyboard & mouse" sub="Play without a controller" to="controls" />
+          <Tile slot="tile-quality" icon="sparkle" title="Picture" sub="Sharpening and upscaling" to="studio" />
+          <Tile slot="tile-network" icon="pulse" title="Network" sub={probe?.tcpRttMedianMs ? `${Math.round(probe.tcpRttMedianMs)} ms to Xbox servers` : 'Check your connection'} to="network" />
+          <Tile slot="tile-consoles" icon="console" title="Consoles" sub={consoles.length ? `${consoles.length} on this account` : 'Wake, restart, manage'} to="consoles" />
+        </div>
+      </section>
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.7fr) minmax(300px, 1fr)', alignItems: 'start' }}>
-        <Card title="Recent sessions" icon="clock" actions={history.length > 0 && <button className="btn sm ghost" onClick={() => s.navigate('network')}>Network Lab</button>}>
-          {history.length === 0 ? (
-            <div className="empty" style={{ padding: 'var(--s8) var(--s4)' }}>
-              <Icon name="chart" size={28} style={{ color: 'var(--text-3)' }} />
-              <span>Sessions you play appear here with their measured latency, resolution and stability.</span>
-            </div>
-          ) : (
-            <div className="col" style={{ gap: 'var(--s2)' }}>
-              {history.slice(0, 5).map((h) => (
-                <SessionRow key={h.id} h={h} />
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <div className="col" style={{ gap: 'var(--s4)' }}>
-          <Card title="Network health" icon="pulse" actions={<button className="btn sm ghost" onClick={() => s.navigate('network')}>Details</button>}>
-            {!account.signedIn ? (
-              <p className="faint">Available after sign-in.</p>
-            ) : s.probing && !probe ? (
-              <div className="row faint">
-                <span className="spinner" /> Measuring…
-              </div>
-            ) : probe ? (
-              <div className="col" style={{ gap: 'var(--s3)' }}>
-                <div className="row" style={{ gap: 'var(--s3)' }}>
-                  <div className="icon-tile">
-                    <Icon name={probe.connectionType === 'wifi' ? 'wifi' : 'ethernet'} size={18} />
-                  </div>
-                  <div className="col" style={{ gap: 0 }}>
-                    <strong>{probe.connectionType === 'wifi' ? `Wi-Fi · ${probe.wifi?.band ?? ''}` : probe.connectionType === 'ethernet' ? 'Ethernet' : 'Unknown link'}</strong>
-                    <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>{probe.connectionType === 'wifi' ? `Signal ${probe.wifi?.signalPct ?? '—'}% · ${probe.wifi?.radioType ?? ''}` : 'Wired connection'}</span>
-                  </div>
+      {consoles.length > 1 && (
+        <section>
+          <h2 className="rail-title">Your consoles</h2>
+          <div className="tiles">
+            {orderedConsoles(consoles, settings).map((c) => (
+              <button key={c.serverId} className="console-tile" onClick={() => (c.remotePlayEnabled && c.powerState !== 'Off' ? s.startStream(c) : s.navigate('consoles'))}>
+                <div className="art">
+                  <ConsoleVisual consoleType={c.consoleType} on={c.powerState === 'On'} size={170} glow={false} />
                 </div>
-                <div className="kv">
-                  <span>Xbox service latency</span>
-                  <strong className="num">{fmt.ms(probe.tcpRttMedianMs)} ms</strong>
+                <div className="info">
+                  <strong>{c.name}</strong>
+                  <span className="faint" style={{ fontSize: 13 }}>
+                    {powerLabel(c.powerState).label} · {consoleTypeLabel(c.consoleType)}
+                  </span>
                 </div>
-                <div className="kv">
-                  <span>Variation</span>
-                  <strong className="num">{probe.tcpRttJitterMs === null ? '—' : `±${fmt.ms(probe.tcpRttJitterMs, 0)} ms`}</strong>
-                </div>
-                <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>Service latency is to Microsoft's signaling region; your stream goes directly to the console when possible.</span>
-                {probe.connectionType === 'wifi' && (probe.wifi?.signalPct ?? 100) < 60 && <Callout tone="warn">Weak Wi-Fi signal. Move closer to the router or use Ethernet.</Callout>}
-              </div>
-            ) : (
-              <button className="btn sm" onClick={() => void s.runProbe(false)}>
-                Measure now
               </button>
-            )}
-          </Card>
-
-          <Card title="Quick settings" icon="sliders">
-            <div className="col" style={{ gap: 'var(--s2)' }}>
-              <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>Streaming profile</span>
-              <Select
-                label="Streaming profile"
-                value={profile.id}
-                options={allProfiles(settings.customProfiles).map((p) => ({ value: p.id, label: p.name }))}
-                onChange={(v) => void s.saveSettings((x) => ({ ...x, activeProfileId: v }))}
-              />
-              <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>{profile.description}</span>
-            </div>
-            <div style={{ marginTop: 'var(--s2)' }}>
-              <Field title="Overlay">
-                <Segmented
-                  label="Overlay level"
-                  value={settings.display.overlayLevel}
-                  options={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'minimal', label: 'Min' },
-                    { value: 'detailed', label: 'Detail' },
-                    { value: 'engineering', label: 'Eng' }
-                  ]}
-                  onChange={(v) => void s.saveSettings((x) => ({ ...x, display: { ...x.display, overlayLevel: v } }))}
-                />
-              </Field>
-              <Field title="Start in fullscreen">
-                <Switch label="Start in fullscreen" checked={settings.display.startFullscreen} onChange={(v) => void s.saveSettings((x) => ({ ...x, display: { ...x.display, startFullscreen: v } }))} />
-              </Field>
-              <Field title="Keyboard & mouse" description="Auto: on when no controller is connected">
-                <Segmented
-                  label="Keyboard and mouse mode"
-                  value={settings.controller.kbmMode}
-                  options={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'auto', label: 'Auto' },
-                    { value: 'on', label: 'On' }
-                  ]}
-                  onChange={(v) => void s.saveSettings((x) => ({ ...x, controller: { ...x.controller, kbmMode: v } }))}
-                />
-              </Field>
-            </div>
-          </Card>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function StatStrip({ last }: { last: SessionRecord | undefined }) {
-  const tone = (v: number | null | undefined) => ((v ?? 0) >= 80 ? 'var(--ok)' : (v ?? 0) >= 55 ? 'var(--warn)' : 'var(--danger)')
-  const received = last?.summary.resolutionsSeen?.[0]?.resolution ?? last?.summary.resolution
-  const tiles = [
-    { icon: 'clock' as const, label: 'Last session', value: last ? fmt.ago(last.startedAt) : '—', sub: last ? fmt.duration(last.endedAt - last.startedAt) : 'No sessions yet' },
-    { icon: 'pulse' as const, label: 'Median round trip', value: last ? `${fmt.ms(last.summary.medianRttMs)} ms` : '—', sub: last ? `p95 ${fmt.ms(last.summary.p95RttMs)} ms` : 'Measured in-stream' },
-    { icon: 'monitor' as const, label: 'Stream received', value: received ? received.replace('x', '×') : '—', sub: last ? `${last.summary.codec}${last.summary.requestedTier ? ` · asked ${last.summary.requestedTier}` : ''}` : 'Resolution and codec' },
-    { icon: 'shield' as const, label: 'Stability', value: last?.summary.stabilityScore ?? '—', sub: last ? `${fmt.pct(last.summary.lossPct, 2)} loss`.replace('—', '0%') : 'Jitter, loss, drops', color: last ? tone(last.summary.stabilityScore) : undefined }
-  ]
-  return (
-    <div className="grid cols-4">
-      {tiles.map((t) => (
-        <div key={t.label} className="card stat-card">
-          <div className="row" style={{ gap: 'var(--s2)', color: 'var(--text-3)' }}>
-            <Icon name={t.icon} size={15} />
-            <span style={{ fontSize: 'var(--fs-12)' }}>{t.label}</span>
+            ))}
           </div>
-          <span className="stat-value" style={{ color: t.color }}>
-            {t.value}
-          </span>
-          <span className="faint" style={{ fontSize: 'var(--fs-12)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.sub}</span>
-        </div>
-      ))}
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section>
+          <div className="row between">
+            <h2 className="rail-title">Recent sessions</h2>
+            <button className="btn sm ghost" onClick={() => s.navigate('network')}>
+              See all
+            </button>
+          </div>
+          <div className="rows">
+            {history.slice(0, 4).map((h) => (
+              <div key={h.id} className="row-item">
+                <span style={{ flex: 1, fontWeight: 600 }}>{h.consoleName}</span>
+                <span className="muted" style={{ width: 140 }}>
+                  {fmt.ago(h.startedAt)}
+                </span>
+                <span className="muted" style={{ width: 90 }}>
+                  {fmt.duration(h.endedAt - h.startedAt)}
+                </span>
+                <span className="muted num" style={{ width: 110 }}>
+                  {(h.summary.resolutionsSeen?.[0]?.resolution ?? h.summary.resolution).replace('x', '×')}
+                </span>
+                <span className="num" style={{ width: 70, textAlign: 'right' }}>
+                  {fmt.ms(h.summary.medianRttMs)} ms
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
 
-function SessionRow({ h }: { h: SessionRecord }) {
-  const score = h.summary.stabilityScore ?? 0
+function Tile({ slot, icon, title, sub, to }: { slot: BrandSlot; icon: IconName; title: string; sub: string; to: Route }) {
+  const { navigate } = useStore()
+  const img = useBrandAsset(slot)
   return (
-    <div className="session-row">
-      <div className="col" style={{ gap: 0, minWidth: 0, flex: 1 }}>
-        <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.consoleName}</strong>
-        <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
-          {fmt.ago(h.startedAt)} · {fmt.duration(h.endedAt - h.startedAt)} · {(h.summary.resolutionsSeen?.[0]?.resolution ?? h.summary.resolution).replace('x', '×')}
+    <button className="tile" onClick={() => navigate(to)}>
+      {img ? (
+        <img src={img} alt="" />
+      ) : (
+        <span className="tile-icon">
+          <Icon name={icon} size={30} />
         </span>
-      </div>
-      <Sparkline values={h.timeline.map((p) => p.rtt ?? 0)} width={120} height={28} label={`Round-trip time during the session on ${new Date(h.startedAt).toLocaleString()}`} />
-      <span className="num" style={{ width: 64, textAlign: 'right', fontSize: 'var(--fs-13)' }}>{fmt.ms(h.summary.medianRttMs)} ms</span>
-      <span className={`badge ${score >= 80 ? 'ok' : score >= 55 ? 'warn' : 'danger'}`} style={{ width: 44, justifyContent: 'center' }}>
-        {h.summary.stabilityScore ?? '—'}
+      )}
+      <span className="tile-scrim" />
+      <span className="tile-text">
+        <strong>{title}</strong>
+        <span>{sub}</span>
       </span>
-    </div>
+    </button>
   )
 }
 
-function HeroConsole({ c }: { c: ConsoleInfo }) {
+function Stage({ c }: { c: ConsoleInfo }) {
   const s = useStore()
-  const platformLogo = useBrandAsset('logo-platform')
+  const on = c.powerState === 'On'
   const p = powerLabel(c.powerState)
   const canStream = c.remotePlayEnabled && c.powerState !== 'Off'
-  const on = c.powerState === 'On'
+  const last = s.history.find((h) => h.consoleId === c.serverId)
   const wake = async () => {
     const r = await nx().consoles.power(c.serverId, 'WakeUp')
-    s.toast(r.ok ? { title: 'Wake request sent', body: 'The console usually takes 10–20 seconds to come online.', tone: 'ok' } : { title: 'Could not wake console', body: r.error.message, tone: 'danger' })
+    s.toast(r.ok ? { title: 'Waking your console', body: 'It usually takes 10–20 seconds.', tone: 'ok' } : { title: 'Could not wake the console', body: r.error.message, tone: 'danger' })
     if (r.ok) setTimeout(() => void s.refreshConsoles(true), 12000)
   }
+  const meta = [consoleTypeLabel(c.consoleType), s.profile.name, c.storage?.free !== undefined ? `${fmt.bytes(c.storage.free)} free` : null].filter(Boolean).join('  ·  ')
   return (
-    <section className="hero">
-      <HeroBackdrop tone={on ? 'ok' : c.powerState === 'ConnectedStandby' ? 'warn' : 'idle'} />
-      <div className="hero-body">
-        <div className="col" style={{ flex: 1, gap: 'var(--s5)', minWidth: 0 }}>
-          <div className="row" style={{ gap: 'var(--s2)' }}>
-            <span className={`badge ${p.tone}`}>
-              <span className={`dot ${p.tone}`} />
-              {p.label}
-            </span>
-            {s.settings.favoriteConsoleId === c.serverId && (
-              <span className="badge">
-                <Icon name="star" size={12} /> Favorite
-              </span>
-            )}
-            {platformLogo && <img src={platformLogo} alt="" style={{ height: 18, opacity: 0.85 }} />}
-          </div>
-          <div className="col" style={{ gap: 'var(--s2)' }}>
-            <h1 className="hero-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {c.name}
-            </h1>
-            <div className="row wrap" style={{ gap: 'var(--s2)' }}>
-              <span className="chip">
-                <Icon name="console" size={14} /> {consoleTypeLabel(c.consoleType)}
-              </span>
-              <span className="chip">
-                <Icon name="bolt" size={14} /> {s.profile.name}
-              </span>
-              <span className="chip">
-                <Icon name="monitor" size={14} /> {s.profile.settings.resolution === '1080p-hq' ? '1080p HQ' : s.profile.settings.resolution} requested
-              </span>
-              {c.storage?.free !== undefined && (
-                <span className="chip">
-                  <Icon name="layers" size={14} /> {fmt.bytes(c.storage.free)} free
-                </span>
-              )}
-            </div>
-          </div>
-          {!c.remotePlayEnabled && <Callout tone="warn">Remote Play is disabled on this console. On the Xbox, open Settings › Devices & connections › Remote features.</Callout>}
-          <div className="row wrap">
-            <button className="btn primary xl" disabled={!canStream} onClick={() => s.startStream(c)} autoFocus>
-              <Icon name="play" size={20} /> Start Remote Play
+    <section className="stage">
+      <StageMedia consoleType={c.consoleType} on={on} />
+      <div className="stage-scrim" />
+      <div className="stage-content">
+        <span className="status-line">
+          <span className={`dot ${p.tone}`} />
+          {p.label}
+        </span>
+        <h1 className="stage-title">{c.name}</h1>
+        <p className="stage-meta">{meta}</p>
+        {!c.remotePlayEnabled && (
+          <p className="stage-meta" style={{ color: 'var(--warn)' }}>
+            Remote Play is off on this console: Settings › Devices & connections › Remote features.
+          </p>
+        )}
+        <div className="row wrap" style={{ marginTop: 6 }}>
+          <button className="btn primary xl" disabled={!canStream} onClick={() => s.startStream(c)} autoFocus>
+            <Icon name="play" size={18} /> Play
+          </button>
+          {!on && c.wakeSupported && (
+            <button className="btn secondary xl" onClick={() => void wake()}>
+              <Icon name="power" size={18} /> Wake
             </button>
-            {!on && c.wakeSupported && (
-              <button className="btn lg" onClick={() => void wake()}>
-                <Icon name="power" size={18} /> Wake
-              </button>
-            )}
-            <button className="btn lg ghost" onClick={() => s.navigate('consoles')}>
-              Manage
-            </button>
-          </div>
-          {c.powerState === 'Off' && <span className="faint" style={{ fontSize: 'var(--fs-13)' }}>The console is fully off. Set Power mode to Sleep on the Xbox so it can be woken remotely.</span>}
+          )}
+          <button className="btn secondary xl" onClick={() => s.navigate('consoles')}>
+            Manage
+          </button>
         </div>
-        <ConsoleVisual consoleType={c.consoleType} on={on} size={320} />
+        {last && (
+          <p className="faint" style={{ fontSize: 13 }}>
+            Last played {fmt.ago(last.startedAt)} · {fmt.ms(last.summary.medianRttMs)} ms · {(last.summary.resolutionsSeen?.[0]?.resolution ?? last.summary.resolution).replace('x', '×')}
+          </p>
+        )}
       </div>
     </section>
   )

@@ -1,10 +1,10 @@
 # Third-party notices
 
-NEXUS is MIT-licensed. It builds on the following work. No GPL or AGPL code is included.
+Arnav Xbox Streaming is MIT-licensed. It builds on the following work. No GPL or AGPL code is included.
 
 ## Protocol knowledge (independent re-implementation, no files copied)
 
-The Xbox home-streaming protocol is not publicly documented by Microsoft. NEXUS's implementation of authentication, session signaling, data-channel messages and the input packet format follows the behaviour documented in these MIT-licensed projects:
+The Xbox home-streaming protocol is not publicly documented by Microsoft. Arnav Xbox Streaming's implementation of authentication, session signaling, data-channel messages and the input packet format follows the behaviour documented in these MIT-licensed projects:
 
 | Project | Copyright | License |
 |---|---|---|
@@ -41,7 +41,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 * **AMD FidelityFX Super Resolution 1.0** (EASU and RCAS): Copyright (c) 2021 Advanced Micro Devices, Inc. MIT License.
 * **AMD FidelityFX Contrast Adaptive Sharpening**: Copyright (c) 2020 Advanced Micro Devices, Inc. MIT License.
 
-AMD, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. NEXUS is not endorsed by AMD.
+AMD, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. Arnav Xbox Streaming is not endorsed by AMD.
 
 ## Runtime and build dependencies
 
@@ -58,4 +58,4 @@ AMD, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. NEXUS is 
 
 ## Trademarks
 
-Xbox, Xbox Series X|S and Xbox One are trademarks of Microsoft Corporation. DualSense and DualShock are trademarks of Sony Interactive Entertainment. NVIDIA, RTX and DLSS are trademarks of NVIDIA Corporation. NEXUS is independent and not affiliated with or endorsed by any of these companies.
+Xbox, Xbox Series X|S and Xbox One are trademarks of Microsoft Corporation. DualSense and DualShock are trademarks of Sony Interactive Entertainment. NVIDIA, RTX and DLSS are trademarks of NVIDIA Corporation. Arnav Xbox Streaming is independent and not affiliated with or endorsed by any of these companies.

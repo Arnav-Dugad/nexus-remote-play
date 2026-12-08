@@ -20,6 +20,9 @@ const mlog = logger('main')
 // Process-level setup (must run before `ready`)
 // ---------------------------------------------------------------------------------------------
 app.setAppUserModelId('com.arnavdugad.nexus')
+// The app was renamed from NEXUS to Arnav Xbox Streaming. Electron derives the data folder from the
+// product name, so pin it to the original folder: sign-in, settings, history and brand images survive.
+if (!process.env.NEXUS_USERDATA) app.setPath('userData', path.join(app.getPath('appData'), 'NEXUS'))
 // Development only: isolated profile directory for automated visual checks.
 if (!app.isPackaged && process.env.NEXUS_USERDATA) app.setPath('userData', process.env.NEXUS_USERDATA)
 crashReporter.start({ uploadToServer: false }) // local minidumps only, never uploaded
@@ -116,11 +119,11 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 640,
     show: false,
-    backgroundColor: '#0a0b0c',
-    title: 'NEXUS',
+    backgroundColor: '#080808',
+    title: 'Arnav Xbox Streaming',
     icon: path.join(__dirname, '../../resources/icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0a0b0c', symbolColor: '#c9d1cc', height: 40 },
+    titleBarOverlay: { color: '#080808', symbolColor: '#ffffff', height: 56 },
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -155,7 +158,7 @@ function createWindow(): void {
     if (rendererCrashes.length <= 2 && details.reason !== 'clean-exit') {
       mainWindow?.webContents.reload()
     } else if (details.reason !== 'clean-exit') {
-      dialog.showErrorBox('NEXUS stopped responding', 'The interface crashed repeatedly. Restart NEXUS. A diagnostic log was saved in the logs folder.')
+      dialog.showErrorBox('Arnav Xbox Streaming stopped responding', 'The interface crashed repeatedly. Restart the app. A diagnostic log was saved in the logs folder.')
     }
   })
 
@@ -211,10 +214,10 @@ function registerIpc(): void {
 
   handle(IPC.saveScreenshot, async (b64: unknown) => {
     if (!isStr(b64, 64 * 1024 * 1024)) throw new Error('Invalid screenshot data')
-    const dir = path.join(app.getPath('pictures'), 'NEXUS')
+    const dir = path.join(app.getPath('pictures'), 'Arnav Xbox Streaming')
     fs.mkdirSync(dir, { recursive: true })
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
-    const file = path.join(dir, `NEXUS-${stamp}.png`)
+    const file = path.join(dir, `Arnav-Xbox-Streaming-${stamp}.png`)
     fs.writeFileSync(file, Buffer.from(b64, 'base64'))
     return file
   })
@@ -228,7 +231,7 @@ function registerIpc(): void {
   })
 
   handle(IPC.importFile, async () => {
-    const r = await dialog.showOpenDialog(mainWindow!, { properties: ['openFile'], filters: [{ name: 'NEXUS profile', extensions: ['json'] }] })
+    const r = await dialog.showOpenDialog(mainWindow!, { properties: ['openFile'], filters: [{ name: 'Streaming profile', extensions: ['json'] }] })
     if (r.canceled || !r.filePaths[0]) return null
     const stat = fs.statSync(r.filePaths[0])
     if (stat.size > 1024 * 1024) throw new Error('File is too large to be a profile.')
@@ -346,7 +349,7 @@ app.on('second-instance', () => {
 })
 
 app.whenReady().then(() => {
-  mlog.info(`NEXUS ${app.getVersion()} starting (Electron ${process.versions.electron}, GPU preference ${initial.gpuPreference})`)
+  mlog.info(`Arnav Xbox Streaming ${app.getVersion()} starting (Electron ${process.versions.electron}, GPU preference ${initial.gpuPreference})`)
   updater = new Updater()
   // No application menu: its default accelerators (Ctrl+W close, Ctrl+R reload, Ctrl+M minimise…)
   // would fire while a player holds Ctrl for crouch in keyboard & mouse play.
@@ -359,7 +362,7 @@ app.whenReady().then(() => {
   protocol.handle('nexus-brand', async (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''))
     // Only known slot names and image types; no paths, no traversal.
-    if (!/^(console-series-x|console-series-s|console-xbox-one|controller|logo-platform|logo-account|hero-background)\.(svg|png|webp|jpg)$/.test(name)) return new Response(null, { status: 404 })
+    if (!/^(console-series-x|console-series-s|console-xbox-one|controller|logo-platform|logo-account|hero-background|hero-series-x|hero-series-s|tile-controls|tile-quality|tile-network|tile-consoles)\.(svg|png|webp|jpg)$/.test(name)) return new Response(null, { status: 404 })
     const file = path.join(brandDir(), name)
     if (!fs.existsSync(file)) return new Response(null, { status: 404 })
     return net.fetch(pathToFileURL(file).toString())

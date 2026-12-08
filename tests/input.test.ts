@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GuideChord, KeyboardMouseMapper, mapStandardGamepad, mergeStates, mouseToStick, radialDeadzone, sameState, triggerDeadzone } from '../src/engine/input/mapping'
 import { ButtonBit } from '../src/engine/protocol/inputPacket'
-import { DEFAULT_CONTROLLER } from '../src/shared/settings'
+import { DEFAULT_CONTROLLER, KBM_LAYOUT_OVERRIDES, layoutKeyMap } from '../src/shared/settings'
 import { controllerName } from '../src/engine/input/inputManager'
 
 const pad = (pressed: number[] = [], axes = [0, 0, 0, 0], values: Record<number, number> = {}) => ({
@@ -125,6 +125,53 @@ describe('keyboard and mouse virtual controller', () => {
     expect(s.buttons).toBe(0)
     expect(s.ly).toBe(0)
     expect(s.rt).toBe(0)
+  })
+})
+
+describe('keyboard layouts', () => {
+  it('Driving: W accelerates (RT), S brakes (LT), A/D still steer, Space is the handbrake (RB)', () => {
+    const k = new KeyboardMouseMapper({ ...DEFAULT_CONTROLLER, kbmLayout: 'driving' })
+    k.keyDown('KeyW')
+    k.keyDown('KeyA')
+    k.keyDown('Space')
+    const s = k.state(0, 0)
+    expect(s.rt).toBe(1)
+    expect(s.ly).toBe(0)
+    expect(s.lx).toBeLessThan(0)
+    expect(s.buttons & ButtonBit.RightShoulder).toBeTruthy()
+    expect(s.buttons & ButtonBit.A).toBeFalsy()
+  })
+
+  it('Menus: WASD move the D-pad and Space selects', () => {
+    const k = new KeyboardMouseMapper({ ...DEFAULT_CONTROLLER, kbmLayout: 'menus' })
+    k.keyDown('KeyS')
+    k.keyDown('Space')
+    const s = k.state(0, 0)
+    expect(s.buttons & ButtonBit.DPadDown).toBeTruthy()
+    expect(s.buttons & ButtonBit.A).toBeTruthy()
+    expect(s.ly).toBe(0)
+  })
+
+  it('switching layout releases held keys so nothing stays pressed with its old meaning', () => {
+    const k = new KeyboardMouseMapper(DEFAULT_CONTROLLER)
+    k.keyDown('KeyW')
+    expect(k.state(0, 0).ly).toBeCloseTo(1)
+    k.setLayout('driving')
+    const s = k.state(0, 0)
+    expect(s.ly).toBe(0)
+    expect(s.rt).toBe(0)
+    expect(k.getLayout()).toBe('driving')
+  })
+
+  it('layout overrides sit on top of the user key map', () => {
+    const map = layoutKeyMap({ ...DEFAULT_CONTROLLER.keyMap, KeyX: 'Y' }, 'driving')
+    expect(map.KeyW).toBe('RightTrigger')
+    expect(map.KeyX).toBe('Y')
+    expect(Object.values(KBM_LAYOUT_OVERRIDES.foot)).toHaveLength(0)
+  })
+
+  it('does not bind the layout switch key to a game control by default', () => {
+    expect(DEFAULT_CONTROLLER.keyMap[DEFAULT_CONTROLLER.layoutSwitchKey]).toBeUndefined()
   })
 })
 

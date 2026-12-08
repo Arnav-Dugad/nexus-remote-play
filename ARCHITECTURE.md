@@ -1,4 +1,4 @@
-# NEXUS architecture
+# Arnav Xbox Streaming architecture
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) for the project comparison and why this architecture was chosen.
 
@@ -25,7 +25,7 @@ See [docs/RESEARCH.md](docs/RESEARCH.md) for the project comparison and why this
 │   render/            direct <video> path · WebGPU enhancement pipeline (WGSL)         │
 │   audio/             output routing, device fallback, experimental microphone        │
 │   stats/             getStats() → per-second snapshot, rolling percentiles           │
-│   adaptive/          NEXUS Adaptive (deterministic, hysteresis + cooldowns)          │
+│   adaptive/          the Adaptive Engine (deterministic, hysteresis + cooldowns)          │
 │ src/renderer (React UI) design tokens · screens · overlay · charts                   │
 └───────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -37,7 +37,7 @@ See [docs/RESEARCH.md](docs/RESEARCH.md) for the project comparison and why this
 ```
 Xbox Series X ── internet ──► NIC ──► Chromium libwebrtc
                                        ├─ SRTP/RTCP, NACK + RTX, PLI, (ULP/Flex)FEC
-                                       ├─ adaptive jitter buffer  ◄── jitterBufferTarget (NEXUS Adaptive)
+                                       ├─ adaptive jitter buffer  ◄── jitterBufferTarget (the Adaptive Engine)
                                        ├─ H.264 hardware decode (D3D11 / DXVA → NVDEC on NVIDIA)
                                        ▼
                          <video> element (GPU texture, no CPU copy)
@@ -67,12 +67,12 @@ Frame metadata (RTP timestamp, receive/decode/render times) is reported back to 
 
 Gamepad API polled every 4 ms (independent of display refresh). Each physical pad gets a virtual slot 0–3. State is sent immediately on change and as a 32 ms heartbeat, so a lost report can never leave a button held. Keyboard/mouse merge into slot 0. On disconnect, focus loss or session end, a neutral report is sent.
 
-## NEXUS Adaptive
+## the Adaptive Engine
 
 Inputs (1 Hz): RTT, jitter, loss, bitrate, decode time, dropped frames, inter-frame σ, GPU pass cost, link type, display refresh.
 Conditions: healthy, bandwidth congestion, latency spike, sustained loss, Wi-Fi interference, decoder overload, GPU overload, unstable pacing.
 Controls it owns: jitter buffer target (within the profile's ceiling, raised quickly, lowered slowly after 30 s stable), keyframe requests, enhancement level (full → light → direct).
-Recommendations only: resolution tier (needs a new session; never applied silently). Bitrate is controlled by the console encoder using WebRTC congestion feedback; NEXUS can only set an advisory `b=AS` ceiling at negotiation.
+Recommendations only: resolution tier (needs a new session; never applied silently). Bitrate is controlled by the console encoder using WebRTC congestion feedback; Arnav Xbox Streaming can only set an advisory `b=AS` ceiling at negotiation.
 Every action produces a plain-language explanation shown in the UI.
 
 ## Settings and profiles

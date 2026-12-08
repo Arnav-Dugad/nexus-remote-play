@@ -8,7 +8,8 @@ import { ConsoleVisual } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
 import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
-import { KeyGuide } from '../components/KeyGuide'
+import { KeyGuide, keyLabel } from '../components/KeyGuide'
+import { KBM_LAYOUTS } from '../../../shared/settings'
 import { ipcTransport, nx, uiLog } from '../lib/bridge'
 import { useStore } from '../lib/store'
 
@@ -51,6 +52,10 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [title, setTitle] = useState<string | null>(null)
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
+  const [layout, setLayout] = useState(settings.controller.kbmLayout)
+  const [layoutFlash, setLayoutFlash] = useState(false)
+  const [cheat, setCheat] = useState(false)
+  const cheatShown = useRef(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastProfile = useRef(profile.settings)
 
@@ -89,9 +94,14 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       s.on('warning', (m) => toast({ title: m, tone: 'warn' })),
       s.on('title', (t) => setTitle(t.name ?? null)),
       s.on('kbm', setKbm),
+      s.on('kbmLayout', (l) => {
+        setLayout(l)
+        setLayoutFlash(true)
+        setTimeout(() => setLayoutFlash(false), 2200)
+      }),
       s.on('decision', (d) => {
         if (d.action === 'suggest-tier') setSuggestion(d)
-        else if (d.action !== 'keyframe' || d.explanation.startsWith('No new video')) toast({ title: `NEXUS Adaptive · ${d.action === 'recovered' ? 'Recovered' : d.action === 'detected' ? 'Condition detected' : 'Adjusted'}`, body: d.explanation, tone: d.action === 'recovered' ? 'ok' : 'info' })
+        else if (d.action !== 'keyframe' || d.explanation.startsWith('No new video')) toast({ title: `Adaptive Engine · ${d.action === 'recovered' ? 'Recovered' : d.action === 'detected' ? 'Condition detected' : 'Adjusted'}`, body: d.explanation, tone: d.action === 'recovered' ? 'ok' : 'info' })
       })
     ]
     if (settings.display.startFullscreen) void nx().app.setFullscreen(true)
@@ -125,6 +135,15 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   useEffect(() => sessionRef.current?.setControllerConfig(settings.controller), [settings.controller])
   useEffect(() => sessionRef.current?.setAudioConfig(settings.audio), [settings.audio])
   useEffect(() => session?.renderer.setCompareSplit(compare ? 0.5 : -1), [compare, session])
+
+  useEffect(() => {
+    if (state === 'streaming' && kbm.active && !cheatShown.current) {
+      cheatShown.current = true
+      setCheat(true)
+      const t = setTimeout(() => setCheat(false), 12000)
+      return () => clearTimeout(t)
+    }
+  }, [state, kbm.active])
 
   // ----- toolbar auto-hide -----
   const poke = useCallback(() => {
@@ -288,7 +307,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <div className="toast" style={{ alignItems: 'center' }}>
             <Icon name="sparkle" size={16} style={{ color: 'var(--accent)' }} />
             <div style={{ flex: 1 }}>
-              <strong>{needsReconnect ? 'Reconnect to apply' : 'NEXUS Adaptive recommendation'}</strong>
+              <strong>{needsReconnect ? 'Reconnect to apply' : 'Adaptive Engine recommendation'}</strong>
               <span className="muted">{needsReconnect ? 'Resolution, codec and bitrate changes take effect on a new session.' : suggestion?.explanation}</span>
             </div>
             <button className="btn sm primary" onClick={onRetry}>
@@ -316,6 +335,41 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </button>
       )}
       {keyGuide && <KeyGuide controller={settings.controller} onClose={() => setKeyGuide(false)} />}
+      {streaming && kbm.active && (kbm.captured || layoutFlash) && (
+        <div className="kbm-chip" role="status">
+          {KBM_LAYOUTS.find((l) => l.id === layout)?.name}
+          {settings.controller.layoutSwitchKey && (
+            <span className="faint" style={{ fontWeight: 500 }}>
+              <span className="kbd">{keyLabel(settings.controller.layoutSwitchKey)}</span> switch
+            </span>
+          )}
+        </div>
+      )}
+      {streaming && cheat && !keyGuide && (
+        <div className="cheatsheet" role="dialog" aria-label="Keyboard and mouse quick start" onClick={() => setCheat(false)}>
+          <div className="row between" style={{ marginBottom: 8 }}>
+            <strong>Playing with keyboard & mouse</strong>
+            <span className="faint" style={{ fontSize: 12 }}>click to close</span>
+          </div>
+          {[
+            ['Move', 'W A S D'],
+            ['Look and aim', 'Mouse'],
+            ['Fire / Aim', 'Left / Right click'],
+            ['Jump', 'Space'],
+            ['Sprint', 'Shift'],
+            ['Interact / Reload', 'E or R'],
+            ['Enter vehicle', 'F'],
+            ['Driving layout', keyLabel(settings.controller.layoutSwitchKey || 'CapsLock')],
+            ['All keys', 'F1'],
+            ['Free the mouse', 'Esc']
+          ].map(([a, k]) => (
+            <div key={a} className="line">
+              <span>{a}</span>
+              <b>{k}</b>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Toolbar */}
       {!connecting && !error && (

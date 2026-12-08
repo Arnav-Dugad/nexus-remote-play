@@ -199,10 +199,10 @@ function ProfileEditor({ p, save }: { p: StreamProfile; save: Save }) {
       <Field title="Jitter buffer minimum" description="Lower is more responsive; higher survives jittery links">
         <Slider label="Jitter buffer minimum" value={s.jitterBufferTargetMs ?? 0} min={0} max={100} step={1} format={(v) => `${v} ms`} onChange={(v) => set('jitterBufferTargetMs', Math.round(v))} />
       </Field>
-      <Field title="Adaptive jitter buffer" description="Let NEXUS Adaptive raise and lower the buffer from measurements">
+      <Field title="Adaptive jitter buffer" description="Let Adaptive Engine raise and lower the buffer from measurements">
         <Switch label="Adaptive jitter buffer" checked={s.adaptiveJitter} onChange={(v) => set('adaptiveJitter', v)} />
       </Field>
-      <Field title="Adaptive ceiling" description="Maximum buffering NEXUS Adaptive may add">
+      <Field title="Adaptive ceiling" description="Maximum buffering Adaptive Engine may add">
         <Slider label="Adaptive ceiling" value={s.jitterBufferCeilingMs} min={0} max={200} step={5} format={(v) => `${v} ms`} onChange={(v) => set('jitterBufferCeilingMs', Math.round(v))} />
       </Field>
       <Field title="Presentation" description="Direct has the lowest latency; Enhanced runs GPU upscaling and sharpening">
@@ -385,7 +385,7 @@ function GraphicsSection() {
         <div style={{ marginTop: 'var(--s3)' }}>
           {hardware.gpus.map((g) => (
             <Field key={g.device} title={g.device} description={`${g.vendor}${g.driver ? ` · driver ${g.driver}` : ''}`}>
-              {g.active ? <span className="badge ok">In use by NEXUS</span> : <span className="badge">Available</span>}
+              {g.active ? <span className="badge ok">In use by Arnav Xbox Streaming</span> : <span className="badge">Available</span>}
             </Field>
           ))}
           <Field title="H.264 decoding (1080p60, WebRTC)" description="As reported by the browser engine's media capabilities">
@@ -420,7 +420,7 @@ function NetworkSection() {
         <Switch label="Expose local address" checked={n.disableMdnsHostObfuscation} onChange={(v) => void saveSettings((x) => ({ ...x, network: { ...x.network, disableMdnsHostObfuscation: v } }))} />
       </Field>
       <Field title="Custom relay (TURN/STUN)" description="Optional. Only servers you control. Compare results in Network Lab.">
-        <InfoTip text="NEXUS never uses a relay by default. A TURN server close to the console or on a well-peered route can sometimes improve international paths; it can also add latency. Measure before keeping it." />
+        <InfoTip text="Arnav Xbox Streaming never uses a relay by default. A TURN server close to the console or on a well-peered route can sometimes improve international paths; it can also add latency. Measure before keeping it." />
       </Field>
       {n.iceServers.map((s) => (
         <div key={s.urls} className="row between" style={{ padding: 'var(--s2) 0' }}>
@@ -450,12 +450,12 @@ function NetworkSection() {
       <Field title="Always use the relay" description="Forces all traffic through your TURN server (for A/B testing)">
         <Switch label="Always use the relay" checked={n.forceRelay} disabled={!n.iceServers.some((s) => /^turns?:/i.test(s.urls))} onChange={(v) => void saveSettings((x) => ({ ...x, network: { ...x.network, forceRelay: v } }))} />
       </Field>
-      <Callout tone="neutral">Relay credentials are stored in NEXUS settings on this PC and are removed from diagnostic reports.</Callout>
+      <Callout tone="neutral">Relay credentials are stored in Arnav Xbox Streaming settings on this PC and are removed from diagnostic reports.</Callout>
     </Card>
   )
 }
 
-function InputTester() {
+export function InputTester() {
   const { settings } = useStore()
   const [state, setState] = useState<GamepadState | null>(null)
   const [pads, setPads] = useState<ConnectedPad[]>([])
@@ -692,7 +692,7 @@ function ControllerSection() {
           ))}
         </div>
         <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
-          Changing a control replaces all keys bound to it with the one you press. Esc and F-keys are reserved for NEXUS. Tip: turn off the Windows Sticky Keys shortcut (Settings › Accessibility › Keyboard) so pressing Shift repeatedly doesn't open a prompt mid-game.
+          Changing a control replaces all keys bound to it with the one you press. Esc and F-keys are reserved for Arnav Xbox Streaming. Tip: turn off the Windows Sticky Keys shortcut (Settings › Accessibility › Keyboard) so pressing Shift repeatedly doesn't open a prompt mid-game.
         </span>
       </Card>
     </>
@@ -753,7 +753,7 @@ function DisplaySection() {
           Reset
         </button>
       </Field>
-      <Field title="Custom console and brand images" description="Images you are licensed to use. Put them in this folder with the names from docs/BRAND_ASSETS.md; they survive updates. Restart NEXUS after changing them.">
+      <Field title="Custom console and brand images" description="Images you are licensed to use. Put them in this folder with the names from docs/BRAND_ASSETS.md; they survive updates. Restart Arnav Xbox Streaming after changing them.">
         <button className="btn sm" onClick={() => void nx().app.openBrandFolder()}>
           Open folder
         </button>
@@ -790,7 +790,7 @@ function PrivacySection() {
   const [confirm, setConfirm] = useState(false)
   return (
     <Card title="Privacy" icon="shield">
-      <Field title="Telemetry" description="NEXUS sends no usage data or crash reports anywhere. Crash dumps stay on this PC.">
+      <Field title="Telemetry" description="Arnav Xbox Streaming sends no usage data or crash reports anywhere. Crash dumps stay on this PC.">
         <span className="badge ok">None collected</span>
       </Field>
       <Field title="Diagnostic report" description="Exports logs and measurements with tokens, e-mail addresses, gamertag and public IPs removed">
@@ -810,7 +810,7 @@ function PrivacySection() {
       </Field>
       {confirm && (
         <Modal
-          title="Delete all NEXUS data?"
+          title="Delete all Arnav Xbox Streaming data?"
           onClose={() => setConfirm(false)}
           actions={
             <>
@@ -841,7 +841,7 @@ function AdvancedSection() {
       <Card title="Advanced" icon="cpu">
         <Field
           title="Advertise 1080p decoding (H.264 level 4.2)"
-          description="Chromium tells the console it can only receive H.264 level 3.1, which caps a stream at 720p. NEXUS declares level 4.2 instead. Falls back automatically if the console refuses. Turn off to compare."
+          description="Chromium tells the console it can only receive H.264 level 3.1, which caps a stream at 720p. Arnav Xbox Streaming declares level 4.2 instead. Falls back automatically if the console refuses. Turn off to compare."
         >
           <Switch label="Advertise H.264 level 4.2" checked={settings.experimental.h264Level42} onChange={(v) => void saveSettings((x) => ({ ...x, experimental: { ...x.experimental, h264Level42: v } }))} />
         </Field>
@@ -872,7 +872,7 @@ function UpdatesSection() {
     idle: 'Not checked yet',
     checking: 'Checking…',
     available: `Version ${update.version} is available`,
-    'not-available': 'NEXUS is up to date',
+    'not-available': 'Arnav Xbox Streaming is up to date',
     downloading: `Downloading… ${update.progress ?? 0}%`,
     downloaded: `Version ${update.version} is ready to install`,
     error: update.message ?? 'Update check failed',
@@ -880,7 +880,7 @@ function UpdatesSection() {
   }
   return (
     <Card title="Updates" icon="download">
-      <Field title={`NEXUS ${version}`} description={label[update.state]}>
+      <Field title={`Arnav Xbox Streaming ${version}`} description={label[update.state]}>
         {update.state === 'available' && (
           <button className="btn primary" onClick={() => void nx().updates.download()}>
             Download
@@ -918,7 +918,7 @@ function AboutSection() {
     void nx().app.info().then(setInfo)
   }, [])
   return (
-    <Card title="About NEXUS" icon="info">
+    <Card title="About Arnav Xbox Streaming" icon="info">
       <Field title="Version" description={info ? `Electron ${info.electron} · Chromium ${info.chrome} · ${info.platform}` : ''}>
         <span className="mono">{info?.version}</span>
       </Field>
@@ -932,7 +932,7 @@ function AboutSection() {
           View
         </button>
       </Field>
-      <Callout tone="neutral">NEXUS is an independent project. It is not affiliated with, endorsed by or sponsored by Microsoft, Xbox, NVIDIA or AMD. Xbox is a trademark of Microsoft Corporation.</Callout>
+      <Callout tone="neutral">Arnav Xbox Streaming is an independent project. It is not affiliated with, endorsed by or sponsored by Microsoft, Xbox, NVIDIA or AMD. Xbox is a trademark of Microsoft Corporation.</Callout>
       <span className="faint" style={{ fontSize: 'var(--fs-12)', marginTop: 'var(--s3)', display: 'block' }}>
         Built-in profiles: {BUILT_IN_PROFILES.map((p) => p.name).join(', ')}.
       </span>

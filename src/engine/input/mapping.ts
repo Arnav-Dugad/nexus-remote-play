@@ -1,4 +1,5 @@
-import type { ControllerSettings, MouseInput, MouseLookSettings } from '../../shared/types'
+import { layoutKeyMap } from '../../shared/settings'
+import type { ControllerSettings, KbmLayout, MouseInput, MouseLookSettings } from '../../shared/types'
 import { ButtonBit, type GamepadState, type XboxButton } from '../protocol/inputPacket'
 
 export interface RawButton {
@@ -135,20 +136,38 @@ export class KeyboardMouseMapper {
   private lastSample = -1
   private lastMotion = -Infinity
 
-  constructor(private cfg: ControllerSettings) {}
+  private layout: KbmLayout
+  private map: Record<string, string>
+
+  constructor(private cfg: ControllerSettings) {
+    this.layout = cfg.kbmLayout ?? 'foot'
+    this.map = layoutKeyMap(cfg.keyMap, this.layout)
+  }
+
+  getLayout(): KbmLayout {
+    return this.layout
+  }
+
+  /** Switches layout; held keys are released so nothing stays pressed under its old meaning. */
+  setLayout(layout: KbmLayout): void {
+    this.layout = layout
+    this.map = layoutKeyMap(this.cfg.keyMap, layout)
+    this.keys.clear()
+  }
 
   setConfig(cfg: ControllerSettings): void {
     this.cfg = cfg
+    this.map = layoutKeyMap(cfg.keyMap, this.layout)
   }
 
   keyDown(code: string): boolean {
-    if (!(code in this.cfg.keyMap)) return false
+    if (!(code in this.map)) return false
     this.keys.add(code)
     return true
   }
 
   keyUp(code: string): boolean {
-    if (!(code in this.cfg.keyMap)) return false
+    if (!(code in this.map)) return false
     this.keys.delete(code)
     return true
   }
@@ -204,7 +223,7 @@ export class KeyboardMouseMapper {
   }
 
   private active(target: string, now: number): boolean {
-    for (const code of this.keys) if (this.cfg.keyMap[code] === target) return true
+    for (const code of this.keys) if (this.map[code] === target) return true
     for (const input of this.mouseInputs) if (this.cfg.mouseMap[input] === target) return true
     for (const w of ['WheelUp', 'WheelDown'] as const) if ((this.wheelUntil[w] ?? 0) > now && this.cfg.mouseMap[w] === target) return true
     return false
@@ -218,7 +237,7 @@ export class KeyboardMouseMapper {
     let rxK = 0
     let ryK = 0
     for (const code of this.keys) {
-      const t = this.cfg.keyMap[code]
+      const t = this.map[code]
       if (t === 'LeftStickUp') ly += 1
       else if (t === 'LeftStickDown') ly -= 1
       else if (t === 'LeftStickLeft') lx -= 1

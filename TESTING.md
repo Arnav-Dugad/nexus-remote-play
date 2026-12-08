@@ -27,7 +27,7 @@ Capture mode is compiled out of effect in packaged builds (`app.isPackaged` guar
 Idle CPU measurement (PowerShell, packaged app on Home):
 
 ```powershell
-function CpuMs { $s=0.0; foreach($x in Get-Process NEXUS){ $s+=$x.TotalProcessorTime.TotalMilliseconds }; $s }
+function CpuMs { $s=0.0; foreach($x in Get-Process Arnav Xbox Streaming){ $s+=$x.TotalProcessorTime.TotalMilliseconds }; $s }
 $t0=CpuMs; Start-Sleep 30; $t1=CpuMs; ($t1-$t0)/(30000*[Environment]::ProcessorCount)*100
 ```
 
@@ -42,12 +42,12 @@ These could **not** be executed during development and must be checked on hardwa
 - [ ] Remote session over the internet (Saudi Arabia → India); note candidate types and RTT in Network Lab.
 - [ ] Each profile (Competitive, Balanced, Cinematic, Long Distance) connects; Cinematic requests 1080p HQ.
 - [ ] Unplug the network for 3 s → stream recovers; for 20 s → automatic reconnection succeeds.
-- [ ] Put the laptop to sleep mid-session → on resume NEXUS reconnects.
+- [ ] Put the laptop to sleep mid-session → on resume Arnav Xbox Streaming reconnects.
 - [ ] Disconnect the controller mid-game → no stuck input on the console.
 - [ ] Switch audio output (e.g. Bluetooth headphones) mid-session; unplug the selected device → falls back to default.
-- [ ] Console message dialog (e.g. a system prompt) appears in NEXUS and the chosen button is honoured.
+- [ ] Console message dialog (e.g. a system prompt) appears in Arnav Xbox Streaming and the chosen button is honoured.
 - [ ] Keyboard & mouse in a game with no controller connected (Auto mode): click-to-capture, mouse look feel at default settings, Esc release, F1 key guide, wheel and side buttons, holding Ctrl + W does not close the window; plug a controller in mid-session and confirm Auto pauses keyboard & mouse.
 - [ ] Experimental microphone: party chat audio reaches the other side.
-- [ ] Screenshot saved to Pictures\NEXUS.
+- [ ] Screenshot saved to Pictures\Arnav Xbox Streaming.
 - [ ] Two-hour session: no memory growth beyond a few hundred MB, stability score recorded.
-- [ ] Install via `NEXUS-Setup`, auto-update from the previous release, uninstall leaves no program files.
+- [ ] Install via `Arnav Xbox Streaming-Setup`, auto-update from the previous release, uninstall leaves no program files.
