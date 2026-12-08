@@ -179,3 +179,21 @@ describe('easy wins', () => {
     expect(easyWins(games, 2).map((x) => x.game)).toEqual(['A', 'B'])
   })
 })
+
+describe('game features', async () => {
+  const { parseFeatures } = await import('../src/main/xbox/xhome')
+  it('reads Xbox title attributes as plain-language features (shape seen on the real service)', () => {
+    const f = parseFeatures([
+      { name: 'XblOnlineMultiPlayer', applicablePlatforms: null, minimum: 2, maximum: 12 },
+      { name: 'Capability4k', applicablePlatforms: ['Xbox'] },
+      { name: 'CapabilityVRR', applicablePlatforms: ['Desktop'] },
+      { name: '60fps', applicablePlatforms: ['Xbox'] },
+      { name: '120fps', applicablePlatforms: ['Xbox'] },
+      { name: 'ConsoleGen9Optimized', applicablePlatforms: null },
+      { name: 'XblOnlineCoop', minimum: null, maximum: 4 },
+      { name: 'XboxLive' }
+    ])
+    expect(f.map((x) => x.label)).toEqual(['Optimized for Xbox Series X|S', '4K Ultra HD', 'Up to 120 fps', 'Online multiplayer (2–12)', 'Online co-op (up to 4)'])
+    expect(parseFeatures(null)).toEqual([])
+  })
+})

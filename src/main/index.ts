@@ -419,6 +419,12 @@ function registerIpc(): void {
     if (!xuid) throw new AuthError('signed-out', 'Sign in to see your games.')
     return xhome.recentTitles(xuid, !!force)
   })
+  handle(IPC.titlesFeatures, (id: unknown) => {
+    const xuid = auth.account().xuid
+    if (!xuid) throw new AuthError('signed-out', 'Sign in to see game details.')
+    if (!isStr(id, 12) || !/^\d+$/.test(id)) throw new Error('Invalid title ID')
+    return xhome.titleFeatures(xuid, id)
+  })
   handle(IPC.titlesNowPlaying, () => {
     if (!auth.account().xuid) throw new AuthError('signed-out', 'Sign in to see what is playing.')
     return xhome.nowPlaying()
@@ -574,7 +580,7 @@ app.whenReady().then(() => {
   })
   if (!app.isPackaged && process.env.NEXUS_PROBE_IN) return void devProbe(auth)
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, titlesFeatures: IPC.titlesFeatures, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {

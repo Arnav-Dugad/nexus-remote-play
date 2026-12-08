@@ -304,6 +304,15 @@ export interface AchievementSummary {
   list: AchievementInfo[]
 }
 
+/** What a game supports on Xbox (from its Xbox Live title details), most notable first. */
+export interface GameFeature {
+  /** Xbox Live attribute name, e.g. "Capability4k". */
+  id: string
+  /** Plain-language label, e.g. "4K Ultra HD" or "Online multiplayer (2–12)". */
+  label: string
+  kind: 'visual' | 'audio' | 'play' | 'service'
+}
+
 /** A game in the foreground on one of the user's consoles right now (Xbox Live presence). Never logged. */
 export interface NowPlaying {
   titleId: string

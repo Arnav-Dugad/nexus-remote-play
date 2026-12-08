@@ -9,6 +9,7 @@ import type {
   PlayerProfile,
   FriendInfo,
   NowPlaying,
+  GameFeature,
   InstalledApp,
   TitleInfo,
   PowerCommand,
@@ -253,6 +254,23 @@ export class XHomeClient {
     const list = mergeTitleProgress(parseTitles(res.json?.titles ?? []), progress, new Map())
     if (this.playerTitleCache.size > 30) this.playerTitleCache.clear()
     this.playerTitleCache.set(xuid, { at: Date.now(), list })
+    return list
+  }
+
+  private featureCache = new Map<string, GameFeature[]>()
+
+  /** A game's Xbox features from its title details (cached for the app run; they rarely change). */
+  async titleFeatures(xuid: string, titleId: string): Promise<GameFeature[]> {
+    if (!/^\d{1,12}$/.test(titleId)) throw new Error('Invalid title ID')
+    const hit = this.featureCache.get(titleId)
+    if (hit) return hit
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{ titles?: { detail?: { attributes?: unknown } }[] }>(
+      `https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${titleId})/decoration/detail`,
+      { headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' } }
+    )
+    const list = parseFeatures(res.json?.titles?.[0]?.detail?.attributes)
+    this.featureCache.set(titleId, list)
     return list
   }
 
@@ -671,6 +689,50 @@ function safeGamerpic(u?: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+// Xbox Live title attributes, in the order they are shown. Platform-specific ones count only when
+// they apply to Xbox (or name no platform).
+const FEATURES: [id: string, label: string, kind: GameFeature['kind'], players?: true][] = [
+  ['ConsoleGen9Optimized', 'Optimized for Xbox Series X|S', 'visual'],
+  ['Capability4k', '4K Ultra HD', 'visual'],
+  ['120fps', 'Up to 120 fps', 'visual'],
+  ['60fps', 'Up to 60 fps', 'visual'],
+  ['CapabilityHDR', 'HDR', 'visual'],
+  ['RayTracing', 'Ray tracing', 'visual'],
+  ['CapabilityXboxEnhanced', 'Xbox One X Enhanced', 'visual'],
+  ['DolbyAtmos', 'Dolby Atmos', 'audio'],
+  ['DTSX', 'DTS:X', 'audio'],
+  ['SpatialSound', 'Spatial sound', 'audio'],
+  ['SinglePlayer', 'Single player', 'play'],
+  ['XblOnlineMultiPlayer', 'Online multiplayer', 'play', true],
+  ['XblOnlineCoop', 'Online co-op', 'play', true],
+  ['XblLocalCoop', 'Couch co-op', 'play', true],
+  ['XblLocalMultiPlayer', 'Couch multiplayer', 'play', true],
+  ['SharedSplitScreen', 'Split screen', 'play'],
+  ['XblCrossPlatformMultiPlayer', 'Cross-platform multiplayer', 'play'],
+  ['XblCrossPlatformCoop', 'Cross-platform co-op', 'play'],
+  ['XPA', 'Xbox Play Anywhere', 'service'],
+  ['XblCloudSaves', 'Cloud saves', 'service']
+]
+
+/** Turns title-detail attributes into plain-language features. Exported for tests. */
+export function parseFeatures(attributes: unknown): GameFeature[] {
+  if (!Array.isArray(attributes)) return []
+  const byName = new Map<string, { applicablePlatforms?: unknown; minimum?: unknown; maximum?: unknown }>()
+  for (const a of attributes as { name?: unknown }[]) if (a && typeof a.name === 'string') byName.set(a.name, a as never)
+  const out: GameFeature[] = []
+  for (const [id, label, kind, players] of FEATURES) {
+    const a = byName.get(id)
+    if (!a) continue
+    if (Array.isArray(a.applicablePlatforms) && a.applicablePlatforms.length && !a.applicablePlatforms.includes('Xbox')) continue
+    const min = Number(a.minimum)
+    const max = Number(a.maximum)
+    const range = players && Number.isFinite(max) && max > 1 ? ` (${Number.isFinite(min) && min > 1 && min < max ? `${min}–${max}` : `up to ${max}`})` : ''
+    out.push({ id, label: label + range, kind })
+  }
+  // A game that reaches 120 fps needn't also say 60 fps.
+  return out.some((f) => f.id === '120fps') ? out.filter((f) => f.id !== '60fps') : out
 }
 
 /** The console Home screen's title ID (always running in the background; not a game). */

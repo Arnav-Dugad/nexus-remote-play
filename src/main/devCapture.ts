@@ -627,15 +627,21 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     // achievement hunter ordering checked against the achievements service.
     const firstTile = await js(`(async () => { for (let i = 0; i < 1500 && !document.querySelector('.game-rail .game img.cover, .game-rail .game .letter'); i++) await new Promise((r) => setTimeout(r, 20)); return Math.round(performance.now()) })()`)
     await wait(6000)
+    await clickText('button', 'Got it') // What's new, when the data copy last saw an older version
+    await wait(400)
     await shot('rh-home')
     const home = await js(`({ np: document.querySelector('.stage-np')?.innerText ?? null, play: document.querySelector('.stage .btn.primary')?.innerText, tiles: document.querySelectorAll('.game-rail .game').length, friends: document.querySelectorAll('.friend').length })`)
-    const opened = await js(`(() => { const b = [...document.querySelectorAll('.game-rail .game:not(.jump)')].find((x) => /% of achievements/.test(x.getAttribute('aria-label') || '')); b && b.click(); return b ? b.getAttribute('aria-label') : null })()`)
+    const opened = await js(`(() => { const b = [...document.querySelectorAll('.game-rail .game:not(.jump)')].find((x) => x.querySelector('.game-progress:not(.none)')); b && b.click(); return b ? b.querySelector('strong')?.textContent ?? null : null })()`)
     await wait(7000)
     await js(`document.querySelector('.ach-hunter')?.scrollIntoView({ block: 'start' })`)
     await wait(1500)
     await shot('rh-game-hunter')
     const ui = await js(`[...document.querySelectorAll('.ach-row')].map((r) => ({ name: r.querySelector('strong')?.textContent, rarity: r.querySelector('.ach-rarity')?.textContent ?? null, locked: r.classList.contains('locked') }))`)
     const header = await js(`document.querySelector('.ach-hunter .rail-count')?.textContent ?? null`)
+    const features = await js(`[...document.querySelectorAll('.feature-chip')].map((e) => e.textContent)`)
+    await js(`document.querySelector('.feature-chips')?.scrollIntoView({ block: 'center' })`)
+    await wait(600)
+    await shot('rh-game-features')
     const side = await js(`[...document.querySelectorAll('.up-next li')].map((l) => l.innerText.split(String.fromCharCode(10)).join(' | '))`)
     await clickText('.ach-filters .chip', 'Rarest unlocked')
     await wait(800)
@@ -645,7 +651,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(600)
     const searched = await js(`[...document.querySelectorAll('.ach-row strong')].map((s) => s.textContent)`)
     const imgs = await js(`(async () => { for (const i of document.querySelectorAll('.page img')) { i.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 80)) } await new Promise((r) => setTimeout(r, 2500)); return [...document.querySelectorAll('.page img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.src.slice(0, 80)) })()`)
-    fs.writeFileSync(path.join(outDir, 'realhunter.json'), JSON.stringify({ firstTileMs: firstTile, home, opened, header, side, ui, rarest, searched, brokenImages: imgs }, null, 1))
+    fs.writeFileSync(path.join(outDir, 'realhunter.json'), JSON.stringify({ firstTileMs: firstTile, home, opened, header, features, side, ui, rarest, searched, brokenImages: imgs }, null, 1))
     app.quit()
     return
   }
@@ -1053,7 +1059,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; titlesNowPlaying?: string; friendsList?: string; friendsGames?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string; consolesInstalled?: string; storeProducts?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; titlesNowPlaying?: string; titlesFeatures?: string; friendsList?: string; friendsGames?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string; consolesInstalled?: string; storeProducts?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -1084,6 +1090,10 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
     const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
     const titles = names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101, achievements: i % 3 === 2 ? undefined : { earned: Math.round((((i * 37 + 12) % 101) / 100) * 50), total: 50, gamerscore: Math.round((((i * 37 + 12) % 101) / 100) * 1000), maxGamerscore: 1000 }, image: i % 4 === 3 ? undefined : demoArt(i), productId: `9DEMO${String(i).padStart(7, '0')}` }))
     ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: titles }))
+    if (channels.titlesFeatures) {
+      ipcMain.removeHandler(channels.titlesFeatures)
+      ipcMain.handle(channels.titlesFeatures, () => ({ ok: true, value: [{ id: 'ConsoleGen9Optimized', label: 'Optimized for Xbox Series X|S', kind: 'visual' }, { id: 'Capability4k', label: '4K Ultra HD', kind: 'visual' }, { id: '120fps', label: 'Up to 120 fps', kind: 'visual' }, { id: 'CapabilityHDR', label: 'HDR', kind: 'visual' }, { id: 'DolbyAtmos', label: 'Dolby Atmos', kind: 'audio' }, { id: 'XblOnlineMultiPlayer', label: 'Online multiplayer (2–12)', kind: 'play' }, { id: 'XblCloudSaves', label: 'Cloud saves', kind: 'service' }] }))
+    }
     if (channels.titlesNowPlaying) {
       ipcMain.removeHandler(channels.titlesNowPlaying)
       ipcMain.handle(channels.titlesNowPlaying, () => ({ ok: true, value: process.env.NEXUS_DEMO_IDLE ? [] : [{ titleId: '1001', name: 'Sample Quest', detail: 'Chapter 3: The Lighthouse', family: 'series', since: now - 1_500_000 }] }))

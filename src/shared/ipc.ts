@@ -1,6 +1,7 @@
 import type {
   AccountInfo,
   NowPlaying,
+  GameFeature,
   CaptureFile,
   AchievementSummary,
   BackupSummary,
@@ -115,6 +116,8 @@ export interface NexusApi {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
     /** Games running on the user's consoles right now. */
     nowPlaying(): Promise<IpcResult<NowPlaying[]>>
+    /** What a game supports on Xbox (4K, HDR, 120 fps, multiplayer…). */
+    features(titleId: string): Promise<IpcResult<GameFeature[]>>
     lookup(titleId: string): Promise<IpcResult<TitleInfo | null>>
     achievements(titleId: string, force?: boolean): Promise<IpcResult<AchievementSummary>>
     /** The game's theme colour, taken from its box art. */
@@ -196,6 +199,7 @@ export const IPC = {
   netmodeEnd: 'netmode:end',
   titlesRecent: 'titles:recent',
   titlesNowPlaying: 'titles:nowPlaying',
+  titlesFeatures: 'titles:features',
   friendsList: 'friends:list',
   friendsGames: 'friends:games',
   friendsOpen: 'friends:open',

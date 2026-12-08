@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AchievementInfo, GameDetails } from '../../../shared/types'
+import type { AchievementInfo, GameDetails, GameFeature } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
@@ -34,6 +34,7 @@ export function GameScreen() {
   const details = (pid && store.data?.[pid]) || null
   const tid = g?.titleId ?? title?.titleId
   const ach = useAchievements(tid && (title?.achievements?.maxGamerscore ?? 1) > 0 ? tid : null).data ?? null
+  const features = useSwr<GameFeature[]>(tid ? `features.${tid}` : null, () => nx().titles.features(tid!)).data ?? []
   const allFriends = useFriends(!!g).data
   const friends = useMemo(() => (g && allFriends ? allFriends.filter((f) => f.playing && f.playing.toLowerCase() === g.name.toLowerCase()) : []), [g, allFriends])
 
@@ -178,6 +179,19 @@ export function GameScreen() {
                   </span>
                 )}
               </div>
+            </section>
+          )}
+          {features.length > 0 && (
+            <section aria-label="Features on Xbox">
+              <h2 className="rail-title">On Xbox</h2>
+              <ul className="feature-chips">
+                {features.map((f) => (
+                  <li key={f.id} className={`feature-chip ${f.kind}`}>
+                    {f.label}
+                  </li>
+                ))}
+              </ul>
+              {features.some((f) => f.id === '120fps') && <p className="muted feature-note">Remote Play streams at up to 60 fps; the console itself runs the game at its full frame rate.</p>}
             </section>
           )}
           {details && details.screenshots.length > 0 && (

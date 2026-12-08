@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.47.0 (2026-12-08)
+
+**What each game supports**
+- Game pages have a new **On Xbox** section showing what the game supports, straight from Xbox: Optimized for Xbox Series X|S, 4K, up to 120 fps, HDR, ray tracing, Dolby Atmos, couch co-op and split screen, online multiplayer with player counts, cross-platform play, Play Anywhere and cloud saves.
+- For 120 fps games, a note explains that Remote Play streams at up to 60 fps while the console itself runs the game at full speed.
+
 ## 0.46.1 (2026-12-08)
 
 - The accessibility audit now also covers the stream screen and all its panels, the on-screen controller and keyboard, search and What's new: no issues left on any of the 26 screens and states it checks.
