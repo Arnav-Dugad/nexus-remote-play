@@ -4087,7 +4087,7 @@ html[data-reduced-motion='true'] .focus-glider {
 .ach-filters {
   margin: 0;
 }
-.ach-list {
+.hunt-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -4198,7 +4198,7 @@ html[data-reduced-motion='true'] .focus-glider {
 }
 
 /* Home: the game running on the console right now */
-.now-playing {
+.stage-np {
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -4281,7 +4281,7 @@ html[data-reduced-motion='true'] .focus-glider {
   }
 }
 html[data-reduced-motion='true'] .np-live,
-html[data-reduced-motion='true'] .now-playing {
+html[data-reduced-motion='true'] .stage-np {
   animation: none;
 }
 

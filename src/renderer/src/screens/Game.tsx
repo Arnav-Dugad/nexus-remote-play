@@ -219,7 +219,7 @@ export function GameScreen() {
               {achList.length === 0 ? (
                 <p className="muted ach-empty">{achQuery ? `No achievements match "${achQuery}".` : achFilter === 'unlocked' || achFilter === 'rarest' ? 'No achievements unlocked yet.' : 'Every achievement is unlocked. Nice work!'}</p>
               ) : (
-                <ul className="ach-list stagger">
+                <ul className="hunt-list stagger">
                   {(achAll ? achList : achList.slice(0, 12)).map((a, i) => (
                     <AchievementRow key={a.id} a={a} i={i} />
                   ))}

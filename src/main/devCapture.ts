@@ -464,7 +464,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     const firstTile = await js(`(async () => { for (let i = 0; i < 1500 && !document.querySelector('.game-rail .game img.cover, .game-rail .game .letter'); i++) await new Promise((r) => setTimeout(r, 20)); return Math.round(performance.now()) })()`)
     await wait(6000)
     await shot('rh-home')
-    const home = await js(`({ np: document.querySelector('.now-playing')?.innerText ?? null, play: document.querySelector('.stage .btn.primary')?.innerText, tiles: document.querySelectorAll('.game-rail .game').length, friends: document.querySelectorAll('.friend').length })`)
+    const home = await js(`({ np: document.querySelector('.stage-np')?.innerText ?? null, play: document.querySelector('.stage .btn.primary')?.innerText, tiles: document.querySelectorAll('.game-rail .game').length, friends: document.querySelectorAll('.friend').length })`)
     const opened = await js(`(() => { const b = [...document.querySelectorAll('.game-rail .game:not(.jump)')].find((x) => /% of achievements/.test(x.getAttribute('aria-label') || '')); b && b.click(); return b ? b.getAttribute('aria-label') : null })()`)
     await wait(7000)
     await js(`document.querySelector('.ach-hunter')?.scrollIntoView({ block: 'start' })`)

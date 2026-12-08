@@ -218,7 +218,7 @@ function Stage({ c, running }: { c: ConsoleInfo; running: (TitleInfo & { detail?
           {s.consolesLoading ? 'Checking status…' : p.label}
         </span>
         {running && (
-          <div className="now-playing" role="status">
+          <div className="stage-np" role="status">
             <span className="np-art">{running.image ? <img src={artUrl(running.image, 160)} alt="" /> : running.name.slice(0, 1)}</span>
             <span className="np-text">
               <small>

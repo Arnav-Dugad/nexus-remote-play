@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.37.1 (2026-12-08)
+
+- Fixed the stream toolbar's game title and the in-stream Achievements panel, which 0.37.0's new Home and game-page designs had restyled by mistake.
+
 ## 0.37.0 (2026-12-08)
 
 **Starts instantly**
