@@ -26,6 +26,27 @@ export const ipcTransport: SignalingTransport = {
   stop: (id) => unwrap(nx().session.stop(id))
 }
 
+let demoFlag: Promise<boolean> | null = null
+const isDemo = () =>
+  (demoFlag ??= nx()
+    .app.info()
+    .then((i) => !!i.demo)
+    .catch(() => false))
+
+/** The real Xbox transport, or (development demo only) the in-page loopback console. */
+export function autoTransport(): SignalingTransport {
+  let chosen: SignalingTransport | null = null
+  const pick = async () => (chosen ??= (await isDemo()) ? (await import('./loopbackTransport')).createLoopbackTransport() : ipcTransport)
+  return {
+    start: async (o) => (await pick()).start(o),
+    waitProvisioned: async (id) => (await pick()).waitProvisioned(id),
+    exchangeSdp: async (id, sdp) => (await pick()).exchangeSdp(id, sdp),
+    exchangeIce: async (id, c) => (await pick()).exchangeIce(id, c),
+    keepalive: async (id) => (await pick()).keepalive(id),
+    stop: async (id) => (await pick()).stop(id)
+  }
+}
+
 export const uiLog = (scope: string) => ({
   info: (m: string) => nx().logs.write('info', scope, m),
   warn: (m: string) => nx().logs.write('warn', scope, m),

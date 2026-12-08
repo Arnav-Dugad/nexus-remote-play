@@ -2248,12 +2248,13 @@ html[data-reduced-motion='true'] .button-hints {
 /* In-stream game switcher */
 .games-panel {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   max-height: 340px;
   overflow-y: auto;
 }
 .game-mini {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2267,6 +2268,8 @@ html[data-reduced-motion='true'] .button-hints {
 }
 .game-mini .art {
   aspect-ratio: 1;
+  line-height: 1;
+  flex: none;
   border-radius: 10px;
   overflow: hidden;
   background: #222;
@@ -2842,4 +2845,10 @@ html[data-reduced-motion='true'] .capture-flash {
 }
 html[data-reduced-motion='true'] .capture-card {
   animation: none;
+}
+
+/* During a stream the toolbar owns the bottom edge: notifications drop in from the top instead. */
+.app.route-stream .toast-stack {
+  top: 24px;
+  bottom: auto;
 }

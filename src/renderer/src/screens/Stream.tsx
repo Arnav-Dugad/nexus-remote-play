@@ -10,7 +10,7 @@ import { PerformanceOverlay } from '../components/PerformanceOverlay'
 import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
 import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
-import { ipcTransport, nx, uiLog } from '../lib/bridge'
+import { autoTransport, nx, uiLog } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
@@ -72,7 +72,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     if (!el) return
     const primary = hardware?.displays.find((d) => d.primary)
     const s = new StreamSession(el, {
-      transport: ipcTransport,
+      transport: autoTransport(),
       log: (level, m) => nx().logs.write(level, 'engine', m),
       serverId: consoleId,
       consoleName,

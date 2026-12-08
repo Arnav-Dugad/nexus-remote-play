@@ -161,7 +161,7 @@ export function App() {
   }, [setDeviceCode])
 
   return (
-    <div className={`app ${fullscreen ? 'fullscreen' : ''}`}>
+    <div className={`app route-${route} ${fullscreen ? 'fullscreen' : ''}`}>
       <header className="topbar">
         <div className="brand">
           <NexusMark size={24} />

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0 (2026-12-08)
+
+- During a stream, **notifications appear at the top** so they never cover the stream controls.
+- The statistics overlay shows the video profile (for example "H264 Main") without a level, because the level it showed was what this PC accepts, not what the console sends.
+- Game tiles in the Switch game panel all line up, even for games without artwork.
+- For developers: a loopback demo console (`NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1`, unpackaged builds only) streams a test scene so every in-stream screen can be checked without an Xbox.
+
 ## 0.17.0 (2026-12-08)
 
 - **Screenshots feel like the console**: a quick flash and a thumbnail card in the corner (with the game's name) instead of a text notification.

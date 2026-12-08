@@ -273,7 +273,7 @@ describe('stats collector', () => {
     expect(s.interFrameStdMs).toBeCloseTo(0, 3)
     expect(s.framesDroppedPct).toBeCloseTo((1 / 61) * 100, 3)
     expect(s.audioConcealedPct).toBeCloseTo(1)
-    expect(s.codec).toBe('H264 Main L4')
+    expect(s.codec).toBe('H264 Main')
     expect(s.candidateType).toBe('srflx')
     expect(s.relayed).toBe(false)
     expect(s.availableIncomingKbps).toBe(25000)

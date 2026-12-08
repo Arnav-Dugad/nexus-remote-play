@@ -38,7 +38,7 @@ export interface AuthEvent {
 /** API exposed to the renderer through the preload bridge as `window.nexus`. */
 export interface NexusApi {
   app: {
-    info(): Promise<{ version: string; platform: string; electron: string; chrome: string; userData: string; isPackaged: boolean }>
+    info(): Promise<{ version: string; platform: string; electron: string; chrome: string; userData: string; isPackaged: boolean; demo?: boolean }>
     openExternal(url: string): Promise<void>
     setFullscreen(on: boolean): Promise<void>
     setZoom(factor: number): Promise<void>

@@ -135,6 +135,35 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'streamui') {
+    // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1: a loopback "console" streams a test scene.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', display: { ...s.display, overlayLevel: 'detailed' } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(7000)
+    await shot('su-01-streaming')
+    const tb = (label: string) => js(`document.querySelector('[aria-label="${label}"]')?.click()`)
+    const poke = () => win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+    await poke()
+    await wait(300)
+    await shot('su-02-toolbar')
+    await tb('Achievements')
+    await shot('su-03-achievements')
+    await tb('Switch game')
+    await shot('su-04-games')
+    fs.writeFileSync(path.join(outDir, 'games.json'), JSON.stringify(await js(`[...document.querySelectorAll('.game-mini .art')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), e.querySelector('img') ? 'img' : 'letter', getComputedStyle(e).display] })`)))
+    await tb('Audio')
+    await shot('su-05-audio')
+    await tb('Audio')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F8' })
+    await wait(250)
+    const info = await js(`({ content: document.querySelector('.content')?.getBoundingClientRect().height, video: document.querySelector('video')?.videoWidth, title: document.querySelector('.now-playing')?.textContent })`)
+    fs.writeFileSync(path.join(outDir, 'streamui.json'), JSON.stringify(info))
+    await shot('su-06-screenshot')
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')
@@ -324,7 +353,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -353,7 +382,26 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
   if (channels.titlesRecent) {
     ipcMain.removeHandler(channels.titlesRecent)
     const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
-    ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101, image: i % 4 === 3 ? undefined : demoArt(i) })) }))
+    const titles = names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101, image: i % 4 === 3 ? undefined : demoArt(i), productId: `9DEMO${String(i).padStart(7, '0')}` }))
+    ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: titles }))
+    if (channels.titlesLookup) {
+      ipcMain.removeHandler(channels.titlesLookup)
+      ipcMain.handle(channels.titlesLookup, (_e, id: string) => ({ ok: true, value: titles.find((t) => t.titleId === String(id)) ?? null }))
+    }
+    if (channels.consolesLaunch) {
+      ipcMain.removeHandler(channels.consolesLaunch)
+      ipcMain.handle(channels.consolesLaunch, () => ({ ok: true, value: undefined }))
+    }
+    if (channels.titlesAchievements) {
+      ipcMain.removeHandler(channels.titlesAchievements)
+      const ach = ['First lap', 'Clean sweep', 'Photo finish', 'Night owl', 'Drift king', 'Collector', 'Marathon', 'Perfectionist']
+      ipcMain.handle(channels.titlesAchievements, (_e, id: string) => {
+        const list = ach.map((name, i) => ({ id: String(i), name, description: i % 3 === 0 ? 'Done: you did the thing.' : 'Finish a demo race without touching a wall.', unlocked: i % 3 === 0, unlockedAt: i % 3 === 0 ? now - i * 3_600_000 : undefined, gamerscore: [10, 20, 30, 50][i % 4], rarity: [62, 18, 4.2, 0.6, 33, 9, 45, 1.5][i] }))
+        const locked = list.filter((a) => !a.unlocked).sort((a, b) => b.rarity - a.rarity)
+        const unlocked = list.filter((a) => a.unlocked)
+        return { ok: true, value: { titleId: String(id), earned: unlocked.length, total: list.length, gamerscore: unlocked.reduce((n, a) => n + a.gamerscore, 0), maxGamerscore: list.reduce((n, a) => n + a.gamerscore, 0), list: [...locked, ...unlocked] } }
+      })
+    }
   }
   if (channels.friendsList) {
     ipcMain.removeHandler(channels.friendsList)

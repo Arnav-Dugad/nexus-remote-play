@@ -104,7 +104,8 @@ export class StatsCollector {
 
     const mime = s(codec?.mimeType).replace(/^video\//i, '')
     const prof = /profile-level-id=([0-9a-f]{6})/i.exec(s(codec?.sdpFmtpLine))?.[1]
-    const codecName = mime ? (prof ? `${mime} ${describeH264Profile(prof)}` : mime) : '—'
+    // The receive-side fmtp carries the level *we* accept, not the stream's level, so show the profile only.
+    const codecName = mime ? (prof ? `${mime} ${describeH264Profile(prof).replace(/ L[\d.]+$/, '')}` : mime) : '—'
     const localType = s(local?.candidateType)
     const remoteType = s(remote?.candidateType)
     const remoteAddr = s(remote?.address ?? remote?.ip)

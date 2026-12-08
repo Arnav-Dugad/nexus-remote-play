@@ -221,7 +221,9 @@ function registerIpc(): void {
     electron: process.versions.electron,
     chrome: process.versions.chrome,
     userData: app.getPath('userData'),
-    isPackaged: app.isPackaged
+    isPackaged: app.isPackaged,
+    // Development demo (fictional data and a loopback console); impossible in packaged builds.
+    demo: !app.isPackaged && process.env.NEXUS_DEMO === '1' && process.env.NEXUS_DEMO_STREAM === '1'
   }))
   raw(IPC.openExternal, async (url: unknown) => {
     if (isStr(url) && /^https:\/\//.test(url)) await shell.openExternal(url)
@@ -460,7 +462,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString())
   })
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {
