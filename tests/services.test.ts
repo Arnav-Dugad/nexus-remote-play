@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
 }))
 
 const { XboxAuth } = await import('../src/main/auth/xboxAuth')
-const { XHomeClient, deviceInfoHeader, parseTitles, parseFriends } = await import('../src/main/xbox/xhome')
+const { XHomeClient, deviceInfoHeader, parseTitles, parseFriends, parseAchievements } = await import('../src/main/xbox/xhome')
 const { isSafeCaptureName } = await import('../src/main/captures')
 const { fitToDisplays } = await import('../src/main/windowState')
 const { buildSigningPayload, generateSigningKey, signRequest, verifySignatureForTest, windowsTimestamp } = await import('../src/main/auth/signer')
@@ -331,5 +331,23 @@ describe('friends presence', () => {
     expect(list[1].picture).toBeUndefined()
     expect(list[2].picture).toBe('https://images-eds-ssl.xboxlive.com/image?url=abc')
     expect(list[2]).toMatchObject({ online: false, favorite: true, status: 'Last seen 1h ago' })
+  })
+})
+
+describe('achievements', () => {
+  it('summarises progress, hides secret text, orders likely-next first and unlocked newest first', () => {
+    const s = parseAchievements('123', [
+      { id: 1, name: 'First steps', description: 'Did it', progressState: 'Achieved', progression: { timeUnlocked: '2026-01-02T00:00:00Z' }, rewards: [{ type: 'Gamerscore', value: '10' }], rarity: { currentPercentage: 80 } },
+      { id: 2, name: 'Hidden', description: 'Beat the boss', lockedDescription: 'Spoiler', isSecret: true, progressState: 'NotStarted', rewards: [{ type: 'Gamerscore', value: '50' }], rarity: { currentPercentage: 3 } },
+      { id: 3, name: 'Common', description: 'x', lockedDescription: 'Win a race', progressState: 'InProgress', rewards: [{ type: 'Gamerscore', value: '20' }], rarity: { currentPercentage: 40 }, mediaAssets: [{ type: 'Icon', url: 'https://evil.example/i.png' }] },
+      { id: 4, name: 'Latest', description: 'Done again', progressState: 'Achieved', progression: { timeUnlocked: '2026-03-01T00:00:00Z' }, rewards: [{ type: 'Gamerscore', value: '15' }] },
+      { name: 'no id' }
+    ])
+    expect(s).toMatchObject({ titleId: '123', earned: 2, total: 4, gamerscore: 25, maxGamerscore: 95 })
+    expect(s.list.map((a) => a.name)).toEqual(['Common', 'Hidden', 'Latest', 'First steps'])
+    expect(s.list[0].description).toBe('Win a race')
+    expect(s.list[0].icon).toBeUndefined()
+    expect(s.list[1].description).toBe('Secret achievement')
+    expect(s.list[3].description).toBe('Did it')
   })
 })

@@ -2394,3 +2394,119 @@ html[data-reduced-motion='true'] .button-hints {
   color: var(--accent-text);
   font-weight: 600;
 }
+
+/* In-stream achievements */
+.ach-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.ach-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-text);
+  transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 46vh;
+  overflow-y: auto;
+  margin: 0 -8px;
+}
+.ach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 10px;
+}
+.ach:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.ach .icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #222;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+.ach .icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ach:not(.done) .icon img {
+  filter: grayscale(1) brightness(0.7);
+}
+.ach .text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ach .text strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ach .text span {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ach .meta {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.ach .meta b {
+  color: var(--text-1);
+  font-size: 12px;
+}
+.ach.done .meta b {
+  color: var(--accent-text);
+}
+.game-progress {
+  display: block;
+  height: 3px;
+  margin: -2px 2px 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.game-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent-text);
+}
+.game-progress.none {
+  background: transparent;
+}
+.pad-menu-hints {
+  left: 50%;
+  right: auto;
+  top: 24px;
+  bottom: auto;
+  transform: translateX(-50%);
+}
+.pad-menu-hints.show {
+  transform: translateX(-50%);
+}

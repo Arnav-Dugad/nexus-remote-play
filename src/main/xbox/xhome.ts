@@ -4,6 +4,8 @@ import { logger } from '../log'
 import type { XboxAuth } from '../auth/xboxAuth'
 import type {
   ConsoleInfo,
+  AchievementInfo,
+  AchievementSummary,
   FriendInfo,
   TitleInfo,
   PowerCommand,
@@ -194,12 +196,13 @@ export class XHomeClient {
 
   private titleCache: { at: number; list: TitleInfo[] } | null = null
   private friendCache: { at: number; list: FriendInfo[] } | null = null
+  private achievementCache = new Map<string, { at: number; value: AchievementSummary }>()
 
   async recentTitles(xuid: string, force = false): Promise<TitleInfo[]> {
     if (!force && this.titleCache && Date.now() - this.titleCache.at < 5 * 60_000) return this.titleCache.list
     const auth = await this.auth.webAuthorizationHeader()
     const res = await request<{ titles?: RawTitle[] }>(
-      `https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titlehistory/decoration/image,productId?maxItems=40`,
+      `https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titlehistory/decoration/image,productId,achievement?maxItems=40`,
       { headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' } }
     )
     const list = parseTitles(res.json?.titles ?? []).filter((t) => t.devices.some((d) => /xbox/i.test(d)))
@@ -221,13 +224,28 @@ export class XHomeClient {
     return list
   }
 
+  /** The user's achievements for one title (modern Xbox titles). Cached for two minutes per title. */
+  async achievements(xuid: string, titleId: string, force = false): Promise<AchievementSummary> {
+    if (!/^\d{1,12}$/.test(titleId)) throw new Error('Invalid title ID')
+    const hit = this.achievementCache.get(titleId)
+    if (!force && hit && Date.now() - hit.at < 120_000) return hit.value
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{ achievements?: RawAchievement[] }>(
+      `https://achievements.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/achievements?titleId=${titleId}&maxItems=1000`,
+      { headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' } }
+    )
+    const value = parseAchievements(titleId, res.json?.achievements ?? [])
+    this.achievementCache.set(titleId, { at: Date.now(), value })
+    return value
+  }
+
   async lookupTitle(xuid: string, titleId: string): Promise<TitleInfo | null> {
     if (!/^[0-9A-Fa-fx]{1,20}$/.test(titleId)) return null
     const id = /^0x/i.test(titleId) || /[A-Fa-f]/.test(titleId) ? String(parseInt(titleId.replace(/^0x/i, ''), 16)) : titleId
     const cached = this.titleCache?.list.find((t) => t.titleId === id)
     if (cached) return cached
     const auth = await this.auth.webAuthorizationHeader()
-    const res = await request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${id})/decoration/image,productId`, {
+    const res = await request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${id})/decoration/image,productId,achievement`, {
       headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' }
     })
     return parseTitles(res.json?.titles ?? [])[0] ?? null
@@ -422,6 +440,7 @@ interface RawTitle {
   productId?: string
   productIds?: unknown[]
   bingId?: string
+  achievement?: { totalAchievements?: number; progressPercentage?: number }
 }
 
 interface RawPerson {
@@ -433,6 +452,51 @@ interface RawPerson {
   presenceState?: string
   presenceText?: string
   presenceDetails?: { IsGame?: boolean; IsPrimary?: boolean; PresenceText?: string; RichPresenceText?: string; State?: string }[]
+}
+
+interface RawAchievement {
+  id?: string | number
+  name?: string
+  description?: string
+  lockedDescription?: string
+  isSecret?: boolean
+  progressState?: string
+  progression?: { timeUnlocked?: string }
+  mediaAssets?: { type?: string; url?: string }[]
+  rewards?: { type?: string; value?: string }[]
+  rarity?: { currentPercentage?: number }
+}
+
+/** Normalises achievements; exported for tests. */
+export function parseAchievements(titleId: string, raw: RawAchievement[]): AchievementSummary {
+  const list: AchievementInfo[] = raw
+    .filter((a) => a && a.id !== undefined && typeof a.name === 'string')
+    .map((a) => {
+      const unlocked = /^achieved$/i.test(a.progressState ?? '')
+      const at = a.progression?.timeUnlocked ? Date.parse(a.progression.timeUnlocked) : NaN
+      const gs = Number(a.rewards?.find((r) => /gamerscore/i.test(r.type ?? ''))?.value ?? 0)
+      const rarity = a.rarity?.currentPercentage
+      return {
+        id: String(a.id),
+        name: (a.name as string).slice(0, 120),
+        description: (unlocked ? a.description : a.isSecret ? 'Secret achievement' : (a.lockedDescription ?? a.description))?.slice(0, 300) ?? '',
+        unlocked,
+        unlockedAt: unlocked && Number.isFinite(at) && at > 0 ? at : undefined,
+        gamerscore: Number.isFinite(gs) && gs > 0 ? Math.round(gs) : 0,
+        icon: safeGamerpic(a.mediaAssets?.find((m) => /icon/i.test(m.type ?? ''))?.url),
+        rarity: typeof rarity === 'number' && Number.isFinite(rarity) ? Math.min(100, Math.max(0, rarity)) : undefined
+      }
+    })
+  const locked = list.filter((a) => !a.unlocked).sort((a, b) => (b.rarity ?? -1) - (a.rarity ?? -1))
+  const unlocked = list.filter((a) => a.unlocked).sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0))
+  return {
+    titleId,
+    earned: unlocked.length,
+    total: list.length,
+    gamerscore: unlocked.reduce((n, a) => n + a.gamerscore, 0),
+    maxGamerscore: list.reduce((n, a) => n + a.gamerscore, 0),
+    list: [...locked, ...unlocked]
+  }
 }
 
 /** Only HTTPS pictures from Xbox image hosts (the renderer CSP allows exactly these). */
@@ -490,7 +554,8 @@ export function parseTitles(raw: RawTitle[]): TitleInfo[] {
         image: https(box ?? t.displayImage),
         lastPlayed: Number.isFinite(last) ? last : undefined,
         devices: Array.isArray(t.devices) ? t.devices.map(String) : [],
-        productId: storeProductId(t)
+        productId: storeProductId(t),
+        progress: (t.achievement?.totalAchievements ?? 0) > 0 && Number.isFinite(t.achievement?.progressPercentage) ? Math.min(100, Math.max(0, Math.round(t.achievement!.progressPercentage!))) : undefined
       }
     })
     .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))

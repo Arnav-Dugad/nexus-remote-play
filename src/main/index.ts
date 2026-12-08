@@ -320,6 +320,12 @@ function registerIpc(): void {
     if (!xuid) throw new AuthError('signed-out', 'Sign in to see your games.')
     return xhome.recentTitles(xuid, !!force)
   })
+  handle(IPC.titlesAchievements, (id: unknown, force: unknown) => {
+    const xuid = auth.account().xuid
+    if (!xuid) throw new AuthError('signed-out', 'Sign in to see achievements.')
+    if (!isStr(id, 12)) throw new Error('Invalid title ID')
+    return xhome.achievements(xuid, id, !!force)
+  })
   handle(IPC.titlesLookup, (id: unknown) => {
     const xuid = auth.account().xuid
     if (!xuid || !isStr(id, 24)) return null

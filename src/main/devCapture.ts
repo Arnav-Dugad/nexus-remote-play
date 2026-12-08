@@ -252,7 +252,7 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
   if (channels.titlesRecent) {
     ipcMain.removeHandler(channels.titlesRecent)
     const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
-    ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'] })) }))
+    ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101 })) }))
   }
   if (channels.friendsList) {
     ipcMain.removeHandler(channels.friendsList)

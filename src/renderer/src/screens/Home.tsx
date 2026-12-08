@@ -348,8 +348,11 @@ function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
         {games.slice(0, 18).map((g, i) => (
           <button key={g.titleId} className="game" style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`}>
             <div className="art">{g.image ? <img src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" loading="lazy" /> : g.name.slice(0, 1)}</div>
+            <span className={`game-progress ${g.progress === undefined ? 'none' : ''}`} title={g.progress === undefined ? undefined : `${g.progress}% of achievements`}>
+              {g.progress !== undefined && <i style={{ width: `${g.progress}%` }} />}
+            </span>
             <strong>{g.name}</strong>
-            {g.lastPlayed && <span>{fmt.ago(g.lastPlayed)}</span>}
+            {g.lastPlayed && <span>{fmt.ago(g.lastPlayed)}{g.progress !== undefined ? ` · ${g.progress}%` : ''}</span>}
           </button>
         ))}
       </div>

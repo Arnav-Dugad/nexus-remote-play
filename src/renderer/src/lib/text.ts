@@ -33,3 +33,25 @@ export function releaseNotes(markdown: string, version: string): string | null {
     .trim()
 }
 
+
+/**
+ * Fires once when a condition has been held continuously for `ms`, then re-arms only after it is
+ * released (a long hold never repeats). Feed it the current state and time on every poll.
+ */
+export function holdTrigger(ms: number): (held: boolean, now: number) => boolean {
+  let since = 0
+  let fired = false
+  return (held, now) => {
+    if (!held) {
+      since = 0
+      fired = false
+      return false
+    }
+    if (!since) since = now || 1
+    if (!fired && now - since >= ms) {
+      fired = true
+      return true
+    }
+    return false
+  }
+}

@@ -185,6 +185,32 @@ export interface TitleInfo {
   devices: string[]
   /** Microsoft Store product ID (12 characters), used to open the game on the console. */
   productId?: string
+  /** Achievement progress 0–100, when the game has achievements. */
+  progress?: number
+}
+
+export interface AchievementInfo {
+  id: string
+  name: string
+  /** Unlocked: what was done. Locked: how to get it ("Secret achievement" for hidden ones). */
+  description: string
+  unlocked: boolean
+  unlockedAt?: number
+  gamerscore: number
+  /** HTTPS icon on an Xbox image host. */
+  icon?: string
+  /** Percentage of players who have it, when Xbox Live reports it. */
+  rarity?: number
+}
+
+export interface AchievementSummary {
+  titleId: string
+  earned: number
+  total: number
+  gamerscore: number
+  maxGamerscore: number
+  /** Locked first (most common, i.e. likely next, first), then unlocked newest first. */
+  list: AchievementInfo[]
 }
 
 /** A friend and what they are doing right now (peoplehub). Never logged or stored. */

@@ -10,7 +10,7 @@ function visible(el: HTMLElement): boolean {
 
 /** Moves focus to the nearest focusable element in the given direction (spatial navigation). */
 export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): boolean {
-  const root = document.querySelector<HTMLElement>('.modal, .palette, .lightbox') ?? document.body
+  const root = document.querySelector<HTMLElement>('.modal, .palette, .lightbox') ?? document.querySelector<HTMLElement>('.pad-scope') ?? document.body
   const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible)
   const cur = document.activeElement as HTMLElement | null
   if (!cur || !all.includes(cur)) {

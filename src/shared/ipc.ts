@@ -1,6 +1,7 @@
 import type {
   AccountInfo,
   CaptureFile,
+  AchievementSummary,
   FriendInfo,
   TitleInfo,
   ConsoleInfo,
@@ -76,6 +77,7 @@ export interface NexusApi {
   titles: {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
     lookup(titleId: string): Promise<IpcResult<TitleInfo | null>>
+    achievements(titleId: string, force?: boolean): Promise<IpcResult<AchievementSummary>>
   }
   captures: {
     list(): Promise<CaptureFile[]>
@@ -148,6 +150,7 @@ export const IPC = {
   titlesRecent: 'titles:recent',
   friendsList: 'friends:list',
   titlesLookup: 'titles:lookup',
+  titlesAchievements: 'titles:achievements',
   capList: 'captures:list',
   capRemove: 'captures:remove',
   capReveal: 'captures:reveal',

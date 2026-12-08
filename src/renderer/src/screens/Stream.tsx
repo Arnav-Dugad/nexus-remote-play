@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listAudioDevices } from '../../../engine/audio/audioController'
 import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
-import type { AdaptiveDecision, TitleInfo, UserFacingError } from '../../../shared/types'
+import type { AchievementSummary, AdaptiveDecision, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
@@ -12,6 +12,9 @@ import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
 import { ipcTransport, nx, uiLog } from '../lib/bridge'
 import { useStore } from '../lib/store'
+import { holdTrigger } from '../lib/text'
+import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
+import { PadGlyph } from '../components/ButtonHints'
 
 const STEPS: { state: SessionState; label: string }[] = [
   { state: 'starting', label: 'Contacting Xbox Live' },
@@ -42,7 +45,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [detail, setDetail] = useState<string | undefined>()
   const [error, setError] = useState<UserFacingError | null>(null)
   const [toolbar, setToolbar] = useState(true)
-  const [panel, setPanel] = useState<'audio' | 'controller' | 'quality' | 'games' | null>(null)
+  const [panel, setPanel] = useState<'audio' | 'controller' | 'quality' | 'games' | 'achievements' | null>(null)
   const [pads, setPads] = useState<ConnectedPad[]>([])
   const [dialog, setDialog] = useState<{ id: string; title: string; text: string; buttons: string[] } | null>(null)
   const [suggestion, setSuggestion] = useState<AdaptiveDecision | null>(null)
@@ -51,6 +54,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [compare, setCompare] = useState(false)
   const [title, setTitle] = useState<string | null>(null)
   const [titleArt, setTitleArt] = useState<string | null>(null)
+  const [titleId, setTitleId] = useState<string | null>(null)
   const titleRef = useRef<string | null>(null)
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
@@ -103,6 +107,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
               if (r.ok && r.value) {
                 setTitle(r.value.name)
                 setTitleArt(r.value.image ?? null)
+                setTitleId(r.value.titleId)
                 titleRef.current = r.value.name
               }
             })
@@ -177,6 +182,48 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       if (hideTimer.current) clearTimeout(hideTimer.current)
     }
   }, [poke])
+
+  // ----- controller menu: hold LB + RB + View to drive the toolbar with a controller -----
+  const [padMenu, setPadMenu] = useState(false)
+  useEffect(() => {
+    const trigger = holdTrigger(700)
+    const t = setInterval(() => {
+      const held = navigator.getGamepads().some((g) => g?.connected && g.buttons[4]?.pressed && g.buttons[5]?.pressed && g.buttons[8]?.pressed)
+      if (trigger(held, performance.now())) setPadMenu((m) => !m)
+    }, 50)
+    return () => clearInterval(t)
+  }, [])
+  useEffect(() => {
+    if (!session) return
+    if (padMenu) {
+      // The console gets neutral input while the menu is open.
+      session.input.setEnabled(false)
+      if (hideTimer.current) clearTimeout(hideTimer.current)
+      setToolbar(true)
+      const f = setTimeout(() => document.querySelector<HTMLElement>('[role="toolbar"] button')?.focus(), 60)
+      return () => clearTimeout(f)
+    }
+    // Hand input back only once every button is released, so the B that closed the menu never reaches the game.
+    const t = setInterval(() => {
+      if (navigator.getGamepads().some((g) => g?.connected && g.buttons.some((b) => b.pressed))) return
+      clearInterval(t)
+      session.input.setEnabled(true)
+    }, 30)
+    return () => clearInterval(t)
+  }, [padMenu, session])
+  const padHandlers = useMemo(
+    () => ({
+      back: () => (panel ? setPanel(null) : setPadMenu(false)),
+      prevSection: () => undefined,
+      nextSection: () => undefined
+    }),
+    [panel]
+  )
+  useGamepadNav(padMenu, padHandlers)
+  useEffect(() => {
+    // Opening a panel from the controller menu moves focus into it.
+    if (padMenu && panel) setTimeout(() => moveFocus('up'), 60)
+  }, [padMenu, panel])
 
   const disconnect = useCallback(() => {
     navigate('home')
@@ -302,6 +349,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   return (
     <div
+      className="pad-scope"
       onMouseMove={poke}
       style={{ position: 'absolute', inset: 0, background: '#000', cursor: streaming && !toolbar && !panel ? 'none' : 'default', overflow: 'hidden' }}
     >
@@ -441,9 +489,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             position: 'absolute',
             bottom: 24,
             left: '50%',
-            transform: `translate(-50%, ${toolbar || panel ? 0 : 24}px)`,
-            opacity: toolbar || panel ? 1 : 0,
-            pointerEvents: toolbar || panel ? 'auto' : 'none',
+            transform: `translate(-50%, ${toolbar || panel || padMenu ? 0 : 24}px)`,
+            opacity: toolbar || panel || padMenu ? 1 : 0,
+            pointerEvents: toolbar || panel || padMenu ? 'auto' : 'none',
             transition: 'opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease)',
             display: 'flex',
             alignItems: 'center',
@@ -467,6 +515,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <TB icon={store.fullscreen ? 'exitFullscreen' : 'fullscreen'} label={store.fullscreen ? 'Exit fullscreen' : 'Fullscreen'} shortcut="F11" onClick={toggleFullscreen} />
           <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
           {settings.experimental.microphone && <TB icon={mic ? 'mic' : 'micOff'} label={mic ? 'Microphone on (experimental)' : 'Microphone off (experimental)'} active={mic} onClick={() => void toggleMic()} />}
+          {titleId && <TB icon="trophy" label="Achievements" active={panel === 'achievements'} onClick={() => setPanel(panel === 'achievements' ? null : 'achievements')} />}
           <TB icon="grid" label="Switch game" active={panel === 'games'} onClick={() => setPanel(panel === 'games' ? null : 'games')} />
           <TB icon="gamepad" label="Controllers" active={panel === 'controller'} onClick={() => setPanel(panel === 'controller' ? null : 'controller')} />
           <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
@@ -483,11 +532,24 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </div>
       )}
 
+      {padMenu && !connecting && (
+        <div className="button-hints show pad-menu-hints">
+          <span>
+            <PadGlyph b="A" /> Select
+          </span>
+          <span>
+            <PadGlyph b="B" /> {panel ? 'Close panel' : 'Back to game'}
+          </span>
+          <span className="faint">Game input paused</span>
+        </div>
+      )}
+
       {panel && !connecting && (
         <div style={{ position: 'absolute', bottom: 84, left: '50%', transform: 'translateX(-50%)', zIndex: 31, width: 380 }} className="card" onMouseEnter={() => hideTimer.current && clearTimeout(hideTimer.current)}>
           {panel === 'audio' && <AudioPanel />}
           {panel === 'controller' && <ControllerPanel pads={pads} onTest={(slot) => session?.input.testRumble(slot)} />}
           {panel === 'quality' && <QualityPanel compare={compare} setCompare={setCompare} />}
+          {panel === 'achievements' && titleId && <AchievementsPanel titleId={titleId} title={title} />}
           {panel === 'games' && <GamesPanel consoleId={consoleId} current={title} onLaunched={() => setPanel(null)} />}
         </div>
       )}
@@ -511,6 +573,58 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <p>{dialog.text}</p>
         </Modal>
       )}
+    </div>
+  )
+}
+
+/** Achievements for the game being played: progress, then what is likely next (most common locked first). */
+function AchievementsPanel({ titleId, title }: { titleId: string; title: string | null }) {
+  const [data, setData] = useState<AchievementSummary | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [showUnlocked, setShowUnlocked] = useState(false)
+  useEffect(() => {
+    void nx()
+      .titles.achievements(titleId, true)
+      .then((r) => (r.ok ? setData(r.value) : setError(r.error.message)))
+  }, [titleId])
+  if (error) return <p className="muted">Achievements are not available for this game.</p>
+  if (!data) return <div className="skeleton" style={{ height: 160 }} />
+  if (!data.total) return <p className="muted">{title ?? 'This game'} has no achievements.</p>
+  const pct = Math.round((data.earned / data.total) * 100)
+  const list = data.list.filter((a) => a.unlocked === showUnlocked)
+  return (
+    <div className="col ach-panel">
+      <div className="row between">
+        <h3>Achievements</h3>
+        <span className="muted" style={{ fontSize: 12 }}>
+          {data.gamerscore} / {data.maxGamerscore} G
+        </span>
+      </div>
+      <div className="ach-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${data.earned} of ${data.total} unlocked`}>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      <div className="row between" style={{ fontSize: 12 }}>
+        <span>
+          {data.earned} of {data.total} unlocked ({pct}%)
+        </span>
+        <Segmented label="Show" value={showUnlocked ? 'done' : 'next'} options={[{ value: 'next', label: 'Up next' }, { value: 'done', label: 'Unlocked' }]} onChange={(v) => setShowUnlocked(v === 'done')} />
+      </div>
+      <div className="ach-list">
+        {list.length === 0 && <p className="muted">{showUnlocked ? 'Nothing unlocked yet.' : 'Everything unlocked. Nice.'}</p>}
+        {list.slice(0, 60).map((a) => (
+          <div key={a.id} className={`ach ${a.unlocked ? 'done' : ''}`}>
+            <span className="icon">{a.icon ? <img src={`${a.icon}${a.icon.includes('?') ? '&' : '?'}w=96&h=96`} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+            <span className="text">
+              <strong>{a.name}</strong>
+              <span>{a.description}</span>
+            </span>
+            <span className="meta">
+              {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
+              {a.rarity !== undefined && <span>{a.rarity < 1 ? a.rarity.toFixed(1) : Math.round(a.rarity)}%</span>}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -616,7 +730,7 @@ function ControllerPanel({ pads, onTest }: { pads: ConnectedPad[]; onTest: (slot
         />
       </div>
       <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
-        Hold View + Menu for {(settings.controller.guideChordMs / 1000).toFixed(1)} s to press the Xbox button. Keyboard & mouse: click the stream to capture the mouse, Esc releases it, F1 shows the keys. Auto turns it on whenever no controller is connected.
+        Hold View + Menu for {(settings.controller.guideChordMs / 1000).toFixed(1)} s to press the Xbox button. Hold LB + RB + View to open this menu with a controller. Keyboard & mouse: click the stream to capture the mouse, Esc releases it, F1 shows the keys. Auto turns it on whenever no controller is connected.
       </span>
     </div>
   )

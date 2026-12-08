@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 (2026-12-08)
+
+**Achievements**
+- New **Achievements** button in the stream toolbar for the game you're playing: progress and Gamerscore, then **Up next** (the most commonly earned locked achievements first, so the likely next ones are at the top) and **Unlocked** (newest first). Secret achievements stay secret.
+- **Recently played** tiles show your achievement progress for each game.
+
+**Couch play**
+- **Hold LB + RB + View** during a stream to open the stream menu with your controller. The D-pad moves, A selects, B goes back, and the game receives no input while the menu is open (the button that closes it never reaches the game).
+- Navigation sounds stay silent during a stream.
+
 ## 0.8.0 (2026-12-08)
 
 **Friends**

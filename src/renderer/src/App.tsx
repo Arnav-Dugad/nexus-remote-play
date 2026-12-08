@@ -82,7 +82,8 @@ export function App() {
   useEffect(() => {
     void nx().app.setZoom(route === 'stream' ? 1 : uiScale)
   }, [route, uiScale])
-  useEffect(() => setUiSoundsEnabled(settings?.uiSounds ?? true), [settings?.uiSounds])
+  // Interface sounds never play over a stream (the controller menu inside a stream stays silent).
+  useEffect(() => setUiSoundsEnabled((settings?.uiSounds ?? true) && route !== 'stream'), [settings?.uiSounds, route])
 
   // Taskbar jump list: one "Play on" task per console, most relevant first.
   const { consoles, startStream } = useStore()
