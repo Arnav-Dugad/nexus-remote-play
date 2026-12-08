@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.33.0 (2026-12-08)
+
+**Game Network Mode** (on by default; Settings › General or the stream's Stream settings panel)
+- While you stream, Wi-Fi switches to Windows' **media streaming mode** and stops background network scanning, a common cause of regular lag spikes on Wi-Fi. Windows' power mode goes to **Best performance** and the app gets priority on your PC.
+- Everything is put back the moment the stream ends. The Wi-Fi changes are undone by Windows itself as soon as the app lets go of them.
+
+**Latency Lab**
+- New **Latency** button in the stream toolbar: the total delay from your input to the picture (for example "≈ 41 ms") with a plain verdict, and where it goes: input and network, the console's encoding, the smoothing buffer, decoding and drawing on your PC, and your display. Measured live every second. Only the console's encoding time is an estimate (marked as such), because the console doesn't report it.
+
 ## 0.32.0 (2026-12-08)
 
 **Your console's library**

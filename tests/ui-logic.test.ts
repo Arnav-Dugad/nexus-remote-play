@@ -253,3 +253,25 @@ describe('connection advisor', async () => {
     expect(adviseSession(rec({ medianRttMs: 120 }), { connection: 'ethernet', profiles })[0].action).toEqual({ label: 'Use Long Distance', profileId: 'long-distance' })
   })
 })
+
+describe('Latency Lab', async () => {
+  const { latencyBreakdown, CONSOLE_ESTIMATE_MS } = await import('../src/renderer/src/lib/latency')
+  it('adds up measured parts without double-counting the buffer', () => {
+    const b = latencyBreakdown([{ rttMs: 2, jitterBufferMs: 10, decodeMsAvg: 2, renderGpuMs: 0.5, receiveToPresentMs: 20 }], 165)!
+    const by = Object.fromEntries(b.segments.map((s) => [s.key, s.ms]))
+    expect(by.network).toBe(4)
+    expect(by.buffer).toBe(10)
+    expect(by.decode).toBe(10)
+    expect(by.console).toBe(CONSOLE_ESTIMATE_MS)
+    expect(by.display).toBeCloseTo(1000 / 165)
+    expect(b.total).toBeCloseTo(4 + 8 + 10 + 10 + 1000 / 165)
+    expect(b.verdict).toMatch(/console itself/)
+  })
+  it('averages samples, ignores gaps and needs a round trip', () => {
+    const b = latencyBreakdown([{ rttMs: 100, jitterBufferMs: 30, decodeMsAvg: 3, renderGpuMs: null, receiveToPresentMs: null }, { rttMs: 120, jitterBufferMs: null, decodeMsAvg: 5, renderGpuMs: null, receiveToPresentMs: null }], 60)!
+    expect(b.segments[0].ms).toBe(112)
+    expect(b.segments[3].ms).toBe(4)
+    expect(b.verdict).toMatch(/Noticeable/)
+    expect(latencyBreakdown([{ rttMs: null, jitterBufferMs: 1, decodeMsAvg: 1, renderGpuMs: 1, receiveToPresentMs: 1 }], 60)).toBeNull()
+  })
+})

@@ -19,6 +19,7 @@ import { parseLaunchAction } from './launchAction'
 import { applyWindowsGpuPreference } from './gpuPreference'
 import { artColor } from './artColor'
 import { storeProducts } from './storeCatalog'
+import { beginNetMode, endNetMode } from './netmode'
 import { watchBatteries, type PadBattery } from './battery'
 import { buildBackup, mergeImportedSettings, parseBackup, summarize, BRAND_FILE, type BackupFile } from './backup'
 
@@ -357,6 +358,8 @@ function registerIpc(): void {
     if (!isStr(id, 64) || !['WakeUp', 'TurnOff', 'Reboot'].includes(String(cmd))) throw new Error('Invalid power command')
     return xhome.power(id, cmd as PowerCommand)
   })
+  raw(IPC.netmodeBegin, () => beginNetMode())
+  raw(IPC.netmodeEnd, () => endNetMode())
   handle(IPC.consolesInstalled, (id: unknown) => {
     if (!isStr(id, 64)) throw new Error('Invalid console')
     return xhome.installedApps(id)
@@ -553,6 +556,7 @@ app.whenReady().then(() => {
 
 let quitting = false
 app.on('before-quit', (e) => {
+  endNetMode()
   if (quitting) return
   quitting = true
   e.preventDefault()

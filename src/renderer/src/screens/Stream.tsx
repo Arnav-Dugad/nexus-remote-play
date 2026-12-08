@@ -3,7 +3,7 @@ import { listAudioDevices } from '../../../engine/audio/audioController'
 import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
-import type { AchievementSummary, AdaptiveDecision, KbmLayout, TitleInfo, UserFacingError } from '../../../shared/types'
+import type { AchievementSummary, AdaptiveDecision, KbmLayout, NetModeStatus, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
@@ -14,6 +14,7 @@ import { autoTransport, nx, uiLog } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
+import { latencyBreakdown, type LatencySample, type LatencySegment } from '../lib/latency'
 import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
 import { VirtualPad } from '../components/VirtualPad'
@@ -47,7 +48,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [detail, setDetail] = useState<string | undefined>()
   const [error, setError] = useState<UserFacingError | null>(null)
   const [toolbar, setToolbar] = useState(true)
-  const [panel, setPanel] = useState<'audio' | 'controller' | 'quality' | 'games' | 'achievements' | null>(null)
+  const [panel, setPanel] = useState<'audio' | 'controller' | 'quality' | 'games' | 'achievements' | 'latency' | null>(null)
   const [pads, setPads] = useState<ConnectedPad[]>([])
   const [dialog, setDialog] = useState<{ id: string; title: string; text: string; buttons: string[] } | null>(null)
   const [suggestion, setSuggestion] = useState<AdaptiveDecision | null>(null)
@@ -121,6 +122,19 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   // ----- live quality badge -----
   const [quality, setQuality] = useState<{ w: number; h: number; fps: number } | null>(null)
+  // ----- Game Network Mode: on while streaming, everything restored afterwards -----
+  const [netMode, setNetMode] = useState<NetModeStatus | null>(null)
+  const netModeOn = settings.gameNetworkMode && state === 'streaming'
+  useEffect(() => {
+    if (!netModeOn) return
+    void nx().netmode.begin().then(setNetMode)
+    return () => {
+      setNetMode(null)
+      void nx().netmode.end()
+    }
+  }, [netModeOn])
+  // ----- Latency Lab: the last five stats samples feed the breakdown -----
+  const latencySamples = useRef<LatencySample[]>([])
   // ----- on-screen controller -----
   const [vpad, setVpad] = useState(false)
   const onVirtual = useCallback((mask: number) => sessionRef.current?.input.setVirtualButtons(mask), [])
@@ -196,7 +210,10 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             })
       }),
       s.on('kbm', setKbm),
-      s.on('stats', (snap) => setQuality(snap.width ? { w: snap.width, h: snap.height ?? 0, fps: snap.fps } : null)),
+      s.on('stats', (snap) => {
+        setQuality(snap.width ? { w: snap.width, h: snap.height ?? 0, fps: snap.fps } : null)
+        latencySamples.current = [...latencySamples.current.slice(-4), snap]
+      }),
       s.on('kbmLayout', (l) => {
         const g = gameRef.current
         if (g && settingsRef.current.perGame[g.id] && settingsRef.current.perGame[g.id].kbmLayout !== l && !baseLayout.current)
@@ -690,6 +707,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <TB icon="grid" label="Switch game" active={panel === 'games'} onClick={() => setPanel(panel === 'games' ? null : 'games')} />
           <TB icon="gamepad" label="Controllers" active={panel === 'controller'} onClick={() => setPanel(panel === 'controller' ? null : 'controller')} />
           <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
+          <TB icon="pulse" label="Latency" active={panel === 'latency'} onClick={() => setPanel(panel === 'latency' ? null : 'latency')} />
           <TB icon="chart" label={`Statistics: ${settings.display.overlayLevel}`} shortcut="F2" active={settings.display.overlayLevel !== 'off'} onClick={cycleOverlay} />
           <TB icon="camera" label="Screenshot" shortcut="F8" onClick={() => void screenshot()} />
           <button className="btn sm ghost" style={{ height: 36, color: recordingSince ? '#fff' : undefined }} title="Record a clip (F7)" onClick={() => void toggleRecording()}>
@@ -739,8 +757,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         <div style={{ position: 'absolute', bottom: 84, left: '50%', transform: 'translateX(-50%)', zIndex: 31, width: 380 }} className="card" onMouseEnter={() => hideTimer.current && clearTimeout(hideTimer.current)}>
           {panel === 'audio' && <AudioPanel />}
           {panel === 'controller' && <ControllerPanel pads={pads} onTest={(slot) => session?.input.testRumble(slot)} />}
-          {panel === 'quality' && <QualityPanel compare={compare} setCompare={setCompare} game={titleId && title ? { id: titleId, name: title } : null} onRemember={rememberGame} />}
+          {panel === 'quality' && <QualityPanel compare={compare} setCompare={setCompare} game={titleId && title ? { id: titleId, name: title } : null} onRemember={rememberGame} netMode={netMode} />}
           {panel === 'achievements' && titleId && <AchievementsPanel titleId={titleId} title={title} />}
+          {panel === 'latency' && <LatencyPanel samples={latencySamples} refreshHz={store.hardware?.displays.find((d) => d.primary)?.refreshHz ?? 60} />}
           {panel === 'games' && <GamesPanel consoleId={consoleId} current={title} onLaunched={() => setPanel(null)} />}
         </div>
       )}
@@ -816,6 +835,52 @@ function AchievementsPanel({ titleId, title }: { titleId: string; title: string 
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+const LATENCY_COLORS: Record<LatencySegment['key'], string> = { network: '#4f97d4', console: '#30b46a', buffer: '#a882ff', decode: '#d08a1a', display: '#e8618c' }
+
+/** Latency Lab: the total delay from input to picture and where it goes, updated every second. */
+function LatencyPanel({ samples, refreshHz }: { samples: React.MutableRefObject<LatencySample[]>; refreshHz: number }) {
+  const [b, setB] = useState(() => latencyBreakdown(samples.current, refreshHz))
+  useEffect(() => {
+    const t = setInterval(() => setB(latencyBreakdown(samples.current, refreshHz)), 1000)
+    return () => clearInterval(t)
+  }, [samples, refreshHz])
+  if (!b) return <div className="skeleton" style={{ height: 160 }} />
+  return (
+    <div className="col latency">
+      <div className="row between" style={{ alignItems: 'baseline' }}>
+        <h3>Latency</h3>
+        <span className="lat-total">
+          ≈ {Math.round(b.total)}
+          <small> ms</small>
+        </span>
+      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        {b.verdict}
+      </p>
+      <div className="lat-bar" role="img" aria-label={`About ${Math.round(b.total)} milliseconds from input to picture`}>
+        {b.segments.map((s) => (
+          <i key={s.key} title={`${s.label}: ${s.ms.toFixed(1)} ms${s.estimate ? ' (estimate)' : ''}`} className={s.estimate ? 'est' : ''} style={{ flexGrow: Math.max(0.5, s.ms), background: LATENCY_COLORS[s.key] }} />
+        ))}
+      </div>
+      <ul className="lat-list">
+        {b.segments.map((s) => (
+          <li key={s.key}>
+            <span className={`sw ${s.estimate ? 'est' : ''}`} style={{ background: LATENCY_COLORS[s.key] }} />
+            <span className="name">
+              {s.label}
+              {s.estimate && <em> estimate</em>}
+            </span>
+            <b>{s.ms < 10 ? s.ms.toFixed(1) : Math.round(s.ms)} ms</b>
+          </li>
+        ))}
+      </ul>
+      <span className="faint" style={{ fontSize: 11.5 }}>
+        Measured live on this PC every second; the console's encoding time is a typical value because the console doesn't report it.
+      </span>
     </div>
   )
 }
@@ -936,7 +1001,7 @@ function ControllerPanel({ pads, onTest }: { pads: ConnectedPad[]; onTest: (slot
   )
 }
 
-function QualityPanel({ compare, setCompare, game, onRemember }: { compare: boolean; setCompare: (v: boolean) => void; game: { id: string; name: string } | null; onRemember: (on: boolean) => void }) {
+function QualityPanel({ compare, setCompare, game, onRemember, netMode }: { compare: boolean; setCompare: (v: boolean) => void; game: { id: string; name: string } | null; onRemember: (on: boolean) => void; netMode: NetModeStatus | null }) {
   const { settings, saveSettings, profile } = useStore()
   const remembered = !!game && !!settings.perGame[game.id]
   return (
@@ -956,6 +1021,21 @@ function QualityPanel({ compare, setCompare, game, onRemember }: { compare: bool
         }
       />
       <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>{profile.description}</span>
+      <div className="row between">
+        <span>
+          Game network mode
+          <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+            {!settings.gameNetworkMode
+              ? 'Off'
+              : !netMode
+                ? 'Starts with the stream'
+                : [netMode.wifi === 'optimized' ? 'Wi-Fi in streaming mode' : netMode.wifi === 'not-wifi' ? 'Wired (no Wi-Fi changes needed)' : null, netMode.power === 'best' ? 'Best performance power' : netMode.power === 'already' ? 'Power already at best' : null, netMode.priority ? 'high priority' : null]
+                    .filter(Boolean)
+                    .join(' · ') || 'Nothing to change on this PC'}
+          </span>
+        </span>
+        <Switch label="Game network mode" checked={settings.gameNetworkMode} onChange={(v) => void saveSettings((x) => ({ ...x, gameNetworkMode: v }))} />
+      </div>
       {game && (
         <div className="row between">
           <span>

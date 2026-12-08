@@ -166,6 +166,9 @@ function GeneralSection() {
       <Field title="Record that (F6)" description="Keeps the last 30 to 60 seconds of every stream ready, so you can save a great moment after it happens. Uses your GPU's video encoder continuously; turn off on slower PCs.">
         <Switch label="Record that" checked={settings.replayBuffer} onChange={(v) => void saveSettings((x) => ({ ...x, replayBuffer: v }))} />
       </Field>
+      <Field title="Game network mode" description="While you stream: Wi-Fi switches to Windows' streaming mode with background scanning paused (fewer lag spikes), Windows power mode goes to Best performance and the app gets priority. Everything is put back when the stream ends.">
+        <Switch label="Game network mode" checked={settings.gameNetworkMode} onChange={(v) => void saveSettings((x) => ({ ...x, gameNetworkMode: v }))} />
+      </Field>
       <Field title="Automatic reconnection" description="Reconnect automatically when the network drops">
         <Switch label="Automatic reconnection" checked={settings.autoReconnect} onChange={(v) => void saveSettings((x) => ({ ...x, autoReconnect: v }))} />
       </Field>

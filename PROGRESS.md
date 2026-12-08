@@ -36,7 +36,7 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.30.0: whole-setup export/import between PCs (user request)
 - [x] v0.31.0: on-screen virtual controller (release always reaches the console); full visual sweep
 - [x] v0.32.0: console library (xccs installedApps), game pages (public Store catalog; trailers are CDN-restricted so screenshots cycle instead), shared-element view transitions
-- [ ] v0.33.0: Game Network Mode + Latency Lab
+- [x] v0.33.0: Game Network Mode (WlanSetInterface media-streaming + background-scan off, as Moonlight does; power overlay; priority) + Latency Lab (palette validated with the dataviz checker)
 - [ ] v0.34.0: gliding focus + 3D tilt
 
 ## 2026-12-08: v0.3.1

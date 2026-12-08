@@ -155,6 +155,8 @@ export interface Settings {
   uiSounds: boolean
   /** "Record that": keep the last 30–60 s of a stream ready to save with F6 (uses the video encoder continuously). */
   replayBuffer: boolean
+  /** Game Network Mode: Wi-Fi streaming mode, Best performance power and priority while streaming. */
+  gameNetworkMode: boolean
   /** Per-game setups, keyed by decimal Xbox title ID: applied when that game is in front. */
   perGame: Record<string, GameSetup>
   /** Profile to use automatically per network: 'ethernet' or 'wifi:<sha-256 of the network name, 16 hex>'. */
@@ -213,6 +215,13 @@ export interface PadBattery {
   slot: number
   wired: boolean
   level: 0 | 1 | 2 | 3 | null
+}
+
+/** What Game Network Mode managed to do for the current stream. */
+export interface NetModeStatus {
+  wifi: 'optimized' | 'not-wifi' | 'unavailable'
+  power: 'best' | 'already' | 'unavailable'
+  priority: boolean
 }
 
 /** A game's public Store listing, for game pages and the library. */

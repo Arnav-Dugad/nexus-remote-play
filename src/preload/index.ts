@@ -52,6 +52,10 @@ const api: NexusApi = {
   store: {
     products: (ids) => invoke(IPC.storeProducts, ids)
   },
+  netmode: {
+    begin: () => invoke(IPC.netmodeBegin),
+    end: () => invoke(IPC.netmodeEnd)
+  },
   backup: {
     export: (opts) => invoke(IPC.backupExport, opts),
     inspect: () => invoke(IPC.backupInspect),

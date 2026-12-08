@@ -347,6 +347,24 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'latency') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', display: { ...s.display, startFullscreen: false, overlayLevel: 'off' } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(9000)
+    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
+    await js(`document.querySelector('[aria-label="Latency"]')?.click()`)
+    await wait(1500)
+    await shot('lat-01')
+    await js(`document.querySelector('[aria-label="Stream settings"]')?.click()`)
+    await wait(500)
+    await shot('lat-02-netmode')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Q', modifiers: ['control', 'alt'] })
+    await wait(1500)
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')

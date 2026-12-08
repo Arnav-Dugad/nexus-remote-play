@@ -6,6 +6,7 @@ import type {
   FriendInfo,
   GameDetails,
   InstalledApp,
+  NetModeStatus,
   PadBattery,
   PlayerProfile,
   TitleInfo,
@@ -80,6 +81,10 @@ export interface NexusApi {
   controllers: {
     batteries(): Promise<PadBattery[]>
     onBatteries(cb: (list: PadBattery[]) => void): () => void
+  }
+  netmode: {
+    begin(): Promise<NetModeStatus>
+    end(): Promise<void>
   }
   store: {
     /** Public Store details for up to 60 product IDs, keyed by product ID. */
@@ -177,6 +182,8 @@ export const IPC = {
   consolesLaunch: 'consoles:launch',
   consolesInstalled: 'consoles:installed',
   storeProducts: 'store:products',
+  netmodeBegin: 'netmode:begin',
+  netmodeEnd: 'netmode:end',
   titlesRecent: 'titles:recent',
   friendsList: 'friends:list',
   profileGet: 'profile:get',
