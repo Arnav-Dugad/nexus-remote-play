@@ -44,3 +44,41 @@ export function formatRarity(pct: number): string {
   if (pct < 10) return `${Math.floor(pct * 10) / 10}%`
   return `${Math.round(pct)}%`
 }
+
+export interface GameUnlock extends AchievementInfo {
+  game: string
+  titleId: string
+}
+
+/** Every unlocked achievement across several games, each tagged with its game. */
+export function unlockedAcross(games: { name: string; titleId: string; list: AchievementInfo[] }[]): GameUnlock[] {
+  return games.flatMap((g) => g.list.filter((a) => a.unlocked).map((a) => ({ ...a, game: g.name, titleId: g.titleId })))
+}
+
+/**
+ * The newest unlocks grouped by day ("Today", "Yesterday", "3 Dec"), and how many achievements
+ * and how much Gamerscore were earned in the current calendar month.
+ */
+export function recentUnlocks(all: GameUnlock[], now = Date.now(), limit = 12): { days: { label: string; items: GameUnlock[] }[]; month: { count: number; gamerscore: number } } {
+  const dated = all.filter((a) => a.unlockedAt).sort((a, b) => b.unlockedAt! - a.unlockedAt!)
+  const today = new Date(now)
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const t0 = startOf(today)
+  const label = (ms: number) => {
+    // Rounding keeps 23- and 25-hour (daylight saving) days right.
+    const daysAgo = Math.round((t0 - startOf(new Date(ms))) / 86_400_000)
+    if (daysAgo === 0) return 'Today'
+    if (daysAgo === 1) return 'Yesterday'
+    return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(new Date(ms).getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) })
+  }
+  const days: { label: string; items: GameUnlock[] }[] = []
+  for (const a of dated.slice(0, limit)) {
+    const l = label(a.unlockedAt!)
+    const last = days[days.length - 1]
+    if (last?.label === l) last.items.push(a)
+    else days.push({ label: l, items: [a] })
+  }
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime()
+  const inMonth = dated.filter((a) => a.unlockedAt! >= monthStart && a.unlockedAt! <= now)
+  return { days, month: { count: inMonth.length, gamerscore: inMonth.reduce((n, a) => n + a.gamerscore, 0) } }
+}

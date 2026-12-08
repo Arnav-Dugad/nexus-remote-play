@@ -594,9 +594,26 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       return { profile: prof.ok ? { gamerscore: prof.value.gamerscore } : prof.error, count: titles.length, rows }
     })()`)
     fs.writeFileSync(path.join(outDir, 'realcheck.json'), JSON.stringify(out, null, 1))
+    await clickText('button', 'Got it') // What's new, when the data copy last saw an older version
     await js(`document.querySelector('.avatar-btn')?.click()`)
     await wait(9000)
     await shot('real-profile-1')
+    await js(`document.querySelector('.unlock-feed')?.closest('section')?.scrollIntoView({ block: 'start' })`)
+    await wait(700)
+    await shot('real-profile-feed')
+    // Recent unlocks on screen vs. the newest unlocks the achievements service reports for the same games.
+    const feed = await js(`(async () => {
+      const ui = [...document.querySelectorAll('.unlock-day li strong')].map((e) => e.textContent)
+      const days = [...document.querySelectorAll('.unlock-day h3')].map((e) => e.textContent)
+      const head = document.querySelector('.unlock-feed')?.closest('section')?.querySelector('.rail-count')?.textContent ?? null
+      const r = await window.nexus.titles.recent()
+      const games = r.ok ? r.value.filter((g) => g.achievements && g.achievements.earned > 0).slice(0, 6) : []
+      const all = []
+      for (const g of games) { const a = await window.nexus.titles.achievements(g.titleId); if (a.ok) all.push(...a.value.list.filter((x) => x.unlocked && x.unlockedAt)) }
+      const api = all.sort((a, b) => b.unlockedAt - a.unlockedAt).slice(0, ui.length).map((a) => a.name)
+      return { head, days, ui, api, same: JSON.stringify(ui) === JSON.stringify(api) }
+    })()`)
+    fs.writeFileSync(path.join(outDir, 'feed.json'), JSON.stringify(feed, null, 1))
     const imgs = await js(`[...document.querySelectorAll('.page img')].map((i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.src.slice(0, 60) }))`)
     fs.writeFileSync(path.join(outDir, 'images.json'), JSON.stringify({ total: imgs.length, broken: imgs.filter((i: { ok: boolean }) => !i.ok) }, null, 1))
     await js('document.querySelector(".content").scrollTo(0, 820)')

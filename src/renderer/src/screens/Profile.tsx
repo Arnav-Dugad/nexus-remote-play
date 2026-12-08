@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AchievementInfo, PlayerProfile, TitleInfo } from '../../../shared/types'
+import type { AchievementSummary, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
-import { useProfile, useRecentTitles } from '../lib/xbl'
+import { cachedAchievements, loadAchievements, useProfile, useRecentTitles } from '../lib/xbl'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
 import { formatDuration, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
-import { formatRarity } from '../lib/achievements'
+import { formatRarity, recentUnlocks, unlockedAcross, type GameUnlock } from '../lib/achievements'
 
 /** Circular completion ring in the game's theme colour. */
 function Ring({ value, size = 46 }: { value: number; size?: number }) {
@@ -79,22 +79,26 @@ export function ProfileScreen() {
   const profile = useProfile(account.signedIn).data ?? null
   const recent = useRecentTitles(account.signedIn)
   const games = recent.data ?? (recent.loading ? null : [])
-  const [rare, setRare] = useState<(AchievementInfo & { game: string })[] | null>(null)
+  const [unlocked, setUnlocked] = useState<GameUnlock[] | null>(null)
   const stats = useMemo(() => playStats(history), [history])
   const primary = primaryConsole(consoles, settings)
 
-  // Rarest unlocked achievements across the six most recent games that have achievements.
+  // Unlocked achievements across the six most recent games that have any: rarest and newest.
+  // Cached lists draw at once; fresh ones replace them.
   useEffect(() => {
     if (!recent.data) return
     const withAch = recent.data.filter((g) => g.achievements && g.achievements.earned > 0).slice(0, 6)
+    const build = (lists: (AchievementSummary | undefined)[]) => unlockedAcross(withAch.map((g, i) => ({ name: g.name, titleId: g.titleId, list: lists[i]?.list ?? [] })))
+    const cached = withAch.map((g) => cachedAchievements(g.titleId))
+    if (cached.some(Boolean)) setUnlocked(build(cached))
     let live = true
-    void Promise.all(withAch.map((g) => nx().titles.achievements(g.titleId).then((r) => (r.ok ? r.value.list.filter((a) => a.unlocked && a.rarity !== undefined).map((a) => ({ ...a, game: g.name })) : [])))).then((lists) => {
-      if (live) setRare(lists.flat().sort((a, b) => (a.rarity ?? 100) - (b.rarity ?? 100)).slice(0, 8))
-    })
+    void Promise.all(withAch.map((g) => loadAchievements(g.titleId).catch(() => undefined))).then((lists) => live && setUnlocked(build(lists)))
     return () => {
       live = false
     }
   }, [recent.data])
+  const rare = useMemo(() => (unlocked ? unlocked.filter((a) => a.rarity !== undefined).sort((a, b) => (a.rarity ?? 100) - (b.rarity ?? 100)).slice(0, 8) : null), [unlocked])
+  const timeline = useMemo(() => (unlocked ? recentUnlocks(unlocked) : null), [unlocked])
 
   // Only games Xbox Live reports achievements for; sorted by how complete they are.
   const tracked = (games ?? []).filter((g) => g.achievements && g.achievements.maxGamerscore > 0).sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0))
@@ -155,6 +159,40 @@ export function ProfileScreen() {
                 </span>
                 <Ring value={g.progress ?? 0} />
               </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {timeline && timeline.days.length > 0 && (
+        <section>
+          <h2 className="rail-title">
+            Recent unlocks{' '}
+            <span className="rail-count">
+              {timeline.month.count
+                ? `${timeline.month.count} this month · ${timeline.month.gamerscore.toLocaleString()} G`
+                : 'none yet this month'}
+            </span>
+          </h2>
+          <div className="unlock-feed">
+            {timeline.days.map((d) => (
+              <div key={d.label} className="unlock-day">
+                <h3>{d.label}</h3>
+                <ul>
+                  {d.items.map((a) => (
+                    <li key={`${a.titleId}-${a.id}`}>
+                      <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+                      <span className="txt">
+                        <strong>{a.name}</strong>
+                        <span>
+                          {a.game} · {new Date(a.unlockedAt!).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                        </span>
+                      </span>
+                      {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </div>
         </section>

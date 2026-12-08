@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.0 (2026-12-08)
+
+**Recent unlocks** (Profile)
+- A timeline of your newest achievements across your recent games, grouped by day, with the time you unlocked each one.
+- How many achievements and how much Gamerscore you've earned this month.
+- Profile's achievement sections now show instantly from the last visit and refresh in the background.
+
 ## 0.39.0 (2026-12-08)
 
 **Faster start**

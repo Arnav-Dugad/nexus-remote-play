@@ -129,3 +129,21 @@ describe('friend status text', async () => {
     expect(tidyStatus('Online')).toBe('Online')
   })
 })
+
+describe('recent unlocks', () => {
+  it('groups the newest unlocks by day and totals the current month', async () => {
+    const { recentUnlocks, unlockedAcross } = await import('../src/renderer/src/lib/achievements')
+    const now = new Date(2026, 11, 8, 18, 0).getTime()
+    const at = (d: number, h: number) => new Date(2026, 11, d, h, 0).getTime()
+    const games = [
+      { name: 'Game A', titleId: '1', list: [{ id: 'a1', name: 'One', description: '', unlocked: true, unlockedAt: at(8, 10), gamerscore: 10 }, { id: 'a2', name: 'Locked', description: '', unlocked: false, gamerscore: 50 }] },
+      { name: 'Game B', titleId: '2', list: [{ id: 'b1', name: 'Two', description: '', unlocked: true, unlockedAt: at(7, 22), gamerscore: 20 }, { id: 'b2', name: 'Old', description: '', unlocked: true, unlockedAt: new Date(2026, 10, 30, 12).getTime(), gamerscore: 100 }] }
+    ]
+    const all = unlockedAcross(games)
+    expect(all.map((a) => a.id)).toEqual(['a1', 'b1', 'b2'])
+    const r = recentUnlocks(all, now)
+    expect(r.days.map((d) => d.label).slice(0, 2)).toEqual(['Today', 'Yesterday'])
+    expect(r.days[0].items[0]).toMatchObject({ name: 'One', game: 'Game A' })
+    expect(r.month).toEqual({ count: 2, gamerscore: 30 })
+  })
+})
