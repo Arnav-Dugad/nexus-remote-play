@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.53.0 (2026-12-08)
+
+**Keep running in the background** (Settings › General, off by default)
+- Closing the window keeps the app in the notification area, so friend notifications keep coming. Select its icon to open the app again; right-click it to start Remote Play on a console or to quit.
+- Closing while streaming ends the stream first, so your console is free.
+- **Start with Windows**: the app starts quietly in the notification area when you sign in to Windows.
+
 ## 0.52.0 (2026-12-08)
 
 - **Find friends from search**: press Ctrl+K (or Y on a controller), type part of a gamertag or the game they're playing, and press Enter to open that friend.

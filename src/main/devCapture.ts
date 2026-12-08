@@ -652,6 +652,38 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'background') {
+    // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1. Keep running in the background: close hides, opening
+    // again shows, closing mid-stream ends the stream, and with the setting off closing really closes.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}', keepRunning: true }))`)
+    await js('location.reload()')
+    await wait(2500)
+    const out: Record<string, unknown> = {}
+    win.close()
+    await wait(800)
+    out.afterClose = { destroyed: win.isDestroyed(), visible: !win.isDestroyed() && win.isVisible() }
+    app.emit('second-instance', {}, [process.execPath], process.cwd())
+    await wait(800)
+    out.afterReopen = { visible: win.isVisible() }
+    await clickText('button', 'Play')
+    await wait(8000)
+    out.streaming = await js(`!!document.querySelector('video')`)
+    win.close()
+    await wait(3000)
+    out.afterCloseStreaming = { visible: win.isVisible(), stillStreamScreen: await js(`!!document.querySelector('.pad-scope video')`), home: await js(`!!document.querySelector('.stage')`) }
+    win.show()
+    await wait(500)
+    await clickText('.tab', 'Settings')
+    await clickText('.nav-item', 'General')
+    await wait(600)
+    await shot('bg-settings')
+    out.switches = await js(`[...document.querySelectorAll('[role=switch]')].filter((b) => /background|Windows/.test(b.getAttribute('aria-label'))).map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-checked'), b.disabled])`)
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, keepRunning: false }))`)
+    await wait(500)
+    fs.writeFileSync(path.join(outDir, 'background.json'), JSON.stringify(out, null, 1))
+    win.close() // with the setting off this really closes, and the app quits
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)

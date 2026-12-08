@@ -15,6 +15,7 @@ import { devCapture, installDemoData } from './devCapture'
 import { devProbe } from './devProbe'
 import { isMini, setMiniPlayer } from './miniPlayer'
 import { watchFriends } from './friendAlerts'
+import { Background, setStartWithWindows } from './background'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -82,6 +83,14 @@ const history = new HistoryStore()
 let updater: Updater
 let mainWindow: BrowserWindow | null = null
 let rendererCrashes: number[] = []
+const background = new Background({
+  window: () => mainWindow,
+  action: (a) => {
+    if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send(IPC.launchAction, a)
+    else pendingLaunchAction = a
+  },
+  quit: () => app.quit()
+})
 
 process.on('uncaughtException', (e) => log('error', 'process', 'Uncaught exception', e))
 process.on('unhandledRejection', (e) => log('error', 'process', 'Unhandled rejection', e))
@@ -160,6 +169,7 @@ function updateJumpList(list: unknown): void {
   const consoles = list
     .filter((c): c is { serverId: string; name: string } => !!c && isStr(c.serverId, 64) && /^[A-Za-z0-9]+$/.test(c.serverId) && isStr(c.name, 200))
     .slice(0, 5)
+  background.setConsoles(consoles)
   const tasks: Electron.Task[] = consoles.map((c) => {
     const name = c.name.replace(/[\u0000-\u001f"]/g, '').slice(0, 40) || 'Xbox'
     return { program: exe, arguments: `${prefix}--nx-action=play:${c.serverId}`, iconPath: exe, iconIndex: 0, title: `Play on ${name}`, description: `Start Remote Play on ${name}` }
@@ -199,11 +209,22 @@ function createWindow(): void {
     }
   })
 
+  // Closing hides to the tray when "Keep running in the background" is on (quitting still quits).
+  mainWindow.on('close', (e) => {
+    if (quitting || !settings.get().keepRunning) return
+    e.preventDefault()
+    // Back to Home before hiding: a running stream ends (the console is released), and opening
+    // the app again starts fresh, like a new launch.
+    mainWindow?.webContents.send(IPC.launchAction, 'page:home')
+    background.hide()
+  })
+  // Started with Windows: stay in the tray until opened.
+  const startHidden = process.argv.includes('--hidden') && settings.get().keepRunning
   // Shown at once in the app's background colour: the first paint waits for the GPU process to
   // start on the (high-performance) GPU, which can take a second on a cold launch.
   if (saved?.maximized) mainWindow.maximize()
   if (settings.get().display.launchFullscreen) mainWindow.setFullScreen(true)
-  mainWindow.show()
+  if (!startHidden) mainWindow.show()
   mlog.info(`Window shown ${Math.round(process.uptime() * 1000)} ms after process start`)
   mainWindow.once('ready-to-show', () => mlog.info(`First paint ${Math.round(process.uptime() * 1000)} ms after process start`))
   trackWindowState(mainWindow)
@@ -481,7 +502,13 @@ function registerIpc(): void {
   raw(IPC.settingsGet, () => settings.get())
   raw(IPC.settingsSet, (next: unknown) => settings.set(next))
   let lastGpuPref = settings.get().gpuPreference
+  let lastStart = settings.get().startWithWindows
   settings.onChange((s) => {
+    background.set(s.keepRunning)
+    if (s.startWithWindows !== lastStart) {
+      lastStart = s.startWithWindows
+      setStartWithWindows(s.startWithWindows)
+    }
     mainWindow?.webContents.send(IPC.settingsChanged, s)
     if (s.gpuPreference !== lastGpuPref) {
       lastGpuPref = s.gpuPreference
@@ -553,10 +580,8 @@ app.on('second-instance', (_e, argv) => {
     if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send(IPC.launchAction, action)
     else pendingLaunchAction = action
   }
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.focus()
-  }
+  // Opening the app again (also while it waits in the tray) brings the window back.
+  if (mainWindow) background.show()
 })
 
 app.whenReady().then(() => {
@@ -583,6 +608,8 @@ app.whenReady().then(() => {
   registerIpc()
   if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, titlesFeatures: IPC.titlesFeatures, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
   createWindow()
+  background.set(settings.get().keepRunning)
+  setStartWithWindows(settings.get().startWithWindows)
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {
     powerMonitor.on(ev as 'suspend', () => {

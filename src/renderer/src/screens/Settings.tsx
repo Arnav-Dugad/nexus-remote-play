@@ -183,6 +183,12 @@ function GeneralSection() {
           onChange={(v) => void saveSettings((x) => ({ ...x, friendAlerts: v }))}
         />
       </Field>
+      <Field title="Keep running in the background" description="Closing the window keeps the app in the notification area, so friend notifications keep coming. Open it from the icon there, or right-click the icon to quit.">
+        <Switch label="Keep running in the background" checked={settings.keepRunning} onChange={(v) => void saveSettings((x) => ({ ...x, keepRunning: v, startWithWindows: v ? x.startWithWindows : false }))} />
+      </Field>
+      <Field title="Start with Windows" description={settings.keepRunning ? 'Starts quietly in the notification area when you sign in to Windows.' : 'Turn on "Keep running in the background" first.'}>
+        <Switch label="Start with Windows" checked={settings.startWithWindows} disabled={!settings.keepRunning} onChange={(v) => void saveSettings((x) => ({ ...x, startWithWindows: v }))} />
+      </Field>
       <Field title="Automatic reconnection" description="Reconnect automatically when the network drops">
         <Switch label="Automatic reconnection" checked={settings.autoReconnect} onChange={(v) => void saveSettings((x) => ({ ...x, autoReconnect: v }))} />
       </Field>

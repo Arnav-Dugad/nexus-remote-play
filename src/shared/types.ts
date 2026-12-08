@@ -157,6 +157,10 @@ export interface Settings {
   uiSounds: boolean
   /** Windows notifications when friends come online or start a game (never during a stream). */
   friendAlerts: 'off' | 'favorites' | 'all'
+  /** Closing the window keeps the app running in the notification area (tray). */
+  keepRunning: boolean
+  /** Start (hidden, in the tray) when Windows starts. Needs keepRunning. */
+  startWithWindows: boolean
   /** "Record that": keep the last 30–60 s of a stream ready to save with F6 (uses the video encoder continuously). */
   replayBuffer: boolean
   /** Game Network Mode: Wi-Fi streaming mode, Best performance power and priority while streaming. */
