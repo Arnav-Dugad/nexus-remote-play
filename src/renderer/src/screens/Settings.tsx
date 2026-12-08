@@ -160,6 +160,9 @@ function GeneralSection() {
   const { settings, saveSettings } = useStore()
   return (
     <Card title="General" icon="settings">
+      <Field title="Record that (F6)" description="Keeps the last 30 to 60 seconds of every stream ready, so you can save a great moment after it happens. Uses your GPU's video encoder continuously; turn off on slower PCs.">
+        <Switch label="Record that" checked={settings.replayBuffer} onChange={(v) => void saveSettings((x) => ({ ...x, replayBuffer: v }))} />
+      </Field>
       <Field title="Automatic reconnection" description="Reconnect automatically when the network drops">
         <Switch label="Automatic reconnection" checked={settings.autoReconnect} onChange={(v) => void saveSettings((x) => ({ ...x, autoReconnect: v }))} />
       </Field>

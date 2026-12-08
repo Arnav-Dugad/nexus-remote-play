@@ -67,3 +67,91 @@ describe('weekly play summary', () => {
     expect(weekSummary([{ startedAt: now - 30_000, endedAt: now, summary: {} }], now)).toBeNull()
   })
 })
+
+describe('"Record that" replay buffer', async () => {
+  const { ReplayBuffer } = await import('../src/renderer/src/lib/replayBuffer')
+  function harness() {
+    let now = 0
+    const timers: { at: number; fn: () => void; id: number }[] = []
+    let nextId = 1
+    const recs: FakeRec[] = []
+    class FakeRec {
+      ondataavailable: ((e: { data: Blob }) => void) | null = null
+      onstop: (() => void) | null = null
+      state = 'inactive'
+      born = now
+      start() {
+        this.state = 'recording'
+      }
+      stop() {
+        if (this.state === 'inactive') return
+        this.state = 'inactive'
+        this.ondataavailable?.({ data: new Blob(['tail']) })
+        this.onstop?.()
+      }
+      tick() {
+        if (this.state === 'recording') this.ondataavailable?.({ data: new Blob([`t${now}`]) })
+      }
+    }
+    const buf = new ReplayBuffer(
+      {
+        stream: () => ({}) as MediaStream,
+        createRecorder: () => {
+          const r = new FakeRec()
+          recs.push(r)
+          return r
+        },
+        now: () => now,
+        setTimer: (fn, ms) => {
+          const id = nextId++
+          timers.push({ at: now + ms, fn, id })
+          return id
+        },
+        clearTimer: (id) => {
+          const i = timers.findIndex((t) => t.id === id)
+          if (i >= 0) timers.splice(i, 1)
+        }
+      },
+      60_000
+    )
+    const advance = (ms: number) => {
+      const end = now + ms
+      for (let t = now + 1000; t <= end; t += 1000) {
+        now = t
+        for (const due of timers.filter((x) => x.at <= now)) {
+          timers.splice(timers.indexOf(due), 1)
+          due.fn()
+        }
+        recs.forEach((r) => r.tick())
+      }
+      now = end
+    }
+    return { buf, advance, recs }
+  }
+
+  it('always has at least half a period of history once warmed up', async () => {
+    const { buf, advance } = harness()
+    expect(buf.start()).toBe(true)
+    advance(20_000)
+    expect(buf.available()).toBe(20)
+    advance(50_000) // t=70 s: slot A restarted at 60 s, slot B started at 30 s
+    expect(buf.available()).toBe(40)
+    advance(25_000) // t=95 s: B restarted at 90 s, A has 35 s
+    expect(buf.available()).toBe(35)
+  })
+
+  it('saves the oldest recorder including its final chunk and keeps buffering', async () => {
+    const { buf, advance, recs } = harness()
+    buf.start()
+    advance(45_000)
+    const saved = await buf.save()
+    expect(saved?.seconds).toBe(45)
+    expect(saved?.blobs.length).toBe(46) // 45 one-second chunks + the tail flushed on stop
+    expect(recs.filter((r) => r.state === 'recording').length).toBe(2) // B kept going, A restarted
+    advance(5_000)
+    expect(buf.available()).toBe(20) // B, started at 30 s
+    buf.stop()
+    expect(recs.every((r) => r.state === 'inactive')).toBe(true)
+    expect(await buf.save()).toBeNull()
+  })
+})

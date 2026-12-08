@@ -144,6 +144,8 @@ export interface Settings {
   uiScale: number
   /** Soft navigation sounds when moving around with a controller. */
   uiSounds: boolean
+  /** "Record that": keep the last 30–60 s of a stream ready to save with F6 (uses the video encoder continuously). */
+  replayBuffer: boolean
   autoReconnect: boolean
   maxReconnectAttempts: number
   autoCheckUpdates: boolean

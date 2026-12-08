@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **112 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **114 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -11,7 +11,7 @@ Run with `npm test` (Vitest). Last run: **112 tests, 6 files, all passing** (202
 | `tests/adaptive.test.ts` | **Network simulation** with a deterministic PRNG: clean links at 5/30/60/100/150/200 ms RTT, 0.1 %, 1 %, 3 %, 5 % loss, variable jitter, sudden latency spike, sudden bandwidth reduction, Wi-Fi vs Ethernet, GPU overload, decoder overload, freeze/temporary disconnection, flapping link (hysteresis), jitter ceiling and Competitive (no adaptation); rolling percentiles; stability score; stats-collector deltas from synthetic `RTCStatsReport` entries and counter resets |
 | `tests/settings.test.ts` | Taskbar launch-action allow-list; settings defaults, JSON round-trip, clamping and enum validation, ICE-server validation, built-in profile character, profile export/import with unique IDs and hostile-input sanitization; redaction of tokens, headers, e-mails, OAuth codes and public IPs |
 | `tests/services.test.ts` | **Integration against a mock Microsoft / Xbox Live / gssv backend**: device-code sign-in with `authorization_pending` polling, gamertag resolution, secure-store persistence, sign-out wipe; XBL3.0 header and gssv token exchange; console list merge (streaming + SmartGlass); full session flow (play → Provisioning ×2 → Provisioned → SDP with 204 polling → ICE → keepalive → DELETE); device-profile tiers; console-side failure codes; 401 → token refresh → retry; SmartGlass power envelope; title-history parsing (https, box art, ordering); capture file-name guard; capture names by game (diacritics, trademark symbols, non-Latin fallback, traversal, local time, collisions, mapping back to the game); Store product-ID extraction and the Shell launch command; window placement on changed monitors; friends presence ordering and gamerpic host allow-list; achievement summaries (secret text, ordering, Gamerscore); ES256 request-signing byte layout and verification; `netsh wlan` parsing |
-| `tests/ui-logic.test.ts` | Command-palette fuzzy matching, release-notes extraction for "What's new", the controller-menu hold trigger (fires once, never repeats while held, ignores taps), the weekly play summary (7-day window, partial sessions, most played game) |
+| `tests/ui-logic.test.ts` | Command-palette fuzzy matching, release-notes extraction for "What's new", the controller-menu hold trigger (fires once, never repeats while held, ignores taps), the weekly play summary (7-day window, partial sessions, most played game), the "Record that" replay buffer (staggered recorders always hold at least half a period, saving keeps the final chunk and keeps buffering) |
 
 `npm run typecheck` runs the TypeScript compiler over the whole project (strict mode).
 

@@ -13,6 +13,7 @@ import { KBM_LAYOUTS } from '../../../shared/settings'
 import { ipcTransport, nx, uiLog } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { holdTrigger } from '../lib/text'
+import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
 import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
 
@@ -287,6 +288,48 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     setRecordingSince(Date.now())
   }, [stopRecording, toast])
 
+  // ----- "Record that": rolling buffer of the last 30–60 s (opt-in) -----
+  const replay = useRef<ReplayBuffer | null>(null)
+  const [replayReady, setReplayReady] = useState(0)
+  const replayMime = useRef('')
+  useEffect(() => {
+    if (!settings.replayBuffer || state !== 'streaming') return
+    const pick = () => ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
+    const mimeType = pick()
+    replayMime.current = mimeType
+    const buf = new ReplayBuffer({
+      stream: () => {
+        const sess = sessionRef.current
+        const v = sess?.renderer.video.srcObject as MediaStream | null
+        const a = sess?.audio.element.srcObject as MediaStream | null
+        return v?.getVideoTracks().length ? new MediaStream([...v.getVideoTracks(), ...(a?.getAudioTracks() ?? [])]) : null
+      },
+      // A lower bitrate than manual clips keeps two rolling recorders light on memory (~75 MB each at most).
+      createRecorder: (stream) => new MediaRecorder(stream, { mimeType: mimeType || undefined, videoBitsPerSecond: 10_000_000, audioBitsPerSecond: 128_000 }) as unknown as RecorderLike
+    })
+    if (!buf.start()) return
+    replay.current = buf
+    const t = setInterval(() => setReplayReady(buf.available()), 1000)
+    return () => {
+      clearInterval(t)
+      buf.stop()
+      replay.current = null
+      setReplayReady(0)
+    }
+  }, [settings.replayBuffer, state])
+
+  const recordThat = useCallback(async () => {
+    const buf = replay.current
+    if (!buf) return toast({ title: 'Record that is off', body: 'Turn it on in Settings › General to keep the last minute ready.', tone: 'info' })
+    const got = await buf.save()
+    if (!got) return toast({ title: 'Nothing to save yet', body: 'Give it a few seconds.', tone: 'warn' })
+    const ext: 'mp4' | 'webm' = replayMime.current.startsWith('video/mp4') ? 'mp4' : 'webm'
+    const id = await nx().captures.clipBegin(ext, titleRef.current)
+    for (const b of got.blobs) nx().captures.clipChunk(id, new Uint8Array(await b.arrayBuffer()))
+    const file = await nx().captures.clipEnd(id)
+    if (file) toast({ title: `Saved the last ${got.seconds} seconds`, body: 'Find it in Captures.', tone: 'ok' })
+  }, [toast])
+
   const screenshot = useCallback(async () => {
     const s = sessionRef.current
     if (!s) return
@@ -320,6 +363,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       else if (e.ctrlKey && e.altKey && e.code === 'KeyQ') disconnect()
       else if (e.code === 'F8') void screenshot()
       else if (e.code === 'F7') void toggleRecording()
+      else if (e.code === 'F6') void recordThat()
       else if (e.code === 'F10') sessionRef.current?.requestKeyframe()
       else if (e.code === 'F9') void saveSettings((x) => ({ ...x, audio: { ...x.audio, muted: !x.audio.muted } }))
       else return
@@ -327,7 +371,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggleFullscreen, cycleOverlay, disconnect, screenshot, saveSettings, toggleRecording])
+  }, [toggleFullscreen, cycleOverlay, disconnect, screenshot, saveSettings, toggleRecording, recordThat])
 
   const connecting = !['streaming', 'failed', 'ended'].includes(state)
   const stepIndex = STEPS.findIndex((s) => s.state === state)
@@ -525,6 +569,11 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             {recordingSince ? <span className="rec-dot" /> : <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid currentColor', display: 'inline-block' }} />}
             {recordingSince ? new Date(Date.now() - recordingSince).toISOString().slice(14, 19) : 'Record'}
           </button>
+          {replayReady > 0 && (
+            <button className="btn sm ghost" style={{ height: 36 }} title="Record that: save the last moments (F6)" onClick={() => void recordThat()}>
+              <Icon name="clock" size={15} /> Save {replayReady} s
+            </button>
+          )}
           <div style={{ width: 1, height: 22, background: 'rgba(255,255,255,0.1)', margin: '0 4px' }} />
           <button className="btn sm danger" onClick={disconnect} title="Disconnect (Ctrl+Alt+Q)" style={{ height: 36 }}>
             <Icon name="disconnect" size={16} /> Disconnect

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 (2026-12-08)
+
+**Record that**
+- Missed the moment? Turn on **Record that** in Settings › General and the app keeps the last 30 to 60 seconds of your stream ready. Press **F6** (or the Save button in the stream toolbar, which shows how many seconds are ready) to save it to Captures, named after the game.
+- It is off by default because it keeps your GPU's video encoder busy while you play.
+
 ## 0.13.0 (2026-12-08)
 
 - **Captures are organised by game.** New screenshots and clips are named after the game you were playing (for example `Forza Horizon 5 2026-12-08 14-03-22.png`), and the Captures page has a chip for each game so you can filter to one.

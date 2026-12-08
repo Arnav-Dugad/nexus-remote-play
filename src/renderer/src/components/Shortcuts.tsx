@@ -16,6 +16,7 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
     rows: [
       ['F1', 'Keyboard & mouse keys'],
       ['F2', 'Statistics overlay'],
+      ['F6', 'Record that: save the last 30–60 s'],
       ['F7', 'Record a clip'],
       ['F8', 'Screenshot'],
       ['F9', 'Mute'],

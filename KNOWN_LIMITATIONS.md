@@ -19,6 +19,7 @@ Honest list of what Arnav Xbox Streaming 0.3 does not do, does not do yet, or ca
 * **Bitrate**: chosen by the console's encoder. Arnav Xbox Streaming can only send an advisory ceiling (`b=AS`) at negotiation and pick the device tier.
 * **Mid-session resolution changes** need a new session; the Adaptive Engine recommends them instead of applying them silently.
 * **Xbox Cloud Gaming** (xCloud) is out of scope for this release.
+* **Record that** runs two staggered recorders (10 Mb/s each) for as long as it is on, using the GPU video encoder and up to about 150 MB of memory; saved moments are 30 to 60 seconds long because recordings can only be cut where a recorder started.
 * **Night mode** routes stream audio through WebAudio (a compressor), which adds a few milliseconds of audio latency while it is on.
 * **Opening games** needs the console to be on with Remote features enabled, and only works for games that have a Microsoft Store product ID in your title history. Otherwise the stream still starts and you open the game from the console's Home.
 
