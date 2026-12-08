@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
 }))
 
 const { XboxAuth } = await import('../src/main/auth/xboxAuth')
-const { XHomeClient, deviceInfoHeader, parseTitles, parseFriends, parseAchievements } = await import('../src/main/xbox/xhome')
+const { XHomeClient, deviceInfoHeader, parseTitles, parseFriends, parseAchievements, parseProfile } = await import('../src/main/xbox/xhome')
 const { isSafeCaptureName, safeTitle, captureName, gameOf, localStamp } = await import('../src/main/captures')
 const { fitToDisplays } = await import('../src/main/windowState')
 const { buildSigningPayload, generateSigningKey, signRequest, verifySignatureForTest, windowsTimestamp } = await import('../src/main/auth/signer')
@@ -418,5 +418,12 @@ describe('game theme colour', async () => {
   })
   it('returns null for greyscale art', () => {
     expect(dominantColor(img(Array(100).fill([90, 90, 92])), 10, 10)).toBeNull()
+  })
+})
+
+describe('player profile', () => {
+  it('reads Gamerscore, gamertag and a safe gamerpic', () => {
+    expect(parseProfile([{ id: 'Gamertag', value: 'Arnav' }, { id: 'Gamerscore', value: '24680' }, { id: 'GameDisplayPicRaw', value: 'http://images-eds.xboxlive.com/image?url=x' }])).toEqual({ gamertag: 'Arnav', gamerscore: 24680, picture: 'https://images-eds-ssl.xboxlive.com/image?url=x' })
+    expect(parseProfile([{ id: 'Gamerscore', value: 'lots' }])).toMatchObject({ gamerscore: 0, picture: undefined })
   })
 })

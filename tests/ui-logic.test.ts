@@ -196,3 +196,32 @@ describe('console Home screen title', async () => {
     expect(isHomeTitle(undefined)).toBe(false)
   })
 })
+
+describe('play statistics', async () => {
+  const { playStats, formatDuration } = await import('../src/renderer/src/lib/stats')
+  const now = new Date(2026, 11, 8, 20, 0).getTime()
+  const h = 3_600_000
+  const s = (start: number, mins: number, title?: string, res = '1920x1080', rtt = 2) => ({
+    startedAt: start,
+    endedAt: start + mins * 60_000,
+    summary: { title, medianRttMs: rtt, stabilityScore: 90, resolutionsSeen: [{ resolution: res, seconds: mins * 60 }] }
+  })
+  it('totals time, ranks games, buckets days and measures 1080p share', () => {
+    const st = playStats([s(now - 2 * h, 60, 'Racer'), s(now - 26 * h, 30, 'Quest', '1280x720', 8), s(now - 27 * h, 30, 'Racer'), s(now - 20 * 24 * h, 10, 'Old')], now)
+    expect(st.sessions).toBe(4)
+    expect(st.totalMs).toBe(130 * 60_000)
+    expect(st.weekMs).toBe(120 * 60_000)
+    expect(st.perGame.map((g) => g.name)).toEqual(['Racer', 'Quest', 'Old'])
+    expect(st.days).toHaveLength(14)
+    expect(st.days[13].ms).toBe(60 * 60_000)
+    expect(st.days[12].ms).toBe(60 * 60_000)
+    expect(st.hdShare).toBeCloseTo(100 / 130)
+    expect(st.medianRttMs).toBe(2)
+  })
+  it('is empty-safe and formats durations', () => {
+    expect(playStats([], now)).toMatchObject({ sessions: 0, totalMs: 0, hdShare: null, medianRttMs: null })
+    expect(formatDuration(45 * 60_000)).toBe('45 m')
+    expect(formatDuration(192 * 60_000)).toBe('3 h 12 m')
+    expect(formatDuration(120 * 60_000)).toBe('2 h')
+  })
+})

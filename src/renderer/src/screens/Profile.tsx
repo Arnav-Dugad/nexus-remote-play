@@ -1,0 +1,269 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { AchievementInfo, PlayerProfile, TitleInfo } from '../../../shared/types'
+import { Icon } from '../components/Icon'
+import { nx } from '../lib/bridge'
+import { playGame } from '../lib/play'
+import { formatDuration, playStats } from '../lib/stats'
+import { primaryConsole, useStore } from '../lib/store'
+import { artUrl } from '../lib/text'
+
+/** Circular completion ring in the game's theme colour. */
+function Ring({ value, size = 46 }: { value: number; size?: number }) {
+  const r = (size - 6) / 2
+  const c = 2 * Math.PI * r
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="ring" role="img" aria-label={`${value}% complete`}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="4" />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        stroke="var(--game-accent, var(--accent-text))"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeDasharray={`${(value / 100) * c} ${c}`}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+      />
+      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fontSize={size * 0.26} fontWeight="700" fill="#fff">
+        {value}
+      </text>
+    </svg>
+  )
+}
+
+/** Minutes played per day for the last two weeks: one series, so no legend; the busiest day is labelled. */
+function DailyChart({ days }: { days: { date: string; label: string; ms: number }[] }) {
+  const W = 700
+  const H = 150
+  const pad = { l: 4, r: 4, t: 22, b: 26 }
+  const max = Math.max(...days.map((d) => d.ms), 1)
+  const bw = (W - pad.l - pad.r) / days.length
+  const peak = days.reduce((a, d, i) => (d.ms > days[a].ms ? i : a), 0)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="daily-chart" role="img" aria-label="Time played per day, last 14 days">
+      <line x1={pad.l} x2={W - pad.r} y1={H - pad.b + 0.5} y2={H - pad.b + 0.5} stroke="rgba(255,255,255,0.12)" />
+      {days.map((d, i) => {
+        const h = d.ms ? Math.max(3, ((H - pad.t - pad.b) * d.ms) / max) : 0
+        const x = pad.l + i * bw + 2
+        const w = bw - 4
+        const y = H - pad.b - h
+        const r = Math.min(4, w / 2, h)
+        return (
+          <g key={d.date}>
+            <title>{`${d.label}: ${formatDuration(d.ms)}`}</title>
+            <rect x={x} y={pad.t} width={w} height={H - pad.t - pad.b} fill="transparent" />
+            {h > 0 && <path d={`M${x},${H - pad.b} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${H - pad.b} Z`} fill="var(--game-accent, var(--accent-text))" opacity={i === peak ? 1 : 0.55} />}
+            {i === peak && d.ms > 0 && (
+              <text x={x + w / 2} y={y - 6} textAnchor="middle" fontSize="11" fill="rgba(255,255,255,0.85)">
+                {formatDuration(d.ms)}
+              </text>
+            )}
+            {(i % 2 === days.length % 2 || i === days.length - 1) && (
+              <text x={x + w / 2} y={H - 8} textAnchor="middle" fontSize="10.5" fill="rgba(255,255,255,0.45)">
+                {i === days.length - 1 ? 'Today' : d.label}
+              </text>
+            )}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+export function ProfileScreen() {
+  const s = useStore()
+  const { account, history, navigate, settings, consoles } = s
+  const [profile, setProfile] = useState<PlayerProfile | null>(null)
+  const [games, setGames] = useState<TitleInfo[] | null>(null)
+  const [rare, setRare] = useState<(AchievementInfo & { game: string })[] | null>(null)
+  const stats = useMemo(() => playStats(history), [history])
+  const primary = primaryConsole(consoles, settings)
+
+  useEffect(() => {
+    if (!account.signedIn) return
+    void nx().profile.get().then((r) => r.ok && setProfile(r.value))
+    void nx()
+      .titles.recent()
+      .then((r) => setGames(r.ok ? r.value : []))
+  }, [account.signedIn])
+
+  // Rarest unlocked achievements across the six most recent games that have achievements.
+  useEffect(() => {
+    if (!games) return
+    const withAch = games.filter((g) => g.achievements && g.achievements.earned > 0).slice(0, 6)
+    let live = true
+    void Promise.all(withAch.map((g) => nx().titles.achievements(g.titleId).then((r) => (r.ok ? r.value.list.filter((a) => a.unlocked && a.rarity !== undefined).map((a) => ({ ...a, game: g.name })) : [])))).then((lists) => {
+      if (live) setRare(lists.flat().sort((a, b) => (a.rarity ?? 100) - (b.rarity ?? 100)).slice(0, 8))
+    })
+    return () => {
+      live = false
+    }
+  }, [games])
+
+  const tracked = (games ?? []).filter((g) => g.achievements)
+  const earned = tracked.reduce((n, g) => n + (g.achievements?.earned ?? 0), 0)
+  const total = tracked.reduce((n, g) => n + (g.achievements?.total ?? 0), 0)
+  const closest = tracked.filter((g) => (g.progress ?? 0) > 0 && (g.progress ?? 0) < 100).sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0)).slice(0, 6)
+  const completed = tracked.filter((g) => g.progress === 100).length
+  const topGames = stats.perGame.slice(0, 6)
+  const topMax = Math.max(1, ...topGames.map((g) => g.ms))
+
+  if (!account.signedIn)
+    return (
+      <div className="page">
+        <div className="empty" style={{ padding: '80px 0' }}>
+          <Icon name="user" size={34} />
+          <h2>Sign in to see your profile</h2>
+          <button className="btn primary" onClick={() => navigate('settings', { section: 'account' })}>
+            Sign in
+          </button>
+        </div>
+      </div>
+    )
+
+  return (
+    <div className="page profile">
+      <section className="profile-hero">
+        <div className="pic">{profile?.picture ? <img src={artUrl(profile.picture, 208)} alt="" /> : (profile?.gamertag ?? account.gamertag ?? '?').slice(0, 1).toUpperCase()}</div>
+        <div>
+          <h1>{profile?.gamertag || account.gamertag}</h1>
+          <div className="gs">
+            <strong>{profile ? profile.gamerscore.toLocaleString() : '—'}</strong>
+            <span>Gamerscore</span>
+          </div>
+          {games && (
+            <p className="muted">
+              {games.length} recent games · {earned.toLocaleString()} of {total.toLocaleString()} achievements · {completed} completed
+            </p>
+          )}
+        </div>
+        <button className="btn secondary" style={{ marginLeft: 'auto', alignSelf: 'flex-start' }} onClick={() => navigate('settings', { section: 'account' })}>
+          Account
+        </button>
+      </section>
+
+      {closest.length > 0 && (
+        <section>
+          <h2 className="rail-title">Closest to 100%</h2>
+          <div className="closest stagger">
+            {closest.map((g, i) => (
+              <button key={g.titleId} className="closest-card" style={{ ['--i' as string]: i }} onClick={() => void playGame(s, primary, g)} title={`Play ${g.name}`}>
+                {g.image ? <img src={artUrl(g.image, 160)} alt="" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
+                <span className="txt">
+                  <strong>{g.name}</strong>
+                  <span>
+                    {g.achievements?.earned} / {g.achievements?.total} · {g.achievements?.gamerscore} G
+                  </span>
+                </span>
+                <Ring value={g.progress ?? 0} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <h2 className="rail-title">Rarest achievements</h2>
+        {rare === null ? (
+          <div className="rare-grid">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="skeleton" style={{ height: 76 }} />
+            ))}
+          </div>
+        ) : rare.length === 0 ? (
+          <p className="muted">Unlock achievements in your recent games and the rarest ones show up here.</p>
+        ) : (
+          <div className="rare-grid stagger">
+            {rare.map((a, i) => (
+              <div key={`${a.game}-${a.id}`} className="rare-card" style={{ ['--i' as string]: i }}>
+                <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" /> : <Icon name="trophy" size={20} />}</span>
+                <span className="txt">
+                  <strong>{a.name}</strong>
+                  <span>{a.game}</span>
+                </span>
+                <span className="rarity" title={`${a.rarity}% of players have this`}>
+                  {(a.rarity ?? 0) < 1 ? (a.rarity ?? 0).toFixed(1) : Math.round(a.rarity ?? 0)}%
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="rail-title">
+          Play stats <span className="rail-count">last {stats.sessions} sessions</span>
+        </h2>
+        <div className="kpis">
+          <div>
+            <strong>{formatDuration(stats.totalMs)}</strong>
+            <span>played</span>
+          </div>
+          <div>
+            <strong>{formatDuration(stats.weekMs)}</strong>
+            <span>this week</span>
+          </div>
+          <div>
+            <strong>{stats.hdShare === null ? '—' : `${Math.round(stats.hdShare * 100)}%`}</strong>
+            <span>of time in 1080p</span>
+          </div>
+          <div>
+            <strong>{stats.medianRttMs === null ? '—' : `${Math.round(stats.medianRttMs)} ms`}</strong>
+            <span>typical round trip</span>
+          </div>
+          <div>
+            <strong>{stats.avgStability ?? '—'}</strong>
+            <span>average stability</span>
+          </div>
+        </div>
+        <div className="stats-grid">
+          <div className="card">
+            <h3>Last 14 days</h3>
+            <DailyChart days={stats.days} />
+          </div>
+          <div className="card">
+            <h3>Most played</h3>
+            {topGames.length === 0 ? (
+              <p className="muted">Play a game and it shows up here.</p>
+            ) : (
+              <div className="most-played">
+                {topGames.map((g) => (
+                  <div key={g.name} className="mp-row" title={`${g.name}: ${formatDuration(g.ms)}`}>
+                    <span className="name">{g.name}</span>
+                    <span className="bar">
+                      <i style={{ width: `${(g.ms / topMax) * 100}%` }} />
+                    </span>
+                    <span className="val">{formatDuration(g.ms)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {tracked.length > 0 && (
+        <section>
+          <h2 className="rail-title">
+            Completion <span className="rail-count">{tracked.length} games with achievements</span>
+          </h2>
+          <div className="completion-grid">
+            {tracked.map((g) => (
+              <div key={g.titleId} className="completion-row">
+                {g.image ? <img src={artUrl(g.image, 96)} alt="" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
+                <span className="txt">
+                  <strong>{g.name}</strong>
+                  <span>
+                    {g.achievements?.earned} / {g.achievements?.total} achievements · {g.achievements?.gamerscore} / {g.achievements?.maxGamerscore} G
+                  </span>
+                </span>
+                <Ring value={g.progress ?? 0} size={40} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

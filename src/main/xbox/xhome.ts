@@ -6,6 +6,7 @@ import type {
   ConsoleInfo,
   AchievementInfo,
   AchievementSummary,
+  PlayerProfile,
   FriendInfo,
   TitleInfo,
   PowerCommand,
@@ -224,6 +225,21 @@ export class XHomeClient {
     this.friendCache = { at: Date.now(), list }
     log.info(`Friends: ${list.length} (${list.filter((f) => f.online).length} online)`)
     return list
+  }
+
+  private profileCache: { at: number; value: PlayerProfile } | null = null
+
+  /** Gamertag, Gamerscore and gamerpic of the signed-in player (cached for five minutes). */
+  async profile(force = false): Promise<PlayerProfile> {
+    if (!force && this.profileCache && Date.now() - this.profileCache.at < 300_000) return this.profileCache.value
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{ profileUsers?: { settings?: { id?: string; value?: string }[] }[] }>(
+      'https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,Gamerscore,GameDisplayPicRaw',
+      { headers: { Authorization: auth, 'x-xbl-contract-version': '3', 'Accept-Language': 'en-US' } }
+    )
+    const value = parseProfile(res.json?.profileUsers?.[0]?.settings ?? [])
+    this.profileCache = { at: Date.now(), value }
+    return value
   }
 
   /** The user's achievements for one title (modern Xbox titles). Cached for two minutes per title. */
@@ -455,7 +471,7 @@ interface RawTitle {
   productId?: string
   productIds?: unknown[]
   bingId?: string
-  achievement?: { totalAchievements?: number; progressPercentage?: number }
+  achievement?: { totalAchievements?: number; progressPercentage?: number; currentAchievements?: number; currentGamerscore?: number; totalGamerscore?: number }
 }
 
 interface RawPerson {
@@ -511,6 +527,17 @@ export function parseAchievements(titleId: string, raw: RawAchievement[]): Achie
     gamerscore: unlocked.reduce((n, a) => n + a.gamerscore, 0),
     maxGamerscore: list.reduce((n, a) => n + a.gamerscore, 0),
     list: [...locked, ...unlocked]
+  }
+}
+
+/** Profile settings (Gamertag, Gamerscore, GameDisplayPicRaw) to a PlayerProfile. Exported for tests. */
+export function parseProfile(settings: { id?: string; value?: string }[]): PlayerProfile {
+  const get = (id: string) => settings.find((s) => s.id === id)?.value
+  const score = Number(get('Gamerscore'))
+  return {
+    gamertag: (get('Gamertag') ?? '').slice(0, 32),
+    gamerscore: Number.isFinite(score) && score > 0 ? Math.round(score) : 0,
+    picture: safeGamerpic(get('GameDisplayPicRaw'))
   }
 }
 
@@ -570,6 +597,15 @@ export function parseTitles(raw: RawTitle[]): TitleInfo[] {
         lastPlayed: Number.isFinite(last) ? last : undefined,
         devices: Array.isArray(t.devices) ? t.devices.map(String) : [],
         productId: storeProductId(t),
+        achievements:
+          (t.achievement?.totalAchievements ?? 0) > 0
+            ? {
+                earned: Math.max(0, Math.round(t.achievement?.currentAchievements ?? 0)),
+                total: Math.round(t.achievement!.totalAchievements!),
+                gamerscore: Math.max(0, Math.round(t.achievement?.currentGamerscore ?? 0)),
+                maxGamerscore: Math.max(0, Math.round(t.achievement?.totalGamerscore ?? 0))
+              }
+            : undefined,
         progress: (t.achievement?.totalAchievements ?? 0) > 0 && Number.isFinite(t.achievement?.progressPercentage) ? Math.min(100, Math.max(0, Math.round(t.achievement!.progressPercentage!))) : undefined
       }
     })

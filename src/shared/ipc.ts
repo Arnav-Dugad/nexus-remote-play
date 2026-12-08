@@ -3,6 +3,7 @@ import type {
   CaptureFile,
   AchievementSummary,
   FriendInfo,
+  PlayerProfile,
   TitleInfo,
   ConsoleInfo,
   HardwareInfo,
@@ -70,6 +71,9 @@ export interface NexusApi {
     list(force?: boolean): Promise<IpcResult<ConsoleInfo[]>>
     power(serverId: string, command: PowerCommand): Promise<IpcResult<void>>
     launch(serverId: string, productId: string): Promise<IpcResult<void>>
+  }
+  profile: {
+    get(force?: boolean): Promise<IpcResult<PlayerProfile>>
   }
   friends: {
     list(force?: boolean): Promise<IpcResult<FriendInfo[]>>
@@ -152,6 +156,7 @@ export const IPC = {
   consolesLaunch: 'consoles:launch',
   titlesRecent: 'titles:recent',
   friendsList: 'friends:list',
+  profileGet: 'profile:get',
   titlesLookup: 'titles:lookup',
   titlesAchievements: 'titles:achievements',
   titlesColor: 'titles:color',

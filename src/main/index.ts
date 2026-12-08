@@ -316,6 +316,7 @@ function registerIpc(): void {
 
   // Friends (presence of the user's own friends; never logged or stored)
   handle(IPC.friendsList, (force: unknown) => xhome.friends(!!force))
+  handle(IPC.profileGet, (force: unknown) => xhome.profile(!!force))
 
   // Titles (the user's own title history)
   handle(IPC.titlesRecent, (force: unknown) => {
@@ -473,7 +474,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString())
   })
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {

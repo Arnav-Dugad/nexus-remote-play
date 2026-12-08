@@ -78,6 +78,7 @@ export function CommandPalette() {
       ['consoles', 'Consoles', 'console', 'xbox devices'],
       ['controls', 'Keyboard & mouse', 'keyboard', 'keys controls layout driving'],
       ['captures', 'Captures', 'camera', 'screenshots clips videos gallery'],
+      ['profile', 'Profile & stats', 'user', 'achievements gamerscore play time statistics me'],
       ['studio', 'Picture', 'sparkle', 'quality upscaling sharpening fsr'],
       ['network', 'Network', 'pulse', 'latency ping lab diagnostics'],
       ['settings', 'Settings', 'settings', 'preferences options']

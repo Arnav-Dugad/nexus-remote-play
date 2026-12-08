@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 (2026-12-08)
+
+**Your profile and stats** (select your picture in the top bar)
+- Your gamerpic and **Gamerscore**, with how many achievements and completed games you have across your recent games.
+- **Closest to 100%**: the games you're nearest to completing, with progress rings. Select one to play it.
+- **Rarest achievements**: your rarest unlocks and the share of players who have them.
+- **Play stats**: time played, this week, how much of it was in 1080p, your typical latency and stability, a 14-day chart and your most played games.
+- **Completion** for every recent game with achievements.
+
 ## 0.27.0 (2026-12-08)
 
 **Themed by your game**

@@ -67,6 +67,11 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await clickText('button.capture', '')
     await shot('demo-10-lightbox')
     await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    await js(`document.querySelector('.avatar-btn')?.click()`)
+    await wait(1500)
+    await shot('demo-12-profile')
+    await js('document.querySelector(".content").scrollTo(0, 700)')
+    await shot('demo-12b-profile-scrolled')
     await clickText('.tab', 'Network')
     await shot('demo-03-network')
     await clickText('.tab', 'Settings')
@@ -460,7 +465,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -489,7 +494,7 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
   if (channels.titlesRecent) {
     ipcMain.removeHandler(channels.titlesRecent)
     const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
-    const titles = names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101, image: i % 4 === 3 ? undefined : demoArt(i), productId: `9DEMO${String(i).padStart(7, '0')}` }))
+    const titles = names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101, achievements: i % 3 === 2 ? undefined : { earned: Math.round((((i * 37 + 12) % 101) / 100) * 50), total: 50, gamerscore: Math.round((((i * 37 + 12) % 101) / 100) * 1000), maxGamerscore: 1000 }, image: i % 4 === 3 ? undefined : demoArt(i), productId: `9DEMO${String(i).padStart(7, '0')}` }))
     ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: titles }))
     if (channels.titlesLookup) {
       ipcMain.removeHandler(channels.titlesLookup)
@@ -517,6 +522,10 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
       ok: true,
       value: [f('NovaPilot', true, 'Demo Racer', 'Demo Racer', true), f('QuietFalcon', true, 'Test Arena', 'Test Arena'), f('MapleKnight', true, 'Online'), f('Copperleaf', false, 'Last seen 2h ago: Xbox App'), f('SunnyByte', false, 'Last seen 1d ago')]
     }))
+  }
+  if (channels.profileGet) {
+    ipcMain.removeHandler(channels.profileGet)
+    ipcMain.handle(channels.profileGet, () => ({ ok: true, value: { gamertag: 'DemoPlayer', gamerscore: 24680 } }))
   }
   if (channels.sessionStart) {
     // Demo sessions stay in "connecting" so the connecting screen can be reviewed.

@@ -45,6 +45,9 @@ const api: NexusApi = {
   friends: {
     list: (force) => invoke(IPC.friendsList, force)
   },
+  profile: {
+    get: (force) => invoke(IPC.profileGet, force)
+  },
   titles: {
     recent: (force) => invoke(IPC.titlesRecent, force),
     lookup: (id) => invoke(IPC.titlesLookup, id),

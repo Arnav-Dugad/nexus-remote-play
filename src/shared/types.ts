@@ -202,6 +202,16 @@ export interface TitleInfo {
   productId?: string
   /** Achievement progress 0–100, when the game has achievements. */
   progress?: number
+  /** Achievement counts and Gamerscore for this game, when it has achievements. */
+  achievements?: { earned: number; total: number; gamerscore: number; maxGamerscore: number }
+}
+
+/** The signed-in player's Xbox profile. */
+export interface PlayerProfile {
+  gamertag: string
+  gamerscore: number
+  /** HTTPS gamerpic on an Xbox image host. */
+  picture?: string
 }
 
 export interface AchievementInfo {

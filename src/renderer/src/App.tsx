@@ -15,6 +15,7 @@ import { orderedConsoles, useStore, type Route } from './lib/store'
 import { ConsolesScreen } from './screens/Consoles'
 import { ControlsScreen } from './screens/Controls'
 import { CapturesScreen } from './screens/Captures'
+import { ProfileScreen } from './screens/Profile'
 import { HomeScreen } from './screens/Home'
 import { NetworkLab } from './screens/NetworkLab'
 import { Onboarding } from './screens/Onboarding'
@@ -211,7 +212,7 @@ export function App() {
             </button>
           )}
           {!immersive && (
-            <button className="avatar-btn" aria-label={account.signedIn ? `Account: ${account.gamertag ?? 'signed in'}` : 'Sign in'} title={account.gamertag ?? 'Account'} onClick={() => navigate('settings', { section: 'account' })}>
+            <button className="avatar-btn" aria-label={account.signedIn ? `Profile: ${account.gamertag ?? 'signed in'}` : 'Sign in'} title={account.gamertag ? `${account.gamertag}: profile and stats` : 'Account'} onClick={() => navigate(account.signedIn ? 'profile' : 'settings', account.signedIn ? undefined : { section: 'account' })}>
               {account.gamertag ? account.gamertag.slice(0, 1).toUpperCase() : <Icon name="user" size={16} />}
             </button>
           )}
@@ -223,6 +224,7 @@ export function App() {
         {route === 'consoles' && <ConsolesScreen />}
         {route === 'controls' && <ControlsScreen />}
         {route === 'captures' && <CapturesScreen />}
+        {route === 'profile' && <ProfileScreen />}
         {route === 'studio' && <QualityStudio />}
         {route === 'network' && <NetworkLab />}
         {route === 'settings' && <SettingsScreen />}
