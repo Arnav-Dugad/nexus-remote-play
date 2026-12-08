@@ -435,6 +435,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
   if (only === 'realfriends') {
     // Read-only, real account: Friends page and a friend's games compared with yours.
     await wait(5000)
+    await clickText('button', 'Got it') // What's new, when the data copy last saw an older version
     await js(`document.querySelector('.friend-rail .friend')?.click()`)
     await wait(8000)
     await shot('rf-friends')
@@ -455,9 +456,11 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await js(`document.querySelector('.vs-row')?.click()`)
     await wait(6000)
     await shot('rf-game')
+    await wait(3000)
     const game = await js(`document.querySelector('.game-hero-text h1')?.textContent ?? null`)
+    const whoPlayed = await js(`[...document.querySelectorAll('.who-played li')].map((li) => li.innerText.split(String.fromCharCode(10)).join(' | '))`)
     const broken = await js(`[...document.querySelectorAll('.page img')].filter((i) => i.complete && i.naturalWidth === 0).length`)
-    fs.writeFileSync(path.join(outDir, 'realfriends.json'), JSON.stringify({ page, per, onlineRows, game, brokenOnGame: broken }, null, 1))
+    fs.writeFileSync(path.join(outDir, 'realfriends.json'), JSON.stringify({ page, per, onlineRows, game, whoPlayed, brokenOnGame: broken }, null, 1))
     app.quit()
     return
   }

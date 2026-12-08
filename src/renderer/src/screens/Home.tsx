@@ -132,7 +132,10 @@ export function HomeScreen() {
                 <div className="info">
                   <strong>{c.name}</strong>
                   <span className="faint" style={{ fontSize: 13 }}>
-                    {powerLabel(c.powerState).label} · {consoleTypeLabel(c.consoleType)}
+                    {(() => {
+                      const run = runningOn(c, nowPlaying, consoles)
+                      return run ? `Playing ${run.name}` : `${powerLabel(c.powerState).label} · ${consoleTypeLabel(c.consoleType)}`
+                    })()}
                   </span>
                 </div>
               </button>

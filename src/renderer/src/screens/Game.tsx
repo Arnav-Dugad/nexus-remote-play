@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AchievementInfo, GameDetails, GameFeature } from '../../../shared/types'
+import type { AchievementInfo, GameDetails, GameFeature, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
@@ -8,7 +8,9 @@ import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
 import { withViewTransition } from '../lib/transition'
 import { useSwr } from '../lib/swr'
-import { useAchievements, useFriends, useRecentTitles } from '../lib/xbl'
+import { cachedFriendGames, loadFriendGames, useAchievements, useFriends, useRecentTitles } from '../lib/xbl'
+import { friendsWhoPlayed } from '../lib/friends'
+import { fmt } from '../components/ui'
 import { accentPalette } from '../lib/accent'
 import { achievementView, formatRarity, rarityTier, type AchievementFilter } from '../lib/achievements'
 
@@ -37,6 +39,29 @@ export function GameScreen() {
   const features = useSwr<GameFeature[]>(tid ? `features.${tid}` : null, () => nx().titles.features(tid!)).data ?? []
   const allFriends = useFriends(!!g).data
   const friends = useMemo(() => (g && allFriends ? allFriends.filter((f) => f.playing && f.playing.toLowerCase() === g.name.toLowerCase()) : []), [g, allFriends])
+  // Friends who have played this game (their recently played lists, cached and shared with Friends).
+  const [friendGames, setFriendGames] = useState<Map<string, TitleInfo[]>>(new Map())
+  useEffect(() => {
+    if (!allFriends?.length) return
+    let live = true
+    const list = allFriends.slice(0, 16)
+    setFriendGames(new Map(list.map((f) => [f.xuid, cachedFriendGames(f.xuid) ?? []])))
+    void (async () => {
+      for (let i = 0; i < list.length && live; i += 4) {
+        const got = await Promise.all(list.slice(i, i + 4).map((f) => loadFriendGames(f.xuid).catch(() => undefined)))
+        if (!live) return
+        setFriendGames((m) => {
+          const next = new Map(m)
+          list.slice(i, i + 4).forEach((f, j) => got[j] && next.set(f.xuid, got[j]!))
+          return next
+        })
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [allFriends?.map((f) => f.xuid).join()])
+  const played = useMemo(() => (g && allFriends ? friendsWhoPlayed(allFriends, friendGames, tid, g.name) : []), [g, allFriends, friendGames, tid])
 
   useEffect(() => {
     setSlide(0)
@@ -299,6 +324,24 @@ export function GameScreen() {
                   <strong>{f.gamertag}</strong>
                 </div>
               ))}
+            </section>
+          )}
+          {played.length > 0 && (
+            <section className="side-card">
+              <h3>Friends who play this</h3>
+              <ul className="who-played">
+                {played.slice(0, 6).map(({ friend: f, game: fg }) => (
+                  <li key={f.xuid}>
+                    <span className="mini-pic">{f.picture ? <img src={artUrl(f.picture, 64)} alt="" /> : f.gamertag.slice(0, 1)}</span>
+                    <span className="txt">
+                      <strong>{f.gamertag}</strong>
+                      <span>{fg.lastPlayed ? `played ${fmt.ago(fg.lastPlayed)}` : 'played'}</span>
+                    </span>
+                    {fg.progress !== undefined && <b title={`${f.gamertag}: ${fg.progress}% of achievements`}>{fg.progress}%</b>}
+                  </li>
+                ))}
+              </ul>
+              {progress !== undefined && <span className="muted" style={{ fontSize: 12 }}>You: {progress}%</span>}
             </section>
           )}
           {((mine && mine.sessions > 0) || (title?.minutesPlayed ?? 0) > 0) && (

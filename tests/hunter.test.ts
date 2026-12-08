@@ -232,3 +232,16 @@ describe('popular with friends', async () => {
     expect(r.some((g) => g.titleId === 'old')).toBe(false)
   })
 })
+
+describe('friends who played a game', async () => {
+  const { friendsWhoPlayed } = await import('../src/renderer/src/lib/friends')
+  it('finds friends by title ID or name, most recent first', () => {
+    const f = (xuid: string) => ({ xuid, gamertag: xuid, online: false, favorite: false, status: '' })
+    const games = new Map([
+      ['a', [{ titleId: '1', name: 'Forza Horizon 5', devices: [], lastPlayed: 10 }]],
+      ['b', [{ titleId: '99', name: 'forza horizon 5', devices: [], lastPlayed: 20 }]],
+      ['c', [{ titleId: '2', name: 'Other', devices: [] }]]
+    ])
+    expect(friendsWhoPlayed([f('a'), f('b'), f('c')], games, '1', 'Forza Horizon 5').map((x) => x.friend.xuid)).toEqual(['b', 'a'])
+  })
+})

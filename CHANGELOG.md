@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.0 (2026-12-08)
+
+- **Friends who play this** (game pages): which friends have played the game, when, and how far they've got, next to your own progress.
+- Home's console tiles show what each console is running.
+
 ## 0.55.0 (2026-12-08)
 
 - **Popular with your friends** (Friends page): the games your friends played most in the last 30 days, with their pictures and when they last played. Select one to open its page.

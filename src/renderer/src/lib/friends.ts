@@ -70,3 +70,14 @@ export function popularWithFriends(friends: FriendInfo[], games: Map<string, Tit
     .sort((a, b) => b.players.length - a.players.length || b.lastPlayed - a.lastPlayed)
     .slice(0, limit)
 }
+
+/** Friends who have this game in their recently played list (by title ID or exact name), most recent first. */
+export function friendsWhoPlayed(friends: FriendInfo[], games: Map<string, TitleInfo[]>, titleId: string | undefined, name: string): { friend: FriendInfo; game: TitleInfo }[] {
+  const n = name.toLowerCase()
+  const out: { friend: FriendInfo; game: TitleInfo }[] = []
+  for (const f of friends) {
+    const g = (games.get(f.xuid) ?? []).find((t) => (titleId && t.titleId === titleId) || t.name.toLowerCase() === n)
+    if (g) out.push({ friend: f, game: g })
+  }
+  return out.sort((a, b) => (b.game.lastPlayed ?? 0) - (a.game.lastPlayed ?? 0))
+}

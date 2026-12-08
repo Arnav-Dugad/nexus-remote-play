@@ -5097,3 +5097,38 @@ html[data-reduced-motion='true'] .osk-caret {
   height: 100%;
   object-fit: cover;
 }
+
+/* Game page: friends who play this */
+.who-played {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.who-played li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.who-played .txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.who-played .txt strong {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who-played .txt span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.who-played b {
+  font-size: 12.5px;
+  color: var(--game-accent-text, var(--accent-text));
+}
