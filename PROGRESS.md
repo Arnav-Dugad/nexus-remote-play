@@ -24,7 +24,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.18.0: loopback demo console for in-stream UI checks; stream toasts at top; honest codec label; switcher grid fix
 - [x] v0.19.0: FIX stream toolbar focus (component remounted every render); quiet Adaptive Engine; pad hint placement
 - [x] v0.20.0: FIX empty overlay graphs (in-place array mutation); cheat sheet placement; loopback handshake
-- [ ] v0.21.0: further refinements
+- [x] v0.21.0: render-performance clean-up (inline components hoisted)
+- [ ] v0.22.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

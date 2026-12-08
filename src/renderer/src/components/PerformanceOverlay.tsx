@@ -15,6 +15,18 @@ interface History {
  * GPU timestamp queries. "Client pipeline" is receive -> expected display time measured per frame;
  * true input-to-photon latency cannot be measured from inside the client and is not shown.
  */
+/** One label/value line of the overlay (module level, so rows are updated in place each second). */
+function Row({ k, v, c }: { k: string; v: string; c?: string }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
+      <span style={{ color: 'rgba(255,255,255,0.55)' }}>{k}</span>
+      <span className="num" style={{ color: c || 'var(--text-1)' }}>
+        {v}
+      </span>
+    </div>
+  )
+}
+
 export function PerformanceOverlay({
   session,
   level,
@@ -68,14 +80,6 @@ export function PerformanceOverlay({
   }
 
   const tone = (v: number | null, warn: number, bad: number) => (v === null ? '' : v >= bad ? 'var(--danger)' : v >= warn ? 'var(--warn)' : 'var(--text-1)')
-  const Row = ({ k, v, c }: { k: string; v: string; c?: string }) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-      <span style={{ color: 'rgba(255,255,255,0.55)' }}>{k}</span>
-      <span className="num" style={{ color: c || 'var(--text-1)' }}>
-        {v}
-      </span>
-    </div>
-  )
 
   const passes = session.renderer.passCosts()
 

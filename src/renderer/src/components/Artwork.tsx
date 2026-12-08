@@ -198,14 +198,15 @@ export function ControllerDiagram({ state, width = 420 }: { state: GamepadState 
   const btnText = (b: keyof typeof ButtonBit) => (on(b) ? '#06110b' : '#a9b2ae')
   const lt = state?.lt ?? 0
   const rt = state?.rt ?? 0
-  const Stick = ({ cx, cy, x, y, pressed }: { cx: number; cy: number; x: number; y: number; pressed: boolean }) => (
+  // Plain render helpers (not components) so React keeps the same SVG nodes on every input frame.
+  const stick = ({ cx, cy, x, y, pressed }: { cx: number; cy: number; x: number; y: number; pressed: boolean }) => (
     <g>
       <circle cx={cx} cy={cy} r="19" fill="#0a0c0d" stroke="#262c2d" />
       <circle cx={cx + x * 9} cy={cy - y * 9} r="13" fill={pressed ? accent : '#202627'} stroke={pressed ? accent : '#353c3d'} strokeWidth="1.2" />
       <circle cx={cx + x * 9} cy={cy - y * 9} r="8" fill="none" stroke={pressed ? '#06110b' : '#2e3536'} strokeWidth="1" />
     </g>
   )
-  const Face = ({ b, cx, cy }: { b: 'A' | 'B' | 'X' | 'Y'; cx: number; cy: number }) => (
+  const face = ({ b, cx, cy }: { b: 'A' | 'B' | 'X' | 'Y'; cx: number; cy: number }) => (
     <g>
       <circle cx={cx} cy={cy} r="9" fill={btnFill(b)} stroke={on(b) ? accent : '#2e3536'} />
       <text x={cx} y={cy + 3.6} textAnchor="middle" fontSize="10" fontWeight="700" fill={btnText(b)} fontFamily="Segoe UI, sans-serif">
@@ -250,8 +251,8 @@ export function ControllerDiagram({ state, width = 420 }: { state: GamepadState 
         <rect x="124" y="84" width="12" height="7" rx="3.5" fill={btnFill('View')} stroke="#2e3536" />
         <rect x="164" y="84" width="12" height="7" rx="3.5" fill={btnFill('Menu')} stroke="#2e3536" />
         {/* sticks: offset layout */}
-        <Stick cx={86} cy={80} x={state?.lx ?? 0} y={state?.ly ?? 0} pressed={on('LeftThumb')} />
-        <Stick cx={182} cy={112} x={state?.rx ?? 0} y={state?.ry ?? 0} pressed={on('RightThumb')} />
+        {stick({ cx: 86, cy: 80, x: state?.lx ?? 0, y: state?.ly ?? 0, pressed: on('LeftThumb') })}
+        {stick({ cx: 182, cy: 112, x: state?.rx ?? 0, y: state?.ry ?? 0, pressed: on('RightThumb') })}
         {/* d-pad */}
         <g transform="translate(118 112)">
           <rect x="-6" y="-19" width="12" height="38" rx="2.5" fill="#0f1213" stroke="#2e3536" />
@@ -262,10 +263,10 @@ export function ControllerDiagram({ state, width = 420 }: { state: GamepadState 
           <rect x="6" y="-5" width="12" height="10" rx="2" fill={on('DPadRight') ? accent : 'transparent'} />
         </g>
         {/* face buttons */}
-        <Face b="Y" cx={216} cy={62} />
-        <Face b="X" cx={198} cy={80} />
-        <Face b="B" cx={234} cy={80} />
-        <Face b="A" cx={216} cy={98} />
+        {face({ b: 'Y', cx: 216, cy: 62 })}
+        {face({ b: 'X', cx: 198, cy: 80 })}
+        {face({ b: 'B', cx: 234, cy: 80 })}
+        {face({ b: 'A', cx: 216, cy: 98 })}
       </svg>
     </div>
   )

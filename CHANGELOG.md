@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0 (2026-12-08)
+
+- **Smoother input tester and overlay**: the controller diagram and the statistics overlay now update their existing elements instead of rebuilding them on every frame or second, which saves work while you test a controller or stream with the overlay on.
+
 ## 0.20.0 (2026-12-08)
 
 - **Fixed:** the round-trip and jitter-buffer graphs in the Engineering overlay stayed empty; they now draw live.
