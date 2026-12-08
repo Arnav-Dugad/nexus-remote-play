@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { playUiSound } from '../lib/sounds'
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -8,13 +9,15 @@ function visible(el: HTMLElement): boolean {
 }
 
 /** Moves focus to the nearest focusable element in the given direction (spatial navigation). */
-export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): void {
-  const root = document.querySelector<HTMLElement>('.modal') ?? document.body
+export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): boolean {
+  const root = document.querySelector<HTMLElement>('.modal, .palette, .lightbox') ?? document.body
   const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible)
   const cur = document.activeElement as HTMLElement | null
   if (!cur || !all.includes(cur)) {
-    all[0]?.focus()
-    return
+    // Start in the page content (not the top bar), like the console does.
+    const first = all.find((el) => el.closest('.content, .modal, .palette, .lightbox')) ?? all[0]
+    first?.focus()
+    return !!first
   }
   const a = cur.getBoundingClientRect()
   const ax = a.left + a.width / 2
@@ -38,19 +41,51 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): void {
     }
   }
   if (best) {
-    best.focus()
-    best.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    best.focus({ preventScroll: true })
+    best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: document.documentElement.dataset.reducedMotion === 'true' ? 'auto' : 'smooth' })
+    return true
   }
+  return false
+}
+
+/** 'pad' after controller input, 'pointer' after mouse or keyboard; drives the button-hint bar. */
+export type InputMode = 'pad' | 'pointer'
+let mode: InputMode = 'pointer'
+const listeners = new Set<(m: InputMode) => void>()
+function setMode(m: InputMode): void {
+  if (m === mode) return
+  mode = m
+  document.documentElement.dataset.input = m
+  listeners.forEach((l) => l(m))
+}
+if (typeof window !== 'undefined') {
+  const toPointer = () => setMode('pointer')
+  window.addEventListener('mousemove', toPointer, { passive: true })
+  window.addEventListener('mousedown', toPointer, { passive: true })
+  window.addEventListener('keydown', (e) => e.isTrusted && toPointer())
+}
+export function useInputMode(): InputMode {
+  const [m, setM] = useState(mode)
+  useEffect(() => {
+    listeners.add(setM)
+    return () => void listeners.delete(setM)
+  }, [])
+  return m
 }
 
 /**
  * Controller-first navigation of the interface (outside of streaming):
  * D-pad / left stick move focus, A activates, B goes back, LB/RB switch sections.
  */
-export function useGamepadNav(enabled: boolean, handlers: { back: () => void; prevSection: () => void; nextSection: () => void }): void {
+export function useGamepadNav(enabled: boolean, handlers: { back: () => void; prevSection: () => void; nextSection: () => void; search?: () => void }): void {
+  // Handlers change with every route; reading them through a ref keeps one poll loop (and one
+  // record of held buttons) alive, so a button still held across a page change never fires twice.
+  const ref = useRef(handlers)
+  ref.current = handlers
   useEffect(() => {
     if (!enabled) return
     const held = new Map<string, number>()
+    const h = () => ref.current
     const timer = setInterval(() => {
       const gp = navigator.getGamepads().find((g) => g && g.connected && g.mapping === 'standard')
       if (!gp) return
@@ -72,15 +107,39 @@ export function useGamepadNav(enabled: boolean, handlers: { back: () => void; pr
       const b = (i: number) => !!gp.buttons[i]?.pressed
       const ax = gp.axes[0] ?? 0
       const ay = gp.axes[1] ?? 0
-      press('up', b(12) || ay < -0.6, true, () => moveFocus('up'))
-      press('down', b(13) || ay > 0.6, true, () => moveFocus('down'))
-      press('left', b(14) || ax < -0.6, true, () => moveFocus('left'))
-      press('right', b(15) || ax > 0.6, true, () => moveFocus('right'))
-      press('a', b(0), false, () => (document.activeElement as HTMLElement | null)?.click())
-      press('b', b(1), false, handlers.back)
-      press('lb', b(4), false, handlers.prevSection)
-      press('rb', b(5), false, handlers.nextSection)
+      const ry = gp.axes[3] ?? 0
+      if (gp.buttons.some((x) => x.pressed) || Math.abs(ax) > 0.6 || Math.abs(ay) > 0.6 || Math.abs(ry) > 0.3) setMode('pad')
+      const nav = (d: 'up' | 'down' | 'left' | 'right') => () => playUiSound(moveFocus(d) ? 'move' : 'edge')
+      press('up', b(12) || ay < -0.6, true, nav('up'))
+      press('down', b(13) || ay > 0.6, true, nav('down'))
+      press('left', b(14) || ax < -0.6, true, nav('left'))
+      press('right', b(15) || ax > 0.6, true, nav('right'))
+      press('a', b(0), false, () => {
+        const el = document.activeElement as HTMLElement | null
+        if (el && el !== document.body) {
+          playUiSound('select')
+          el.click()
+        }
+      })
+      press('b', b(1), false, () => {
+        playUiSound('back')
+        h().back()
+      })
+      press('y', b(3), false, () => h().search?.())
+      press('lb', b(4), false, () => {
+        playUiSound('tab')
+        h().prevSection()
+      })
+      press('rb', b(5), false, () => {
+        playUiSound('tab')
+        h().nextSection()
+      })
+      // Right stick scrolls the page (or an open dialog) smoothly.
+      if (Math.abs(ry) > 0.2) {
+        const box = document.querySelector<HTMLElement>('.modal .modal-body, .palette-list') ?? document.querySelector<HTMLElement>('.content')
+        box?.scrollBy({ top: Math.sign(ry) * Math.pow(Math.abs(ry), 2) * 28 })
+      }
     }, 33)
     return () => clearInterval(timer)
-  }, [enabled, handlers])
+  }, [enabled])
 }

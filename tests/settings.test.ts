@@ -126,3 +126,15 @@ describe('privacy redaction', () => {
     expect(redactIp('2405:201:abcd::1')).toBe('2405:201:x:x:x:x')
   })
 })
+
+describe('interface preferences', () => {
+  it('clamps and snaps interface size, defaults sounds on and app full screen off', () => {
+    expect(sanitizeSettings({ uiScale: 9 }).uiScale).toBe(1.5)
+    expect(sanitizeSettings({ uiScale: 0.1 }).uiScale).toBe(0.8)
+    expect(sanitizeSettings({ uiScale: 1.123 }).uiScale).toBe(1.1)
+    expect(sanitizeSettings({ uiScale: 'big' }).uiScale).toBe(1)
+    expect(sanitizeSettings({}).uiSounds).toBe(true)
+    expect(sanitizeSettings({ uiSounds: false }).uiSounds).toBe(false)
+    expect(sanitizeSettings({}).display.launchFullscreen).toBe(false)
+  })
+})

@@ -11,6 +11,8 @@ export interface Toast {
   title: string
   body?: string
   tone?: 'info' | 'ok' | 'warn' | 'danger'
+  /** Toasts with the same key replace each other instead of stacking. */
+  key?: string
 }
 
 interface Store {
@@ -80,8 +82,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((t: Omit<Toast, 'id'>) => {
     const id = ++toastId.current
-    setToasts((x) => [...x.slice(-3), { ...t, id }])
-    setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), t.tone === 'danger' ? 9000 : 5500)
+    setToasts((x) => [...x.filter((y) => !t.key || y.key !== t.key).slice(-3), { ...t, id }])
+    setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), t.tone === 'danger' ? 9000 : t.key ? 2500 : 5500)
   }, [])
 
   const dismissToast = useCallback((id: number) => setToasts((x) => x.filter((y) => y.id !== id)), [])

@@ -298,9 +298,15 @@ function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
       </section>
     )
   if (!games.length) return null
-  const play = (g: TitleInfo) => {
+  const play = async (g: TitleInfo) => {
     if (!primary || !primary.remotePlayEnabled || primary.powerState === 'Off') return s.navigate('consoles')
-    s.toast({ title: `Starting Remote Play`, body: `Open ${g.name} from your console once the stream starts.`, tone: 'info' })
+    // A console that is on can open the game itself while the stream connects.
+    const launched = g.productId && primary.powerState === 'On' ? (await nx().consoles.launch(primary.serverId, g.productId)).ok : false
+    s.toast(
+      launched
+        ? { title: `Opening ${g.name}`, body: `${primary.name} is starting the game while the stream connects.`, tone: 'ok' }
+        : { title: 'Starting Remote Play', body: `Open ${g.name} from your console once the stream starts.`, tone: 'info' }
+    )
     s.startStream(primary)
   }
   return (
@@ -308,7 +314,7 @@ function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
       <h2 className="rail-title">Recently played</h2>
       <div className="game-rail stagger">
         {games.slice(0, 18).map((g, i) => (
-          <button key={g.titleId} className="game" style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => play(g)} title={`Play ${g.name}`}>
+          <button key={g.titleId} className="game" style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`}>
             <div className="art">{g.image ? <img src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" loading="lazy" /> : g.name.slice(0, 1)}</div>
             <strong>{g.name}</strong>
             {g.lastPlayed && <span>{fmt.ago(g.lastPlayed)}</span>}

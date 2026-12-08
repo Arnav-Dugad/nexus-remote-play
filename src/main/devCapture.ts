@@ -101,6 +101,39 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'pad') {
+    // Drives the real controller-navigation code with a fake standard gamepad.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await js(`(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
+      const pad = { id: 'Fake Xbox Controller', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 }
+      navigator.getGamepads = () => [pad]
+      window.__press = (i, ms = 90) => new Promise((r) => { buttons[i].pressed = true; setTimeout(() => { buttons[i].pressed = false; setTimeout(r, 90) }, ms) })
+    })()`)
+    const press = (i: number) => js(`window.__press(${i})`)
+    await press(13) // down: first focus
+    await press(13)
+    await press(13)
+    await shot('pad-01-home-focus')
+    await press(15)
+    await shot('pad-02-moved-right')
+    await press(5) // RB: next tab
+    await press(5)
+    await shot('pad-03-rb-tab')
+    await press(3) // Y: search
+    await shot('pad-04-search')
+    await press(1) // B: close
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, uiScale: 1.25 }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Settings')
+    await clickText('.nav-item', 'Accessibility')
+    await shot('pad-05-zoom-125')
+    app.quit()
+    return
+  }
   if (only === 'clip') {
     // Records 2 s of an animated canvas through the real clip pipeline and reports the result.
     const result = await js(`(async () => {

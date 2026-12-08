@@ -1,10 +1,12 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ButtonHints } from './components/ButtonHints'
 import { CommandPalette } from './components/CommandPalette'
 import { WhatsNew } from './components/WhatsNew'
 import { Icon, NexusMark } from './components/Icon'
 import { Modal } from './components/ui'
-import { useGamepadNav } from './hooks/useGamepadNav'
+import { moveFocus, useGamepadNav, useInputMode } from './hooks/useGamepadNav'
 import { nx } from './lib/bridge'
+import { setUiSoundsEnabled } from './lib/sounds'
 import { useStore, type Route } from './lib/store'
 import { ConsolesScreen } from './screens/Consoles'
 import { ControlsScreen } from './screens/Controls'
@@ -29,7 +31,7 @@ const NAV: { route: Route; label: string }[] = [
 ]
 
 export function App() {
-  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, setPaletteOpen } = useStore()
+  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, paletteOpen, setPaletteOpen, settings, saveSettings, toast } = useStore()
   const navRef = useRef<HTMLElement>(null)
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
   useLayoutEffect(() => {
@@ -37,11 +39,16 @@ export function App() {
     setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null)
   }, [route])
   const immersive = route === 'stream' || route === 'onboarding'
+  // Every page opens at its top.
+  useLayoutEffect(() => {
+    document.querySelector('.content')?.scrollTo(0, 0)
+  }, [route])
 
   const handlers = useMemo(
     () => ({
       back: () => {
-        if (document.querySelector('.modal')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        if (paletteOpen) setPaletteOpen(false)
+        else if (document.querySelector('.modal, .lightbox')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
         else if (route !== 'home' && route !== 'onboarding') navigate('home')
       },
       prevSection: () => {
@@ -51,11 +58,44 @@ export function App() {
       nextSection: () => {
         const i = NAV.findIndex((n) => n.route === route)
         if (i >= 0 && i < NAV.length - 1) navigate(NAV[i + 1].route)
+      },
+      search: () => {
+        if (route !== 'onboarding') setPaletteOpen(!paletteOpen)
       }
     }),
-    [route, navigate]
+    [route, navigate, paletteOpen, setPaletteOpen]
   )
   useGamepadNav(route !== 'stream', handlers)
+  const inputMode = useInputMode()
+  // With a controller, a new page starts with its first control focused (there is no pointer to aim).
+  useEffect(() => {
+    if (inputMode !== 'pad' || immersive) return
+    const t = setTimeout(() => {
+      if (!document.activeElement || document.activeElement === document.body) moveFocus('down')
+    }, 80)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route])
+
+  // Interface zoom: page zoom everywhere except the stream, where 100% keeps mouse look and overlays exact.
+  const uiScale = settings?.uiScale ?? 1
+  useEffect(() => {
+    void nx().app.setZoom(route === 'stream' ? 1 : uiScale)
+  }, [route, uiScale])
+  useEffect(() => setUiSoundsEnabled(settings?.uiSounds ?? true), [settings?.uiSounds])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || route === 'stream') return
+      const step = e.key === '=' || e.key === '+' ? 0.1 : e.key === '-' ? -0.1 : e.key === '0' ? 0 : null
+      if (step === null) return
+      e.preventDefault()
+      void saveSettings((s) => ({ ...s, uiScale: step === 0 ? 1 : Math.round(Math.min(1.5, Math.max(0.8, s.uiScale + step)) * 20) / 20 })).then((s) =>
+        toast({ title: `Interface size ${Math.round(s.uiScale * 100)}%`, body: 'Ctrl + 0 resets', key: 'zoom' })
+      )
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [route, saveSettings, toast])
 
   const cancelCode = useCallback(() => {
     void nx().auth.cancelSignIn()
@@ -67,7 +107,7 @@ export function App() {
       <header className="topbar">
         <div className="brand">
           <NexusMark size={24} />
-          {APP_NAME}
+          <span className="brand-name">{APP_NAME}</span>
         </div>
         {!immersive && (
           <nav aria-label="Main" ref={navRef}>
@@ -82,7 +122,7 @@ export function App() {
         <div className="right">
           {!immersive && (
             <button className="btn sm ghost" onClick={() => setPaletteOpen(true)} title="Search actions (Ctrl+K)">
-              <Icon name="search" size={15} /> <span className="kbd">Ctrl K</span>
+              <Icon name="search" size={15} /> <span className="kbd hide-narrow">Ctrl K</span>
             </button>
           )}
           {update.state === 'available' && (
@@ -142,6 +182,7 @@ export function App() {
 
       <CommandPalette />
       <WhatsNew />
+      {!immersive && <ButtonHints />}
 
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (

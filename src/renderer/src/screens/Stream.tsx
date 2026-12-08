@@ -3,7 +3,7 @@ import { listAudioDevices } from '../../../engine/audio/audioController'
 import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
-import type { AdaptiveDecision, UserFacingError } from '../../../shared/types'
+import type { AdaptiveDecision, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
@@ -42,7 +42,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [detail, setDetail] = useState<string | undefined>()
   const [error, setError] = useState<UserFacingError | null>(null)
   const [toolbar, setToolbar] = useState(true)
-  const [panel, setPanel] = useState<'audio' | 'controller' | 'quality' | null>(null)
+  const [panel, setPanel] = useState<'audio' | 'controller' | 'quality' | 'games' | null>(null)
   const [pads, setPads] = useState<ConnectedPad[]>([])
   const [dialog, setDialog] = useState<{ id: string; title: string; text: string; buttons: string[] } | null>(null)
   const [suggestion, setSuggestion] = useState<AdaptiveDecision | null>(null)
@@ -467,6 +467,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <TB icon={store.fullscreen ? 'exitFullscreen' : 'fullscreen'} label={store.fullscreen ? 'Exit fullscreen' : 'Fullscreen'} shortcut="F11" onClick={toggleFullscreen} />
           <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
           {settings.experimental.microphone && <TB icon={mic ? 'mic' : 'micOff'} label={mic ? 'Microphone on (experimental)' : 'Microphone off (experimental)'} active={mic} onClick={() => void toggleMic()} />}
+          <TB icon="grid" label="Switch game" active={panel === 'games'} onClick={() => setPanel(panel === 'games' ? null : 'games')} />
           <TB icon="gamepad" label="Controllers" active={panel === 'controller'} onClick={() => setPanel(panel === 'controller' ? null : 'controller')} />
           <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
           <TB icon="chart" label={`Statistics: ${settings.display.overlayLevel}`} shortcut="F2" active={settings.display.overlayLevel !== 'off'} onClick={cycleOverlay} />
@@ -487,6 +488,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           {panel === 'audio' && <AudioPanel />}
           {panel === 'controller' && <ControllerPanel pads={pads} onTest={(slot) => session?.input.testRumble(slot)} />}
           {panel === 'quality' && <QualityPanel compare={compare} setCompare={setCompare} />}
+          {panel === 'games' && <GamesPanel consoleId={consoleId} current={title} onLaunched={() => setPanel(null)} />}
         </div>
       )}
 
@@ -508,6 +510,45 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         >
           <p>{dialog.text}</p>
         </Modal>
+      )}
+    </div>
+  )
+}
+
+/** Recent games, opened on the console being streamed without leaving the stream. */
+function GamesPanel({ consoleId, current, onLaunched }: { consoleId: string; current: string | null; onLaunched: () => void }) {
+  const { toast } = useStore()
+  const [games, setGames] = useState<TitleInfo[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  useEffect(() => {
+    void nx()
+      .titles.recent()
+      .then((r) => setGames(r.ok ? r.value.filter((g) => g.productId) : []))
+  }, [])
+  const open = async (g: TitleInfo) => {
+    if (!g.productId) return
+    setBusy(g.titleId)
+    const r = await nx().consoles.launch(consoleId, g.productId)
+    setBusy(null)
+    if (r.ok) {
+      toast({ title: `Opening ${g.name}`, tone: 'ok' })
+      onLaunched()
+    } else toast({ title: `Couldn't open ${g.name}`, body: 'Turn on Remote features on your Xbox (Settings › Devices & connections › Remote features).', tone: 'danger' })
+  }
+  return (
+    <div className="col">
+      <h3>Switch game</h3>
+      {games === null && <div className="skeleton" style={{ height: 120 }} />}
+      {games?.length === 0 && <p className="muted">No recent games with a Store listing. Use the Xbox button on your controller (or Home key) to open the guide.</p>}
+      {!!games?.length && (
+        <div className="games-panel">
+          {games.slice(0, 12).map((g) => (
+            <button key={g.titleId} className={`game-mini ${g.name === current ? 'current' : ''}`} disabled={!!busy} onClick={() => void open(g)} title={g.name === current ? `${g.name} (playing)` : `Open ${g.name}`}>
+              <span className="art">{g.image ? <img src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=160&h=160`} alt="" /> : g.name.slice(0, 1)}</span>
+              <span className="name">{busy === g.titleId ? 'Opening…' : g.name}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
   )

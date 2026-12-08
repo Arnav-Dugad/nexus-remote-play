@@ -67,7 +67,7 @@ function Keyboard({ map, layout, switchKey }: { map: Record<string, string>; lay
     if (!code) return <span key={i} style={{ flex: `${w ?? 1} 0 0` }} />
     const target = map[code]
     const isSwitch = code === switchKey
-    const cls = isSwitch ? 'key switch' : target ? `key mapped${changed.has(code) ? ' layout' : ''}` : 'key'
+    const cls = isSwitch ? 'key layout-switch' : target ? `key mapped${changed.has(code) ? ' layout' : ''}` : 'key'
     return (
       <div key={code} className={cls} style={{ ['--w' as string]: w ?? 1 }} title={target ? `${keyLabel(code)}: ${SHORT[target] ?? target}${MEANING[target] ? ` (${MEANING[target]})` : ''}` : keyLabel(code)}>
         <span>{label ?? keyLabel(code)}</span>
@@ -180,7 +180,7 @@ export function ControlsScreen() {
               </span>
             )}
             <span className="row" style={{ gap: 6 }}>
-              <span className="swatch switch" /> Switch layout
+              <span className="swatch layout-switch" /> Switch layout
             </span>
           </div>
         </div>

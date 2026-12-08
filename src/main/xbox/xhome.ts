@@ -197,7 +197,7 @@ export class XHomeClient {
     if (!force && this.titleCache && Date.now() - this.titleCache.at < 5 * 60_000) return this.titleCache.list
     const auth = await this.auth.webAuthorizationHeader()
     const res = await request<{ titles?: RawTitle[] }>(
-      `https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titlehistory/decoration/image?maxItems=40`,
+      `https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titlehistory/decoration/image,productId?maxItems=40`,
       { headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' } }
     )
     const list = parseTitles(res.json?.titles ?? []).filter((t) => t.devices.some((d) => /xbox/i.test(d)))
@@ -212,7 +212,7 @@ export class XHomeClient {
     const cached = this.titleCache?.list.find((t) => t.titleId === id)
     if (cached) return cached
     const auth = await this.auth.webAuthorizationHeader()
-    const res = await request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${id})/decoration/image`, {
+    const res = await request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${id})/decoration/image,productId`, {
       headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' }
     })
     return parseTitles(res.json?.titles ?? [])[0] ?? null
@@ -235,6 +235,26 @@ export class XHomeClient {
     })
     this.consolesCache = null
     log.info(`Power command ${command} sent`)
+  }
+
+  /** Asks the console to open a game or app by its Store product ID (needs Remote features on the console). */
+  async launchTitle(serverId: string, productId: string): Promise<void> {
+    if (!STORE_ID.test(productId)) throw new Error('Invalid product ID')
+    const auth = await this.auth.webAuthorizationHeader()
+    await request('https://xccs.xboxlive.com/commands', {
+      method: 'POST',
+      headers: this.smartglassHeaders(auth),
+      body: JSON.stringify({
+        destination: 'Xbox',
+        type: 'Shell',
+        command: 'ActivateApplicationWithOneStoreProductId',
+        sessionId: crypto.randomUUID(),
+        sourceId: 'com.microsoft.smartglass',
+        parameters: [{ oneStoreProductId: productId }],
+        linkedXboxId: serverId
+      })
+    })
+    log.info(`Launch command sent for ${productId}`)
   }
 
   // ------------------------------------------------------------------------------------------
@@ -384,6 +404,17 @@ interface RawTitle {
   devices?: string[]
   titleHistory?: { lastTimePlayed?: string }
   images?: { url?: string; type?: string }[]
+  productId?: string
+  productIds?: unknown[]
+  bingId?: string
+}
+
+const STORE_ID = /^[0-9A-Z]{12}$/
+
+/** The Store product ID: the productId decoration when present, else the Bing ID (the same BigId for console games). */
+function storeProductId(t: RawTitle): string | undefined {
+  const fromList = Array.isArray(t.productIds) ? t.productIds.map((p) => (typeof p === 'string' ? p : (p as { productId?: string })?.productId)).find((p) => typeof p === 'string') : undefined
+  return [t.productId, fromList, t.bingId].find((p): p is string => typeof p === 'string' && STORE_ID.test(p))
 }
 
 /** Normalises title hub entries; box art is forced to HTTPS. Exported for tests. */
@@ -399,7 +430,8 @@ export function parseTitles(raw: RawTitle[]): TitleInfo[] {
         name: t.name as string,
         image: https(box ?? t.displayImage),
         lastPlayed: Number.isFinite(last) ? last : undefined,
-        devices: Array.isArray(t.devices) ? t.devices.map(String) : []
+        devices: Array.isArray(t.devices) ? t.devices.map(String) : [],
+        productId: storeProductId(t)
       }
     })
     .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))

@@ -739,6 +739,9 @@ function DisplaySection() {
       <Field title="Start streams in fullscreen">
         <Switch label="Start in fullscreen" checked={d.startFullscreen} onChange={(v) => setD({ startFullscreen: v })} />
       </Field>
+      <Field title="Open the app in full screen" description="For a TV or couch setup. F11 leaves full screen.">
+        <Switch label="Open the app in full screen" checked={d.launchFullscreen} onChange={(v) => setD({ launchFullscreen: v })} />
+      </Field>
       <Field title="Performance overlay" description="Ctrl+Shift+S cycles levels while streaming">
         <Segmented label="Overlay level" value={d.overlayLevel} options={[{ value: 'off', label: 'Off' }, { value: 'minimal', label: 'Minimal' }, { value: 'detailed', label: 'Detailed' }, { value: 'engineering', label: 'Engineering' }]} onChange={(v) => setD({ overlayLevel: v })} />
       </Field>
@@ -772,11 +775,19 @@ function AccessibilitySection() {
       <Field title="Reduce motion" description="Turns off interface animations">
         <Segmented label="Reduce motion" value={settings.reducedMotion} options={[{ value: 'system', label: 'System' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} onChange={(v) => void saveSettings((x) => ({ ...x, reducedMotion: v }))} />
       </Field>
-      <Field title="Interface scale" description="Use Ctrl + plus / minus to zoom the interface (Ctrl + 0 resets)">
-        <span className="kbd">Ctrl</span>
+      <Field title="Text and interface size" description="Ctrl + plus / minus anywhere, Ctrl + 0 resets. Streams always play at 100%.">
+        <Segmented
+          label="Interface size"
+          value={String(settings.uiScale)}
+          options={[...new Set(['0.9', '1', '1.1', '1.25', '1.4', String(settings.uiScale)])].sort((a, b) => +a - +b).map((v) => ({ value: v, label: `${Math.round(+v * 100)}%` }))}
+          onChange={(v) => void saveSettings((x) => ({ ...x, uiScale: Number(v) }))}
+        />
       </Field>
-      <Field title="Controller navigation" description="D-pad moves focus, A selects, B goes back, LB/RB switch sections">
+      <Field title="Controller navigation" description="D-pad or left stick moves, A selects, B goes back, Y searches, LB/RB switch tabs, right stick scrolls">
         <span className="badge ok">Always on</span>
+      </Field>
+      <Field title="Navigation sounds" description="Soft clicks when you move around with a controller. Never plays during a stream.">
+        <Switch label="Navigation sounds" checked={settings.uiSounds} onChange={(v) => void saveSettings((x) => ({ ...x, uiSounds: v }))} />
       </Field>
       <Field title="Keyboard navigation" description="Tab and Shift+Tab move through every control; focus is always visible">
         <span className="badge ok">Always on</span>

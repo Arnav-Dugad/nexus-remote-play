@@ -163,7 +163,7 @@ export function CommandPalette() {
             return (
               <div key={r.id}>
                 {header && <div className="palette-group">{header}</div>}
-                <button className="palette-item" role="option" aria-selected={i === sel} onMouseEnter={() => setSel(i)} onClick={() => r.run()}>
+                <button className="palette-item" role="option" aria-selected={i === sel} onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} onClick={() => r.run()}>
                   <Icon name={r.icon} size={16} />
                   {r.title}
                   {r.hint && <span className="hint">{r.hint}</span>}

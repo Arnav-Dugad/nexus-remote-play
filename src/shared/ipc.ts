@@ -39,6 +39,7 @@ export interface NexusApi {
     info(): Promise<{ version: string; platform: string; electron: string; chrome: string; userData: string; isPackaged: boolean }>
     openExternal(url: string): Promise<void>
     setFullscreen(on: boolean): Promise<void>
+    setZoom(factor: number): Promise<void>
     isFullscreen(): Promise<boolean>
     onFullscreenChange(cb: (on: boolean) => void): () => void
     onPowerEvent(cb: (e: 'suspend' | 'resume' | 'lock-screen' | 'unlock-screen') => void): () => void
@@ -61,6 +62,7 @@ export interface NexusApi {
   consoles: {
     list(force?: boolean): Promise<IpcResult<ConsoleInfo[]>>
     power(serverId: string, command: PowerCommand): Promise<IpcResult<void>>
+    launch(serverId: string, productId: string): Promise<IpcResult<void>>
   }
   titles: {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
@@ -111,6 +113,7 @@ export const IPC = {
   appInfo: 'app:info',
   openExternal: 'app:openExternal',
   setFullscreen: 'app:setFullscreen',
+  setZoom: 'app:setZoom',
   isFullscreen: 'app:isFullscreen',
   fullscreenChanged: 'app:fullscreenChanged',
   powerEvent: 'app:powerEvent',
@@ -129,6 +132,7 @@ export const IPC = {
   authEvent: 'auth:event',
   consolesList: 'consoles:list',
   consolesPower: 'consoles:power',
+  consolesLaunch: 'consoles:launch',
   titlesRecent: 'titles:recent',
   titlesLookup: 'titles:lookup',
   capList: 'captures:list',

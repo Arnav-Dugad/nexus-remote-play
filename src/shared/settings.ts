@@ -140,6 +140,7 @@ export const DEFAULT_SETTINGS: Settings = {
   network: { preferIPv6: false, iceServers: [], forceRelay: false, disableMdnsHostObfuscation: true },
   display: {
     startFullscreen: true,
+    launchFullscreen: false,
     overlayLevel: 'minimal',
     overlayPosition: { x: 16, y: 16 },
     overlayScale: 1,
@@ -148,6 +149,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   gpuPreference: 'high-performance',
   reducedMotion: 'system',
+  uiScale: 1,
+  uiSounds: true,
   autoReconnect: true,
   maxReconnectAttempts: 5,
   autoCheckUpdates: true,
@@ -269,6 +272,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     },
     display: {
       startFullscreen: bool(disp.startFullscreen, d.display.startFullscreen),
+      launchFullscreen: bool(disp.launchFullscreen, false),
       overlayLevel: pick(disp.overlayLevel, ['off', 'minimal', 'detailed', 'engineering'] as const, d.display.overlayLevel),
       overlayPosition: { x: num(pos.x, 0, 10000, 16), y: num(pos.y, 0, 10000, 16) },
       overlayScale: num(disp.overlayScale, 0.6, 2, 1),
@@ -277,6 +281,8 @@ export function sanitizeSettings(raw: unknown): Settings {
     },
     gpuPreference: pick(r.gpuPreference, ['high-performance', 'low-power', 'system'] as const, d.gpuPreference),
     reducedMotion: pick(r.reducedMotion, ['system', 'on', 'off'] as const, d.reducedMotion),
+    uiScale: Math.round(num(r.uiScale, 0.8, 1.5, 1) * 20) / 20,
+    uiSounds: bool(r.uiSounds, d.uiSounds),
     autoReconnect: bool(r.autoReconnect, d.autoReconnect),
     maxReconnectAttempts: Math.round(num(r.maxReconnectAttempts, 0, 20, d.maxReconnectAttempts)),
     autoCheckUpdates: bool(r.autoCheckUpdates, d.autoCheckUpdates),

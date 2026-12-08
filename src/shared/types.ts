@@ -113,6 +113,8 @@ export interface NetworkSettings {
 
 export interface DisplaySettings {
   startFullscreen: boolean
+  /** Open the app itself in full screen (TV / couch setup). */
+  launchFullscreen: boolean
   overlayLevel: OverlayLevel
   overlayPosition: { x: number; y: number }
   overlayScale: number
@@ -136,6 +138,10 @@ export interface Settings {
   display: DisplaySettings
   gpuPreference: GpuPreference
   reducedMotion: 'system' | 'on' | 'off'
+  /** Interface zoom (page zoom outside of streaming), 0.8 to 1.5. */
+  uiScale: number
+  /** Soft navigation sounds when moving around with a controller. */
+  uiSounds: boolean
   autoReconnect: boolean
   maxReconnectAttempts: number
   autoCheckUpdates: boolean
@@ -177,6 +183,8 @@ export interface TitleInfo {
   image?: string
   lastPlayed?: number
   devices: string[]
+  /** Microsoft Store product ID (12 characters), used to open the game on the console. */
+  productId?: string
 }
 
 /** A screenshot or clip saved by the app. */

@@ -5,7 +5,7 @@ Honest list of what Arnav Xbox Streaming 0.3 does not do, does not do yet, or ca
 ## Verification status
 
 * Verified with real hardware (2026-12-08): Xbox app sign-in, console discovery, and a LAN Remote Play session with an Xbox Series X (video, keepalive, clean disconnect).
-* Not yet verified: internet streaming across countries, audio and controller input as recorded in a test report, rumble, power commands, sleep/resume, reconnection, microphone. See [TESTING.md](TESTING.md).
+* Not yet verified: internet streaming across countries, audio and controller input as recorded in a test report, rumble, power commands, opening games on the console (titlehub product IDs + the SmartGlass `ActivateApplicationWithOneStoreProductId` command), sleep/resume, reconnection, microphone. See [TESTING.md](TESTING.md).
 
 ## Resolution observed in the first real session
 
@@ -19,6 +19,7 @@ Honest list of what Arnav Xbox Streaming 0.3 does not do, does not do yet, or ca
 * **Bitrate**: chosen by the console's encoder. Arnav Xbox Streaming can only send an advisory ceiling (`b=AS`) at negotiation and pick the device tier.
 * **Mid-session resolution changes** need a new session; the Adaptive Engine recommends them instead of applying them silently.
 * **Xbox Cloud Gaming** (xCloud) is out of scope for this release.
+* **Opening games** needs the console to be on with Remote features enabled, and only works for games that have a Microsoft Store product ID in your title history. Otherwise the stream still starts and you open the game from the console's Home.
 
 ## Platform / engine limits
 

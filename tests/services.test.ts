@@ -8,12 +8,14 @@ vi.mock('electron', () => ({
   session: { fromPartition: () => ({ clearStorageData: async () => undefined }) },
   safeStorage: { isEncryptionAvailable: () => false },
   net: { fetch: async () => new Response(null) },
+  screen: { getAllDisplays: () => [] },
   shell: { trashItem: async () => undefined, showItemInFolder: () => undefined }
 }))
 
 const { XboxAuth } = await import('../src/main/auth/xboxAuth')
 const { XHomeClient, deviceInfoHeader, parseTitles } = await import('../src/main/xbox/xhome')
 const { isSafeCaptureName } = await import('../src/main/captures')
+const { fitToDisplays } = await import('../src/main/windowState')
 const { buildSigningPayload, generateSigningKey, signRequest, verifySignatureForTest, windowsTimestamp } = await import('../src/main/auth/signer')
 const { parseNetshWlan } = await import('../src/main/diagnostics')
 
@@ -214,6 +216,15 @@ describe('xHome session signaling (mock gssv service)', () => {
     expect(JSON.parse(cmd.body!)).toMatchObject({ destination: 'Xbox', type: 'Power', command: 'WakeUp', linkedXboxId: 'F400' })
     expect(cmd.headers.Authorization).toBe('XBL3.0 x=UHS;WEB')
   })
+
+  it('opens a game by Store product ID with the Shell command and rejects malformed IDs', async () => {
+    const { auth } = await signedInAuth()
+    const client = new XHomeClient(auth)
+    await client.launchTitle('F400', '9NBLGGH4R315')
+    const cmd = calls.find((c) => c.url.endsWith('/commands'))!
+    expect(JSON.parse(cmd.body!)).toMatchObject({ destination: 'Xbox', type: 'Shell', command: 'ActivateApplicationWithOneStoreProductId', parameters: [{ oneStoreProductId: '9NBLGGH4R315' }], linkedXboxId: 'F400' })
+    await expect(client.launchTitle('F400', '../../x')).rejects.toThrow()
+  })
 })
 
 describe('request signing', () => {
@@ -276,5 +287,32 @@ describe('capture file names', () => {
     for (const bad of ['../secret.png', '..\\x.png', 'a/b.png', '.hidden.png', 'x.exe', 'x.png.lnk', '', 'C:x.png']) {
       expect(isSafeCaptureName(bad)).toBe(false)
     }
+  })
+})
+
+describe('window placement', () => {
+  const displays = [{ x: 0, y: 0, width: 1920, height: 1040 }]
+  it('keeps a window that is on screen', () => {
+    expect(fitToDisplays({ x: 100, y: 50, width: 1400, height: 900, maximized: false }, displays)).toEqual({ x: 100, y: 50, width: 1400, height: 900, maximized: false })
+  })
+  it('drops the position when its monitor is gone, keeping size and maximized', () => {
+    expect(fitToDisplays({ x: 2500, y: 100, width: 1400, height: 900, maximized: true }, displays)).toEqual({ width: 1400, height: 900, maximized: true })
+  })
+  it('enforces the minimum size', () => {
+    const r = fitToDisplays({ x: 0, y: 0, width: 300, height: 200, maximized: false }, displays)
+    expect([r.width, r.height]).toEqual([1024, 640])
+  })
+})
+
+describe('title store IDs', () => {
+  it('prefers the productId decoration, falls back to the Bing ID, ignores anything malformed', () => {
+    const [a, b, c] = parseTitles([
+      { titleId: 1, name: 'A', productId: '9NBLGGH4R315', bingId: 'C0000000000X', titleHistory: { lastTimePlayed: '2026-03-01T00:00:00Z' } },
+      { titleId: 2, name: 'B', bingId: 'BT5P2X999VH2', titleHistory: { lastTimePlayed: '2026-02-01T00:00:00Z' } },
+      { titleId: 3, name: 'C', productId: 'not-an-id', titleHistory: { lastTimePlayed: '2026-01-01T00:00:00Z' } }
+    ])
+    expect(a.productId).toBe('9NBLGGH4R315')
+    expect(b.productId).toBe('BT5P2X999VH2')
+    expect(c.productId).toBeUndefined()
   })
 })

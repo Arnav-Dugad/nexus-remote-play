@@ -14,6 +14,7 @@ import { Updater } from './updater'
 import { devCapture, installDemoData } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { clipBegin, clipChunk, clipEnd, closeAllClips, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
+import { loadWindowState, trackWindowState } from './windowState'
 
 const mlog = logger('main')
 
@@ -122,9 +123,11 @@ const isStr = (v: unknown, max = 4096): v is string => typeof v === 'string' && 
 // Window
 // ---------------------------------------------------------------------------------------------
 function createWindow(): void {
+  const saved = loadWindowState()
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
+    width: saved?.width ?? 1440,
+    height: saved?.height ?? 900,
+    ...(saved && saved.x !== undefined && saved.y !== undefined ? { x: saved.x, y: saved.y } : {}),
     minWidth: 1024,
     minHeight: 640,
     show: false,
@@ -144,9 +147,12 @@ function createWindow(): void {
   })
 
   mainWindow.once('ready-to-show', () => {
+    if (saved?.maximized) mainWindow?.maximize()
+    if (settings.get().display.launchFullscreen) mainWindow?.setFullScreen(true)
     mainWindow?.show()
     mlog.info(`Window ready ${Math.round(process.uptime() * 1000)} ms after process start`)
   })
+  trackWindowState(mainWindow)
   mainWindow.on('enter-full-screen', () => mainWindow?.webContents.send(IPC.fullscreenChanged, true))
   mainWindow.on('leave-full-screen', () => mainWindow?.webContents.send(IPC.fullscreenChanged, false))
 
@@ -195,6 +201,10 @@ function registerIpc(): void {
     if (isStr(url) && /^https:\/\//.test(url)) await shell.openExternal(url)
   })
   raw(IPC.setFullscreen, (on: unknown) => mainWindow?.setFullScreen(!!on))
+  raw(IPC.setZoom, (f: unknown) => {
+    const z = typeof f === 'number' && Number.isFinite(f) ? Math.min(1.5, Math.max(0.8, f)) : 1
+    mainWindow?.webContents.setZoomFactor(z)
+  })
   raw(IPC.isFullscreen, () => mainWindow?.isFullScreen() ?? false)
   raw(IPC.relaunch, () => {
     app.relaunch()
@@ -263,6 +273,10 @@ function registerIpc(): void {
   handle(IPC.consolesPower, (id: unknown, cmd: unknown) => {
     if (!isStr(id, 64) || !['WakeUp', 'TurnOff', 'Reboot'].includes(String(cmd))) throw new Error('Invalid power command')
     return xhome.power(id, cmd as PowerCommand)
+  })
+  handle(IPC.consolesLaunch, (id: unknown, productId: unknown) => {
+    if (!isStr(id, 64) || !isStr(productId, 12)) throw new Error('Invalid launch command')
+    return xhome.launchTitle(id, productId)
   })
 
   // Titles (the user's own title history)

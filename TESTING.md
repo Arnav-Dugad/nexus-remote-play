@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **97 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **103 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -10,7 +10,7 @@ Run with `npm test` (Vitest). Last run: **97 tests, 6 files, all passing** (2026
 | `tests/input.test.ts` | Radial and trigger deadzones, standard-mapping conversion and Y inversion, remapping, Guide chord timing; keyboard & mouse: WASD normalization, multiple keys per control, Ctrl as a game key, walk modifier, mouse-button and side-button mapping, wheel pulses, reset; mouse look: zero/anti-deadzone floor, saturation and direction, monotonicity and sensitivity, invert Y and vertical ratio, accumulation of high-rate events between polls, fast stop; merging, controller naming |
 | `tests/adaptive.test.ts` | **Network simulation** with a deterministic PRNG: clean links at 5/30/60/100/150/200 ms RTT, 0.1 %, 1 %, 3 %, 5 % loss, variable jitter, sudden latency spike, sudden bandwidth reduction, Wi-Fi vs Ethernet, GPU overload, decoder overload, freeze/temporary disconnection, flapping link (hysteresis), jitter ceiling and Competitive (no adaptation); rolling percentiles; stability score; stats-collector deltas from synthetic `RTCStatsReport` entries and counter resets |
 | `tests/settings.test.ts` | Settings defaults, JSON round-trip, clamping and enum validation, ICE-server validation, built-in profile character, profile export/import with unique IDs and hostile-input sanitization; redaction of tokens, headers, e-mails, OAuth codes and public IPs |
-| `tests/services.test.ts` | **Integration against a mock Microsoft / Xbox Live / gssv backend**: device-code sign-in with `authorization_pending` polling, gamertag resolution, secure-store persistence, sign-out wipe; XBL3.0 header and gssv token exchange; console list merge (streaming + SmartGlass); full session flow (play → Provisioning ×2 → Provisioned → SDP with 204 polling → ICE → keepalive → DELETE); device-profile tiers; console-side failure codes; 401 → token refresh → retry; SmartGlass power envelope; title-history parsing (https, box art, ordering); capture file-name guard; ES256 request-signing byte layout and verification; `netsh wlan` parsing |
+| `tests/services.test.ts` | **Integration against a mock Microsoft / Xbox Live / gssv backend**: device-code sign-in with `authorization_pending` polling, gamertag resolution, secure-store persistence, sign-out wipe; XBL3.0 header and gssv token exchange; console list merge (streaming + SmartGlass); full session flow (play → Provisioning ×2 → Provisioned → SDP with 204 polling → ICE → keepalive → DELETE); device-profile tiers; console-side failure codes; 401 → token refresh → retry; SmartGlass power envelope; title-history parsing (https, box art, ordering); capture file-name guard; Store product-ID extraction and the Shell launch command; window placement on changed monitors; ES256 request-signing byte layout and verification; `netsh wlan` parsing |
 
 `npm run typecheck` runs the TypeScript compiler over the whole project (strict mode).
 

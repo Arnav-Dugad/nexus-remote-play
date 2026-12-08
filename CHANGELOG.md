@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.7.0 (2026-12-08)
+
+**Open games from the app**
+- Selecting a game in **Recently played** now asks your Xbox to open it while the stream connects (the console needs to be on, with Remote features enabled).
+- New **Switch game** button in the stream toolbar: pick another recent game and your Xbox opens it without leaving the stream.
+
+**Made for the couch**
+- **Controller button hints** appear at the bottom of the screen whenever you use a controller: A Select, B Back, Y Search, LB/RB Switch tab, right stick Scroll.
+- **Y** opens search, the **right stick** scrolls, and each new page starts with its first item selected.
+- Soft **navigation sounds** when moving with a controller (Settings › Accessibility; never during a stream).
+- **Open the app in full screen** option for TV setups (Settings › Display).
+
+**Comfort**
+- **Text and interface size** from 90% to 140% (Settings › Accessibility), or Ctrl + plus / minus anywhere; Ctrl + 0 resets. Streams always play at 100%.
+- The window remembers its size, position and maximized state.
+
+**Fixes**
+- LB/RB no longer skip a tab when a page changes while the button is held.
+- The Caps Lock key on the keyboard map no longer shows a stray dot.
+- Pages always open scrolled to the top; the top bar no longer wraps at larger text sizes.
+
 ## 0.6.0 (2026-12-08)
 
 **Your games**
