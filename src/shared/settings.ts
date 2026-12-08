@@ -1,4 +1,4 @@
-import type { ControllerSettings, KbmLayout, KbmMode, MouseInput, Settings, StreamProfile } from './types'
+import type { ControllerSettings, GameSetup, KbmLayout, KbmMode, MouseInput, Settings, StreamProfile } from './types'
 import { sanitizeProfileSettings } from './profiles'
 
 export const SETTINGS_SCHEMA_VERSION = 1
@@ -152,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiScale: 1,
   uiSounds: true,
   replayBuffer: false,
+  perGame: {},
   autoReconnect: true,
   maxReconnectAttempts: 5,
   autoCheckUpdates: true,
@@ -286,10 +287,25 @@ export function sanitizeSettings(raw: unknown): Settings {
     uiScale: Math.round(num(r.uiScale, 0.8, 1.5, 1) * 20) / 20,
     uiSounds: bool(r.uiSounds, d.uiSounds),
     replayBuffer: bool(r.replayBuffer, false),
+    perGame: sanitizePerGame(r.perGame),
     autoReconnect: bool(r.autoReconnect, d.autoReconnect),
     maxReconnectAttempts: Math.round(num(r.maxReconnectAttempts, 0, 20, d.maxReconnectAttempts)),
     autoCheckUpdates: bool(r.autoCheckUpdates, d.autoCheckUpdates),
     telemetryOptIn: bool(r.telemetryOptIn, false),
     experimental: { microphone: bool(exp.microphone, false), h264Level42: bool(exp.h264Level42, true) }
   }
+}
+
+/** Keeps at most 200 per-game setups with valid title IDs, names, profile IDs and layouts. */
+export function sanitizePerGame(v: unknown): Record<string, GameSetup> {
+  const out: Record<string, GameSetup> = {}
+  if (!isObj(v)) return out
+  for (const [id, raw] of Object.entries(v).slice(0, 200)) {
+    if (!/^\d{1,12}$/.test(id) || !isObj(raw) || typeof raw.name !== 'string') continue
+    const setup: GameSetup = { name: raw.name.slice(0, 120) }
+    if (typeof raw.profileId === 'string' && raw.profileId.length <= 64) setup.profileId = raw.profileId
+    if (raw.kbmLayout === 'foot' || raw.kbmLayout === 'driving' || raw.kbmLayout === 'menus') setup.kbmLayout = raw.kbmLayout
+    out[id] = setup
+  }
+  return out
 }

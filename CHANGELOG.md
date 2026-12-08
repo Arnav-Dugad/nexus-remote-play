@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.26.0 (2026-12-08)
+
+**Game-specific setups**
+- In the stream's **Stream settings** panel, turn on **Remember for <game>**: the profile and keyboard layout you're using are saved for that game. Next time it starts they switch in automatically, and your usual setup comes back when you leave the game.
+
+**Live quality badge**
+- The stream toolbar shows what you're actually receiving, like **1080p · 60**. If the console drops to a lower resolution the badge turns amber and explains why when you hover it.
+
+**Less distraction while playing**
+- Moving the mouse no longer pops up the toolbar; move to the bottom edge to bring it up. The cursor hides itself after a moment.
+- The "click to play with mouse & keyboard" prompt shrinks to a small pill after a few seconds.
+- The keyboard & mouse quick-start card appears only for your first few streams (and never again once you close it). F1 still shows every key.
+
 ## 0.25.0 (2026-12-08)
 
 - **Your GPU choice now really applies.** On laptops with two GPUs, Windows decides which one an app uses, so the "High performance" setting was being ignored and streams ran on the integrated GPU. The app now sets the Windows graphics preference for itself. Restart the app once after updating (Settings › Graphics shows a Restart button when it's needed).

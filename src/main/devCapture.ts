@@ -240,6 +240,37 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'gamesetup') {
+    // Needs NEXUS_DEMO_STREAM=1. Remembers Competitive for Demo Racer, reconnects on Balanced, checks the switch and the restore.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', activeProfileId: 'competitive', perGame: {}, display: { ...s.display, startFullscreen: false } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(6000)
+    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
+    await js(`document.querySelector('[aria-label="Stream settings"]')?.click()`)
+    await wait(400)
+    await js(`document.querySelector('[aria-label="Remember for Demo Racer"]')?.click()`)
+    await wait(600)
+    await shot('gs-01-remember')
+    const saved = await js(`window.nexus.settings.get().then((s) => s.perGame)`)
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Q', modifiers: ['control', 'alt'] })
+    await wait(1500)
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, activeProfileId: 'balanced' }))`)
+    await wait(500)
+    await clickText('button', 'Play')
+    await wait(6000)
+    const during = await js(`window.nexus.settings.get().then((s) => s.activeProfileId)`)
+    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
+    await wait(300)
+    await shot('gs-02-applied')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Q', modifiers: ['control', 'alt'] })
+    await wait(1500)
+    const after = await js(`window.nexus.settings.get().then((s) => s.activeProfileId)`)
+    fs.writeFileSync(path.join(outDir, 'gamesetup.json'), JSON.stringify({ saved, during, after }))
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')

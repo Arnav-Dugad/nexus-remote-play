@@ -79,6 +79,13 @@ export interface ControllerSettings {
 
 export type KbmMode = 'off' | 'auto' | 'on'
 export type KbmLayout = 'foot' | 'driving' | 'menus'
+
+/** What to switch to automatically while a particular game is being played. */
+export interface GameSetup {
+  name: string
+  profileId?: string
+  kbmLayout?: KbmLayout
+}
 export type MouseInput = 'Left' | 'Right' | 'Middle' | 'Back' | 'Forward' | 'WheelUp' | 'WheelDown'
 
 /** Mouse motion -> right stick ("mouse look"). */
@@ -146,6 +153,8 @@ export interface Settings {
   uiSounds: boolean
   /** "Record that": keep the last 30–60 s of a stream ready to save with F6 (uses the video encoder continuously). */
   replayBuffer: boolean
+  /** Per-game setups, keyed by decimal Xbox title ID: applied when that game is in front. */
+  perGame: Record<string, GameSetup>
   autoReconnect: boolean
   maxReconnectAttempts: number
   autoCheckUpdates: boolean

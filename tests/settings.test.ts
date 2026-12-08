@@ -150,3 +150,17 @@ describe('taskbar launch actions', async () => {
     expect(parseLaunchAction(['app.exe'])).toBeNull()
   })
 })
+
+describe('per-game setups', async () => {
+  const { sanitizePerGame } = await import('../src/shared/settings')
+  it('keeps valid entries and drops malformed ones', () => {
+    const out = sanitizePerGame({
+      '1234': { name: 'Racer', profileId: 'competitive', kbmLayout: 'driving' },
+      '99': { name: 'Odd', kbmLayout: 'flying', profileId: 7 },
+      'abc': { name: 'Bad id' },
+      '55': { profileId: 'x' }
+    })
+    expect(out).toEqual({ '1234': { name: 'Racer', profileId: 'competitive', kbmLayout: 'driving' }, '99': { name: 'Odd' } })
+    expect(sanitizePerGame('nope')).toEqual({})
+  })
+})

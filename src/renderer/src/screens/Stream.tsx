@@ -3,7 +3,7 @@ import { listAudioDevices } from '../../../engine/audio/audioController'
 import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
-import type { AchievementSummary, AdaptiveDecision, TitleInfo, UserFacingError } from '../../../shared/types'
+import type { AchievementSummary, AdaptiveDecision, KbmLayout, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
@@ -61,6 +61,65 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [titleId, setTitleId] = useState<string | null>(null)
   const titleRef = useRef<string | null>(null)
   const lastLookup = useRef<string | null>(null)
+  // ----- per-game setups: switch profile and keyboard layout while a remembered game is in front -----
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
+  const gameRef = useRef<{ id: string; name: string } | null>(null)
+  const baseProfile = useRef<string | null>(null)
+  const baseLayout = useRef<KbmLayout | null>(null)
+  const restoreBase = useCallback(() => {
+    if (baseProfile.current) {
+      const id = baseProfile.current
+      baseProfile.current = null
+      void saveSettings((x) => ({ ...x, activeProfileId: id }))
+    }
+    if (baseLayout.current) {
+      sessionRef.current?.input.setKbmLayout(baseLayout.current)
+      baseLayout.current = null
+    }
+  }, [saveSettings])
+  const applyGameSetup = useCallback(
+    (id: string, name: string) => {
+      gameRef.current = { id, name }
+      const setup = settingsRef.current.perGame[id]
+      if (!setup) return restoreBase()
+      const known = allProfiles(settingsRef.current.customProfiles).some((p) => p.id === setup.profileId)
+      if (setup.profileId && known && setup.profileId !== settingsRef.current.activeProfileId) {
+        baseProfile.current ??= settingsRef.current.activeProfileId
+        void saveSettings((x) => ({ ...x, activeProfileId: setup.profileId! }))
+      }
+      const input = sessionRef.current?.input
+      if (setup.kbmLayout && input && input.kbmLayout() !== setup.kbmLayout) {
+        baseLayout.current ??= input.kbmLayout()
+        input.setKbmLayout(setup.kbmLayout)
+      }
+      toast({ title: `Your ${setup.name} setup`, body: 'Profile and keys switched for this game.', key: 'game-setup' })
+    },
+    [restoreBase, saveSettings, toast]
+  )
+  const rememberGame = useCallback(
+    (on: boolean) => {
+      const g = gameRef.current
+      if (!g) return
+      const layoutNow = sessionRef.current?.input.kbmLayout() ?? settingsRef.current.controller.kbmLayout
+      void saveSettings((x) => {
+        const perGame = { ...x.perGame }
+        if (on) perGame[g.id] = { name: g.name, profileId: x.activeProfileId, kbmLayout: layoutNow }
+        else delete perGame[g.id]
+        return { ...x, perGame }
+      })
+      // The current profile becomes this game's; the base to return to stays whatever it was.
+    },
+    [saveSettings]
+  )
+  const applyGameRef = useRef(applyGameSetup)
+  applyGameRef.current = applyGameSetup
+  const restoreRef = useRef(restoreBase)
+  restoreRef.current = restoreBase
+  useEffect(() => () => restoreRef.current(), [])
+
+  // ----- live quality badge -----
+  const [quality, setQuality] = useState<{ w: number; h: number; fps: number } | null>(null)
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
   const [layout, setLayout] = useState(settings.controller.kbmLayout)
@@ -107,6 +166,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         // An all-zero title ID is the Xbox Home screen: drop the game name and art (so captures and
         // the toolbar stop showing the previous game) and don't ask Xbox Live about it.
         if (isHomeTitle(t.titleId)) {
+          gameRef.current = null
+          restoreRef.current()
           lastLookup.current = null
           setTitle(null)
           setTitleArt(null)
@@ -126,11 +187,16 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
                 setTitleArt(r.value.image ?? null)
                 setTitleId(r.value.titleId)
                 titleRef.current = r.value.name
+                applyGameRef.current(r.value.titleId, r.value.name)
               }
             })
       }),
       s.on('kbm', setKbm),
+      s.on('stats', (snap) => setQuality(snap.width ? { w: snap.width, h: snap.height ?? 0, fps: snap.fps } : null)),
       s.on('kbmLayout', (l) => {
+        const g = gameRef.current
+        if (g && settingsRef.current.perGame[g.id] && settingsRef.current.perGame[g.id].kbmLayout !== l && !baseLayout.current)
+          void saveSettings((x) => ({ ...x, perGame: { ...x.perGame, [g.id]: { ...x.perGame[g.id], kbmLayout: l } } }))
         setLayout(l)
         setLayoutFlash(true)
         setTimeout(() => setLayoutFlash(false), 2200)
@@ -177,8 +243,12 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   useEffect(() => session?.renderer.setCompareSplit(compare ? 0.5 : -1), [compare, session])
 
   useEffect(() => {
-    if (state === 'streaming' && kbm.active && !cheatShown.current) {
+    // The quick-start card is for newcomers: the first three streams with keyboard & mouse, and never
+    // again once dismissed (F1 always shows the full key list).
+    const seen = Number(localStorage.getItem('nx.kbmCheatSeen') ?? '0')
+    if (state === 'streaming' && kbm.active && !cheatShown.current && seen < 3) {
       cheatShown.current = true
+      localStorage.setItem('nx.kbmCheatSeen', String(seen + 1))
       setCheat(true)
       const t = setTimeout(() => setCheat(false), 12000)
       return () => clearTimeout(t)
@@ -241,6 +311,29 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     // Opening a panel from the controller menu moves focus into it.
     if (padMenu && panel) setTimeout(() => moveFocus('up'), 60)
   }, [padMenu, panel])
+
+  // Less distraction: moving the mouse only reveals the cursor; the toolbar comes up near the bottom edge.
+  const [cursorIdle, setCursorIdle] = useState(false)
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const onMove = useCallback(
+    (e: React.MouseEvent) => {
+      setCursorIdle(false)
+      if (idleTimer.current) clearTimeout(idleTimer.current)
+      idleTimer.current = setTimeout(() => setCursorIdle(true), 1500)
+      if (e.clientY > window.innerHeight - 140) poke()
+    },
+    [poke]
+  )
+  useEffect(() => () => void (idleTimer.current && clearTimeout(idleTimer.current)), [])
+  // The keyboard & mouse prompt starts centred, then shrinks to a small pill so it doesn't cover the game.
+  const [promptCompact, setPromptCompact] = useState(false)
+  const promptVisible = state === 'streaming' && kbm.active && !kbm.captured
+  useEffect(() => {
+    setPromptCompact(false)
+    if (!promptVisible) return
+    const t = setTimeout(() => setPromptCompact(true), 4000)
+    return () => clearTimeout(t)
+  }, [promptVisible])
 
   const disconnect = useCallback(() => {
     navigate('home')
@@ -412,8 +505,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   return (
     <div
       className="pad-scope"
-      onMouseMove={poke}
-      style={{ position: 'absolute', inset: 0, background: '#000', cursor: streaming && !toolbar && !panel ? 'none' : 'default', overflow: 'hidden' }}
+      onMouseMove={onMove}
+      style={{ position: 'absolute', inset: 0, background: '#000', cursor: streaming && cursorIdle && !toolbar && !panel ? 'none' : 'default', overflow: 'hidden' }}
     >
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
 
@@ -495,7 +588,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       {/* Keyboard & mouse capture prompt */}
       {streaming && kbm.active && !kbm.captured && !panel && !dialog && (
         <button
-          className="kbm-prompt"
+          className={`kbm-prompt ${promptCompact ? 'compact' : ''}`}
           onClick={() => sessionRef.current?.input.captureMouse()}
           aria-label="Click to play with mouse and keyboard"
         >
@@ -518,7 +611,15 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </div>
       )}
       {streaming && cheat && !keyGuide && (
-        <div className="cheatsheet" role="dialog" aria-label="Keyboard and mouse quick start" onClick={() => setCheat(false)}>
+        <div
+          className="cheatsheet"
+          role="dialog"
+          aria-label="Keyboard and mouse quick start"
+          onClick={() => {
+            setCheat(false)
+            localStorage.setItem('nx.kbmCheatSeen', '3')
+          }}
+        >
           <div className="row between" style={{ marginBottom: 8 }}>
             <strong>Playing with keyboard & mouse</strong>
             <span className="faint" style={{ fontSize: 12 }}>click to close</span>
@@ -576,6 +677,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
               {title ?? consoleName}
             </span>
           </span>
+          {quality && <QualityBadge q={quality} />}
           <TB icon={store.fullscreen ? 'exitFullscreen' : 'fullscreen'} label={store.fullscreen ? 'Exit fullscreen' : 'Fullscreen'} shortcut="F11" onClick={toggleFullscreen} />
           <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
           {settings.experimental.microphone && <TB icon={mic ? 'mic' : 'micOff'} label={mic ? 'Microphone on (experimental)' : 'Microphone off (experimental)'} active={mic} onClick={() => void toggleMic()} />}
@@ -630,7 +732,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         <div style={{ position: 'absolute', bottom: 84, left: '50%', transform: 'translateX(-50%)', zIndex: 31, width: 380 }} className="card" onMouseEnter={() => hideTimer.current && clearTimeout(hideTimer.current)}>
           {panel === 'audio' && <AudioPanel />}
           {panel === 'controller' && <ControllerPanel pads={pads} onTest={(slot) => session?.input.testRumble(slot)} />}
-          {panel === 'quality' && <QualityPanel compare={compare} setCompare={setCompare} />}
+          {panel === 'quality' && <QualityPanel compare={compare} setCompare={setCompare} game={titleId && title ? { id: titleId, name: title } : null} onRemember={rememberGame} />}
           {panel === 'achievements' && titleId && <AchievementsPanel titleId={titleId} title={title} />}
           {panel === 'games' && <GamesPanel consoleId={consoleId} current={title} onLaunched={() => setPanel(null)} />}
         </div>
@@ -827,8 +929,9 @@ function ControllerPanel({ pads, onTest }: { pads: ConnectedPad[]; onTest: (slot
   )
 }
 
-function QualityPanel({ compare, setCompare }: { compare: boolean; setCompare: (v: boolean) => void }) {
+function QualityPanel({ compare, setCompare, game, onRemember }: { compare: boolean; setCompare: (v: boolean) => void; game: { id: string; name: string } | null; onRemember: (on: boolean) => void }) {
   const { settings, saveSettings, profile } = useStore()
+  const remembered = !!game && !!settings.perGame[game.id]
   return (
     <div className="col">
       <h3>Stream settings</h3>
@@ -836,9 +939,27 @@ function QualityPanel({ compare, setCompare }: { compare: boolean; setCompare: (
         label="Profile"
         value={profile.id}
         options={allProfiles(settings.customProfiles).map((p) => ({ value: p.id, label: p.name }))}
-        onChange={(v) => void saveSettings((x) => ({ ...x, activeProfileId: v }))}
+        onChange={(v) =>
+          void saveSettings((x) => ({
+            ...x,
+            activeProfileId: v,
+            // Changing the profile while a remembered game is in front updates that game's setup.
+            perGame: game && x.perGame[game.id] ? { ...x.perGame, [game.id]: { ...x.perGame[game.id], profileId: v } } : x.perGame
+          }))
+        }
       />
       <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>{profile.description}</span>
+      {game && (
+        <div className="row between">
+          <span>
+            Remember for {game.name}
+            <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+              Uses this profile and keyboard layout whenever you play it
+            </span>
+          </span>
+          <Switch label={`Remember for ${game.name}`} checked={remembered} onChange={onRemember} />
+        </div>
+      )}
       <div className="row between">
         <span>Before / after split</span>
         <Switch label="Before and after comparison" checked={compare} disabled={profile.settings.renderMode !== 'enhanced'} onChange={setCompare} />
@@ -854,6 +975,21 @@ const HERO_FOR: Record<string, 'hero-series-x' | 'hero-series-s' | null> = { tow
 /** Stream toolbar button. Defined at module level so React keeps the same DOM node across renders (and focus with it). */
 /** Title IDs the console reports for its Home screen (no game in front). */
 export const isHomeTitle = (id: string | undefined): boolean => !!id && /^(0x)?0+$/i.test(id)
+
+/** Live picture quality in the toolbar: the received resolution and frame rate, explained when below 1080p. */
+function QualityBadge({ q }: { q: { w: number; h: number; fps: number } }) {
+  const full = q.h >= 1000
+  const label = full ? '1080p' : `${q.h}p`
+  const tip = full
+    ? `Receiving ${q.w}×${q.h} at ${Math.round(q.fps)} fps, the best Remote Play sends.`
+    : `Receiving ${q.w}×${q.h}. The console chooses the resolution from its own bandwidth estimate: a wired connection or the 1080p HQ profile usually brings 1080p back.`
+  return (
+    <span key={label} className={`q-badge ${full ? 'full' : 'reduced'}`} title={tip} aria-label={tip}>
+      {label}
+      <span>{Math.round(q.fps)}</span>
+    </span>
+  )
+}
 
 function TB({ icon, label, onClick, active, shortcut }: { icon: IconName; label: string; onClick: () => void; active?: boolean; shortcut?: string }) {
   return (
