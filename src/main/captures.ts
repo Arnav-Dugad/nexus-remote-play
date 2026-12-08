@@ -1,4 +1,4 @@
-import { app, net, shell } from 'electron'
+import { app, clipboard, ClipboardItem, net, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -54,6 +54,19 @@ export async function serveCapture(req: Request): Promise<Response> {
 export async function deleteCapture(name: string): Promise<void> {
   if (!isSafeCaptureName(name)) throw new Error('Invalid file')
   await shell.trashItem(path.join(dirOf(name), name)) // Recycle Bin, so it can be restored
+}
+
+/** Puts a screenshot on the clipboard as an image (paste straight into chat apps). */
+export async function copyCapture(name: string): Promise<boolean> {
+  if (!isSafeCaptureName(name) || !name.endsWith('.png')) return false
+  try {
+    const png = await fs.promises.readFile(path.join(dirOf(name), name))
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })])
+    return true
+  } catch (e) {
+    log.warn(`Copy failed: ${(e as Error).message}`)
+    return false
+  }
 }
 
 export function revealCapture(name: string | null): void {

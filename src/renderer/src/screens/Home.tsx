@@ -346,8 +346,19 @@ function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
       <h2 className="rail-title">Recently played</h2>
       <div className="game-rail stagger">
         {games.slice(0, 18).map((g, i) => (
-          <button key={g.titleId} className="game" style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`}>
-            <div className="art">{g.image ? <img src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" loading="lazy" /> : g.name.slice(0, 1)}</div>
+          <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`}>
+            <div className="art">
+              {i === 0 && g.image && <img className="backdrop" src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" aria-hidden />}
+              {g.image ? <img className="cover" src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" loading="lazy" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
+              {i === 0 && (
+                <span className="jump-label">
+                  <small>Jump back in</small>
+                  <b>
+                    <Icon name="play" size={14} /> Play
+                  </b>
+                </span>
+              )}
+            </div>
             <span className={`game-progress ${g.progress === undefined ? 'none' : ''}`} title={g.progress === undefined ? undefined : `${g.progress}% of achievements`}>
               {g.progress !== undefined && <i style={{ width: `${g.progress}%` }} />}
             </span>

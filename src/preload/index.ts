@@ -54,6 +54,7 @@ const api: NexusApi = {
     list: () => invoke(IPC.capList),
     remove: (name) => invoke(IPC.capRemove, name),
     reveal: (name) => invoke(IPC.capReveal, name),
+    copy: (name) => invoke(IPC.capCopy, name),
     clipBegin: (ext) => invoke(IPC.clipBegin, ext),
     clipChunk: (id, chunk) => ipcRenderer.send(IPC.clipChunk, id, chunk),
     clipEnd: (id) => invoke(IPC.clipEnd, id)

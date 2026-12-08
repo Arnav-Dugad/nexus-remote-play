@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 (2026-12-08)
+
+- **Jump back in**: your most recent game gets a wide featured tile at the start of Recently played.
+- **Copy screenshots** to the clipboard from the Captures viewer (Copy button or Ctrl+C) and paste them straight into chats.
+- **Shortcuts sheet**: press **?** (or search "shortcuts") to see every keyboard and controller shortcut in one place.
+- **F11** now toggles full screen everywhere, not only while streaming (needed if you open the app in full screen).
+
 ## 0.9.0 (2026-12-08)
 
 **Achievements**

@@ -2510,3 +2510,122 @@ html[data-reduced-motion='true'] .button-hints {
 .pad-menu-hints.show {
   transform: translateX(-50%);
 }
+
+/* "Jump back in": the most recent game as a wide featured tile */
+.game .art {
+  position: relative;
+}
+.game .art .letter {
+  font-size: inherit;
+}
+.game.jump {
+  grid-column: span 2;
+}
+.game.jump .art {
+  aspect-ratio: auto;
+  height: 168px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+}
+.game.jump .art .backdrop {
+  position: absolute;
+  inset: -30px;
+  width: calc(100% + 60px);
+  height: calc(100% + 60px);
+  object-fit: cover;
+  filter: blur(26px) saturate(1.4) brightness(0.55);
+  transform: scale(1.1);
+}
+.game.jump .art .cover {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  flex: none;
+  object-fit: cover;
+  box-shadow: 8px 0 28px rgba(0, 0, 0, 0.45);
+}
+.game.jump .art .letter {
+  position: relative;
+  width: 168px;
+  text-align: center;
+}
+.game.jump .jump-label {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 18px;
+  color: #fff;
+  font-family: var(--font-ui, inherit);
+}
+.game.jump .jump-label small {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+.game.jump .jump-label b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font-size: 13px;
+}
+
+/* Shortcuts sheet */
+.shortcuts {
+  columns: 2;
+  column-gap: 36px;
+}
+.shortcuts section {
+  break-inside: avoid;
+  margin-bottom: 14px;
+}
+.modal:has(.shortcuts) {
+  width: min(860px, calc(100vw - 48px));
+}
+@media (max-width: 900px) {
+  .shortcuts {
+    columns: 1;
+  }
+}
+.shortcuts section {
+  display: flex;
+  flex-direction: column;
+}
+.shortcuts h4 {
+  margin: 8px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+.shortcut-row .keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.shortcut-row .keys .kbd + .kbd {
+  margin-left: 3px;
+}

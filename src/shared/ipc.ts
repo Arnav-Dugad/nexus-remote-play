@@ -83,6 +83,7 @@ export interface NexusApi {
     list(): Promise<CaptureFile[]>
     remove(name: string): Promise<IpcResult<void>>
     reveal(name: string | null): Promise<void>
+    copy(name: string): Promise<boolean>
     clipBegin(ext: 'mp4' | 'webm'): Promise<string>
     clipChunk(id: string, chunk: Uint8Array): void
     clipEnd(id: string): Promise<string | null>
@@ -154,6 +155,7 @@ export const IPC = {
   capList: 'captures:list',
   capRemove: 'captures:remove',
   capReveal: 'captures:reveal',
+  capCopy: 'captures:copy',
   clipBegin: 'captures:clipBegin',
   clipChunk: 'captures:clipChunk',
   clipEnd: 'captures:clipEnd',

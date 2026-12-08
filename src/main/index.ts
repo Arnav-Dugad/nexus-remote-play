@@ -13,7 +13,7 @@ import { HistoryStore, SecureStore, SettingsStore } from './stores'
 import { Updater } from './updater'
 import { devCapture, installDemoData } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
-import { clipBegin, clipChunk, clipEnd, closeAllClips, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
+import { clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
 import { parseLaunchAction } from './launchAction'
 
@@ -335,6 +335,7 @@ function registerIpc(): void {
   // Captures
   raw(IPC.capList, () => listCaptures())
   handle(IPC.capRemove, (name: unknown) => deleteCapture(String(name)))
+  raw(IPC.capCopy, (name: unknown) => (typeof name === 'string' ? copyCapture(name) : false))
   raw(IPC.capReveal, (name: unknown) => revealCapture(typeof name === 'string' ? name : null))
   raw(IPC.clipBegin, (ext: unknown) => clipBegin(ext === 'mp4' ? 'mp4' : 'webm'))
   ipcMain.on(IPC.clipChunk, (_e, id: unknown, chunk: unknown) => {

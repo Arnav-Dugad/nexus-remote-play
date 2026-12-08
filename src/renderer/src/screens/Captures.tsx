@@ -33,10 +33,14 @@ export function CapturesScreen() {
       if (e.key === 'Escape') setOpen(null)
       else if (e.key === 'ArrowRight') setOpen((i) => (i === null ? null : Math.min(shown.length - 1, i + 1)))
       else if (e.key === 'ArrowLeft') setOpen((i) => (i === null ? null : Math.max(0, i - 1)))
+      else if (e.ctrlKey && e.code === 'KeyC' && shown[open]?.kind === 'screenshot')
+        void nx()
+          .captures.copy(shown[open].name)
+          .then((ok) => ok && toast({ title: 'Copied', body: 'Paste it anywhere with Ctrl+V.', tone: 'ok', key: 'copy' }))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, shown.length])
+  }, [open, shown, toast])
 
   return (
     <div className="page">
@@ -100,6 +104,11 @@ export function CapturesScreen() {
               </span>
             </span>
             <div className="row">
+              {current.kind === 'screenshot' && (
+                <button className="btn secondary sm" onClick={() => void nx().captures.copy(current.name).then((ok) => toast(ok ? { title: 'Copied', body: 'Paste it anywhere with Ctrl+V.', tone: 'ok', key: 'copy' } : { title: 'Could not copy this image', tone: 'danger' }))}>
+                  <Icon name="copy" size={14} /> Copy
+                </button>
+              )}
               <button className="btn secondary sm" onClick={() => void nx().captures.reveal(current.name)}>
                 Show in folder
               </button>

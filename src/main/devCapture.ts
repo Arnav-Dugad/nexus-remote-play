@@ -1,4 +1,4 @@
-import { app, nativeImage, type BrowserWindow } from 'electron'
+import { app, clipboard, nativeImage, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -77,6 +77,9 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] })
     await shot('demo-07-palette')
     await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    await js(`window.dispatchEvent(new Event('nx-shortcuts'))`)
+    await shot('demo-11-shortcuts')
+    await clickText('button', 'Done')
     await clickText('.tab', 'Home')
     await wait(600)
     await clickText('button', 'Play')
@@ -98,6 +101,17 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await shot('kbm-02-settings')
     await js(`[...document.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Mouse buttons')?.scrollIntoView({ block: 'start' })`)
     await shot('kbm-03-buttons')
+    app.quit()
+    return
+  }
+  if (only === 'copy') {
+    seedDemoScreenshots()
+    const ok = await js(`window.nexus.captures.list().then((l) => window.nexus.captures.copy(l[0].name))`)
+    const items = await clipboard.read()
+    const types = items.flatMap((i) => i.types)
+    const png = items.find((i) => i.types.includes('image/png'))
+    const size = png ? (await png.getType('image/png')).size : 0
+    fs.writeFileSync(path.join(outDir, 'copy.json'), JSON.stringify({ ok, types, size }))
     app.quit()
     return
   }

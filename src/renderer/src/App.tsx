@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ButtonHints } from './components/ButtonHints'
+import { ShortcutsDialog } from './components/Shortcuts'
 import { CommandPalette } from './components/CommandPalette'
 import { WhatsNew } from './components/WhatsNew'
 import { Icon, NexusMark } from './components/Icon'
@@ -118,6 +119,28 @@ export function App() {
       startStream(target)
     }
   }, [launchAction, consoles, route, navigate, startStream, toast])
+  // "?" shows every shortcut; F11 toggles full screen outside the stream (the stream handles its own).
+  const [shortcuts, setShortcuts] = useState(false)
+  useEffect(() => {
+    const open = () => setShortcuts(true)
+    const onKey = (e: KeyboardEvent) => {
+      if (route === 'stream') return
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+      if (e.key === 'F11') {
+        e.preventDefault()
+        void nx().app.setFullscreen(!fullscreen)
+      } else if (e.key === '?' && !typing && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        setShortcuts((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('nx-shortcuts', open)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nx-shortcuts', open)
+    }
+  }, [route, fullscreen])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || route === 'stream') return
@@ -216,6 +239,7 @@ export function App() {
       )}
 
       <CommandPalette />
+      {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
       <WhatsNew />
       {!immersive && <ButtonHints />}
 
