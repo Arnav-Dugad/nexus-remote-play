@@ -810,6 +810,28 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'palettesettings') {
+    // Quick settings in search toggle the real settings.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}', keepRunning: false, friendAlerts: 'favorites', display: { ...s.display, accent: 'xbox' } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    const run = async (q: string) => {
+      await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))`)
+      await wait(400)
+      await js(`(() => { const i = document.querySelector('.palette input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(q)}); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+      await wait(300)
+      const top = await js(`document.querySelector('.palette-list [role=option]')?.textContent ?? null`)
+      await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+      await wait(600)
+      return top
+    }
+    const tops = [await run('keep running'), await run('xbox colour'), await run('friend notifications')]
+    const after = await js(`window.nexus.settings.get().then((s) => ({ keepRunning: s.keepRunning, accent: s.display.accent, friendAlerts: s.friendAlerts }))`)
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, keepRunning: false, friendAlerts: 'favorites', display: { ...s.display, accent: 'xbox' } }))`)
+    fs.writeFileSync(path.join(outDir, 'palettesettings.json'), JSON.stringify({ tops, after }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)

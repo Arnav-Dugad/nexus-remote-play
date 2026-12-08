@@ -140,6 +140,18 @@ export function CommandPalette() {
     toggle('night', 'Night mode', s.settings.audio.nightMode, 'audio compressor quiet loud dialogue', (v) => void s.saveSettings((x) => ({ ...x, audio: { ...x.audio, nightMode: v } })))
     toggle('replay', 'Record that', s.settings.replayBuffer, 'replay buffer clip last seconds f6', (v) => void s.saveSettings((x) => ({ ...x, replayBuffer: v })))
     toggle('sounds', 'Navigation sounds', s.settings.uiSounds, 'controller clicks audio', (v) => void s.saveSettings((x) => ({ ...x, uiSounds: v })))
+    toggle('gamenet', 'Game network mode', s.settings.gameNetworkMode, 'wifi streaming power performance priority', (v) => void s.saveSettings((x) => ({ ...x, gameNetworkMode: v })))
+    toggle('background', 'Keep running in the background', s.settings.keepRunning, 'tray notification area close minimise', (v) => void s.saveSettings((x) => ({ ...x, keepRunning: v, startWithWindows: v ? x.startWithWindows : false })))
+    toggle('accent', 'My Xbox colour as accent', s.settings.display.accent === 'profile', 'colour color theme profile accent', (v) => void s.saveSettings((x) => ({ ...x, display: { ...x.display, accent: v ? 'profile' : 'xbox' } })))
+    a.push({
+      id: 'friend-alerts',
+      group: 'Quick settings',
+      title: s.settings.friendAlerts === 'off' ? 'Friend notifications: turn on' : 'Friend notifications: turn off',
+      icon: 'sliders',
+      hint: s.settings.friendAlerts === 'off' ? 'Off' : s.settings.friendAlerts === 'all' ? 'All friends' : 'Favorites',
+      keywords: 'friends online alerts windows notifications',
+      run: close(() => void s.saveSettings((x) => ({ ...x, friendAlerts: x.friendAlerts === 'off' ? 'favorites' : 'off' })))
+    })
     if (s.settings.uiScale !== 1) a.push({ id: 'zoom-reset', group: 'Quick settings', title: 'Reset interface size to 100%', icon: 'sliders', hint: `${Math.round(s.settings.uiScale * 100)}%`, keywords: 'zoom text size scale', run: close(() => void s.saveSettings((x) => ({ ...x, uiScale: 1 }))) })
     a.push({ id: 'refresh', group: 'Actions', title: 'Refresh consoles', icon: 'refresh', run: close(() => void s.refreshConsoles(true)) })
     a.push({ id: 'probe', group: 'Actions', title: 'Run network test', icon: 'pulse', run: close(() => (s.navigate('network'), void s.runProbe(false))) })

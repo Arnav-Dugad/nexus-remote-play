@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.60.1 (2026-12-08)
+
+- Search (Ctrl+K) can switch more settings directly: game network mode, keep running in the background, your Xbox colour as the accent, and friend notifications.
+
 ## 0.60.0 (2026-12-08)
 
 - **What's new after many updates**: one line of highlights per version, with the full notes a click away, instead of a long wall of text.
