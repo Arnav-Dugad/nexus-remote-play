@@ -16,7 +16,7 @@ Low-latency streaming from your own Xbox, GPU image enhancement, an adaptive net
 ## Download and install
 
 1. Open the **[latest release](https://github.com/Arnav-Dugad/nexus-remote-play/releases/latest)**.
-2. Download **`Arnav Xbox Streaming-Setup-<version>.exe`** (installer, recommended, updates itself) or **`Arnav Xbox Streaming-Portable-<version>.exe`** (no install, no auto-update).
+2. Download **`Arnav-Xbox-Streaming-Setup-<version>.exe`** (installer, recommended, updates itself) or **`Arnav-Xbox-Streaming-Portable-<version>.exe`** (no install, no auto-update).
 3. Run it. Builds are **not code-signed yet**, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. You can verify the download against the SHA-512 in `latest.yml` on the release page.
 
 Requirements: Windows 10 (1809+) or 11, 64-bit; an Xbox One or Xbox Series X|S with **remote features enabled**; the Microsoft account signed in on that console.
@@ -25,6 +25,16 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 
 ## Features
 
+**Your Xbox, at a glance**
+- **Starts instantly**: your games, friends and consoles appear straight away from the last visit and refresh in the background. The window opens at once.
+- **What's running on your Xbox right now**, with the game's own status line, and a **Resume** button.
+- **Game pages**: Store art and screenshots, what the game supports on Xbox (4K, 120 fps, HDR, couch co-op…), your progress and playtime, **friends who play it**, and an **achievement hunter** that lists the locked achievements most players already have first.
+- **Profile**: real achievement numbers and Xbox playtime (checked against Xbox Live), **recent unlocks** by day, **easy wins**, your next Gamerscore milestone, rarest achievements, and a **share card** image you can paste anywhere.
+- **Friends**: who's online and what they play, **popular with your friends**, side-by-side progress in games you both play, optional **Windows notifications** when friends come online, and an option to keep running in the notification area.
+- **Library**: everything installed on the console, with your progress and playtime; open any game on the console and stream it in one step.
+- **Your colours**: the interface can take your **Xbox profile colour** (made readable automatically), and each game page takes its own colour from the box art.
+
+**Streaming**
 - **Microsoft sign-in** on Microsoft's own page (browser window or a code at microsoft.com/link). Arnav Xbox Streaming never sees your password; tokens are encrypted with Windows DPAPI and refreshed automatically.
 - **Console management**: all consoles on the account, power state, storage, favourites, wake/turn off/restart, one-click streaming of the last console.
 - **Remote Play** over LAN or the internet: video, stereo audio, controllers with rumble (including impulse triggers where Windows exposes them), fullscreen or windowed, automatic reconnection, graceful sleep/resume.
@@ -35,17 +45,23 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 - **Network Lab**: Wi-Fi and link details, latency to your Xbox streaming region, route trace, per-session RTT/jitter/loss/bitrate history, automatic diagnosis, direct-vs-relay comparison, privacy-safe diagnostic export.
 - **No controller needed**: full keyboard & mouse play. Keys and mouse drive a virtual Xbox controller, so every game works. Raw mouse input, tunable mouse look (sensitivity, curve, anti-deadzone, smoothing), remappable keys, mouse buttons and wheel, a walk modifier, an F1 key guide, and Auto mode that turns it on whenever no controller is connected.
 - **Controllers**: Xbox, Elite, DualSense, DualShock 4 and standard gamepads; deadzones, remapping, live input diagram with measured polling rate, Xbox-button chord.
+- **Mini player** (F3): the stream in a small always-on-top window in a corner of the screen.
+- **Game network mode**: Wi-Fi streaming mode, best-performance power and priority while you play, all put back afterwards.
+- **Captures**: screenshots, clips and **Record that** (save the last moments), plus a shareable card for each session.
+- **On-screen controller** for menus, and an **on-screen keyboard** so you can search with just a controller.
 - **Auto-update** from GitHub Releases, verified by SHA-512, never mid-session.
-- Controller, keyboard and screen-reader friendly UI; reduced-motion support.
+- Controller, keyboard and screen-reader friendly UI (every screen passes an automated accessibility audit), reduced-motion support.
 
 ## Status
 
-Arnav Xbox Streaming 0.2 has completed its first real-console session. Please read this before relying on it:
+Please read this before relying on it:
 
 | Area | State |
 |---|---|
 | Sign-in, console list | **Verified with a real account** (Xbox app sign-in, 2026-12-08). Power commands not yet exercised on hardware. |
 | Streaming session (provisioning, SDP/ICE, data channels, video) | **Verified on LAN with an Xbox Series X**: H.264 Main, direct host connection, 2 ms RTT, 0 % loss, stable 2.5-minute session. Internet (Saudi Arabia → India) streaming still to be verified. |
+| 1080p | **Verified**: the console sends 1920×1080 once the client offers H.264 level 4.2 (it still lowers resolution itself when the network is tight). |
+| Xbox Live data (achievements, playtime, rarity, presence, friends, profile colour, game features) | **Checked against a real account** with a read-only test before each release (see TESTING.md). |
 | Audio, controller input, rumble | Implemented; not yet confirmed in a test report. |
 | Enhancement pipeline, overlay, UI, settings, packaging, auto-update | Verified on Windows 11 with an RTX 4060 Laptop GPU. |
 | Official Xbox imagery | Not bundled. Licensed assets can be added through brand slots, see [docs/BRAND_ASSETS.md](docs/BRAND_ASSETS.md). |
@@ -60,6 +76,9 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist i
 | F1 | Keyboard & mouse key guide |
 | Caps Lock | Switch keyboard layout: On foot → Driving → Menus |
 | F2 | Cycle performance overlay |
+| F3 | Mini player (small window on top) |
+| F6 | Record that: save the last moments as a clip |
+| F7 | Start / stop recording a clip |
 | F8 | Screenshot (saved to Pictures\Arnav Xbox Streaming) |
 | F9 | Mute / unmute |
 | F10 | Request a keyframe |
