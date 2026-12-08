@@ -398,6 +398,8 @@ export interface HardwareInfo {
   cpuCores: number
   memoryGb: number
   gpuPreference: GpuPreference
+  /** The Windows GPU choice was just changed; it applies after the app restarts. */
+  gpuRestartNeeded?: boolean
 }
 
 export interface LogEntryForUi {

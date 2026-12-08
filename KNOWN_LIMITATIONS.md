@@ -5,7 +5,9 @@ Honest list of what Arnav Xbox Streaming 0.3 does not do, does not do yet, or ca
 ## Verification status
 
 * Verified with real hardware (2026-12-08): Xbox app sign-in, console discovery, and a LAN Remote Play session with an Xbox Series X (video, keepalive, clean disconnect).
-* Not yet verified: internet streaming across countries, audio and controller input as recorded in a test report, rumble, power commands, opening games on the console (titlehub product IDs + the SmartGlass `ActivateApplicationWithOneStoreProductId` command), sleep/resume, reconnection, microphone. See [TESTING.md](TESTING.md).
+* Verified with the user's console (2026-12-08, v0.24.0): a 1080p stream (H.264 level 4.2 in the answer, 1920x1080 for the whole session at 13-15 Mb/s on LAN); title history, friends and achievements requests succeed; the launch command is accepted (HTTP 200).
+* Resolution is still the console's choice: an earlier session with the same level-4.2 answer stayed at 1280x720 and about 6 Mb/s.
+* Not yet verified: internet streaming across countries, rumble, power commands, whether a launched game actually opens, sleep/resume, reconnection, microphone. See [TESTING.md](TESTING.md).
 
 ## Resolution observed in the first real session
 

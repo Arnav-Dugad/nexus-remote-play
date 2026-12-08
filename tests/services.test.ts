@@ -373,3 +373,29 @@ describe('capture names by game', () => {
     expect(gameOf('Arnav-Xbox-Streaming-2026-12-08-08-51-59.mp4')).toBeUndefined()
   })
 })
+
+describe('title lookups during a stream', () => {
+  it('never asks Xbox Live about the Home screen and asks only once about unknown titles', async () => {
+    const fx = fakeXbox()
+    const { auth } = await signedInAuth(fx)
+    const base = fx.h
+    handler = (url, init) => (url.host === 'titlehub.xboxlive.com' ? { status: 404, body: '' } : base(url, init))
+    const client = new XHomeClient(auth)
+    calls.length = 0
+    expect(await client.lookupTitle('2535', '00000000')).toBeNull()
+    expect(await client.lookupTitle('2535', '0x0')).toBeNull()
+    expect(calls.filter((c) => c.url.includes('titlehub')).length).toBe(0)
+    expect(await client.lookupTitle('2535', '1234')).toBeNull()
+    expect(await client.lookupTitle('2535', '1234')).toBeNull()
+    expect(calls.filter((c) => c.url.includes('titlehub')).length).toBe(1)
+  })
+})
+
+describe('Windows GPU preference', async () => {
+  const { registryValue } = await import('../src/main/gpuPreference')
+  it('maps the setting to the value Windows Graphics settings uses', () => {
+    expect(registryValue('high-performance')).toBe('GpuPreference=2;')
+    expect(registryValue('low-power')).toBe('GpuPreference=1;')
+    expect(registryValue('system')).toBeNull()
+  })
+})

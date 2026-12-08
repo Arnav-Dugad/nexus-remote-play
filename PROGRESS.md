@@ -28,7 +28,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.22.0: What's new lists every skipped version; developer notes kept out of the user changelog
 - [x] v0.23.0: silent console status polling on Home/Consoles
 - [x] v0.24.0: quick settings in search; no What's new on downgrade
-- [ ] v0.25.0: further refinements
+- [x] v0.25.0 (from the user's real-console report): Windows per-app GPU preference; Home-screen title (00000000) handling; unknown-title cache. Report confirmed 1080p (L4.2 answer, 1920x1080 for 206 s at 13-15 Mb/s), friends/achievements/titlehub 200, launch command 200
+- [ ] v0.26.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

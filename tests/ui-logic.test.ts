@@ -186,3 +186,13 @@ describe('version ordering', () => {
     expect(compareVersions('9.9.9', '0.23.0')).toBeGreaterThan(0)
   })
 })
+
+describe('console Home screen title', async () => {
+  const { isHomeTitle } = await import('../src/renderer/src/screens/Stream')
+  it('treats all-zero title IDs as the Home screen', () => {
+    expect(isHomeTitle('00000000')).toBe(true)
+    expect(isHomeTitle('0x0')).toBe(true)
+    expect(isHomeTitle('0x1A2B')).toBe(false)
+    expect(isHomeTitle(undefined)).toBe(false)
+  })
+})

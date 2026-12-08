@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0 (2026-12-08)
+
+- **Your GPU choice now really applies.** On laptops with two GPUs, Windows decides which one an app uses, so the "High performance" setting was being ignored and streams ran on the integrated GPU. The app now sets the Windows graphics preference for itself. Restart the app once after updating (Settings › Graphics shows a Restart button when it's needed).
+- **Back on the Xbox Home screen**, the stream toolbar stops showing the last game, and new screenshots and clips are no longer named after it.
+- Fewer requests to Xbox Live while streaming: titles it doesn't know are looked up only once.
+
 ## 0.24.0 (2026-12-08)
 
 - **Quick settings in search**: type "night", "record" or "sounds" in Ctrl+K (or press Y on a controller) to turn Night mode, Record that or navigation sounds on and off, and reset the interface size, without opening Settings.

@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **118 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **121 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|

@@ -4,6 +4,7 @@ import dns from 'node:dns/promises'
 import net from 'node:net'
 import os from 'node:os'
 import type { GpuPreference, HardwareInfo, NetworkProbeResult } from '../shared/types'
+import { gpuRestartNeeded } from './gpuPreference'
 import { logger } from './log'
 
 const log = logger('diag')
@@ -181,6 +182,7 @@ export async function hardwareInfo(gpuPreference: GpuPreference): Promise<Hardwa
     cpuModel: os.cpus()[0]?.model?.trim() ?? 'Unknown CPU',
     cpuCores: os.cpus().length,
     memoryGb: Math.round(os.totalmem() / 1024 ** 3),
-    gpuPreference
+    gpuPreference,
+    gpuRestartNeeded: gpuRestartNeeded()
   }
 }

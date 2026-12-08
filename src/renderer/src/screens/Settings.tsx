@@ -375,12 +375,15 @@ function GraphicsSection() {
             void saveSettings((x) => ({ ...x, gpuPreference: v }))
           }}
         />
-        {dirty && (
+        {(dirty || hardware?.gpuRestartNeeded) && (
           <button className="btn sm primary" onClick={() => void nx().app.relaunch()}>
             Restart
           </button>
         )}
       </Field>
+      {hardware?.gpuRestartNeeded && !dirty && (
+        <Callout tone="warn">Windows has been told to run Arnav Xbox Streaming on the GPU you chose. Restart the app for it to take effect.</Callout>
+      )}
       <Callout tone="info">
         The dedicated GPU decodes 1080p60 with headroom and runs FSR in well under a millisecond. On battery, the integrated GPU uses less power, and with NVIDIA Advanced Optimus in dGPU mode the stream avoids a cross-adapter copy. Use Direct presentation if you choose power saving.
       </Callout>

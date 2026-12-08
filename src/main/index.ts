@@ -16,6 +16,7 @@ import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
 import { parseLaunchAction } from './launchAction'
+import { applyWindowsGpuPreference } from './gpuPreference'
 
 const mlog = logger('main')
 
@@ -370,7 +371,15 @@ function registerIpc(): void {
   // Settings
   raw(IPC.settingsGet, () => settings.get())
   raw(IPC.settingsSet, (next: unknown) => settings.set(next))
-  settings.onChange((s) => mainWindow?.webContents.send(IPC.settingsChanged, s))
+  let lastGpuPref = settings.get().gpuPreference
+  settings.onChange((s) => {
+    mainWindow?.webContents.send(IPC.settingsChanged, s)
+    if (s.gpuPreference !== lastGpuPref) {
+      lastGpuPref = s.gpuPreference
+      void applyWindowsGpuPreference(s.gpuPreference)
+    }
+  })
+  void applyWindowsGpuPreference(lastGpuPref)
 
   // Network
   raw(IPC.networkProbe, async (opts: unknown) => {

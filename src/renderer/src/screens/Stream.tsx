@@ -60,6 +60,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [titleArt, setTitleArt] = useState<string | null>(null)
   const [titleId, setTitleId] = useState<string | null>(null)
   const titleRef = useRef<string | null>(null)
+  const lastLookup = useRef<string | null>(null)
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
   const [layout, setLayout] = useState(settings.controller.kbmLayout)
@@ -103,7 +104,19 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       s.on('dialog', setDialog),
       s.on('warning', (m) => toast({ title: m, tone: 'warn' })),
       s.on('title', (t) => {
+        // An all-zero title ID is the Xbox Home screen: drop the game name and art (so captures and
+        // the toolbar stop showing the previous game) and don't ask Xbox Live about it.
+        if (isHomeTitle(t.titleId)) {
+          lastLookup.current = null
+          setTitle(null)
+          setTitleArt(null)
+          setTitleId(null)
+          titleRef.current = null
+          return
+        }
         if (t.name) setTitle(t.name)
+        if (t.titleId && t.titleId === lastLookup.current) return
+        lastLookup.current = t.titleId ?? null
         if (t.titleId)
           void nx()
             .titles.lookup(t.titleId)
@@ -839,6 +852,9 @@ const HERO_FOR: Record<string, 'hero-series-x' | 'hero-series-s' | null> = { tow
 
 /** Full-bleed connecting screen: the console photo behind segmented progress. */
 /** Stream toolbar button. Defined at module level so React keeps the same DOM node across renders (and focus with it). */
+/** Title IDs the console reports for its Home screen (no game in front). */
+export const isHomeTitle = (id: string | undefined): boolean => !!id && /^(0x)?0+$/i.test(id)
+
 function TB({ icon, label, onClick, active, shortcut }: { icon: IconName; label: string; onClick: () => void; active?: boolean; shortcut?: string }) {
   return (
     <button className="btn icon ghost" aria-label={label} title={shortcut ? `${label} (${shortcut})` : label} onClick={onClick} style={{ color: active ? 'var(--accent)' : 'var(--text-1)' }} aria-pressed={active}>

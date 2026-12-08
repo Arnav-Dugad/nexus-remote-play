@@ -195,6 +195,8 @@ export class XHomeClient {
   // ------------------------------------------------------------------------------------------
 
   private titleCache: { at: number; list: TitleInfo[] } | null = null
+  /** Title IDs Xbox Live had no record of (asked once per app run). */
+  private unknownTitles = new Set<string>()
   private friendCache: { at: number; list: FriendInfo[] } | null = null
   private achievementCache = new Map<string, { at: number; value: AchievementSummary }>()
 
@@ -242,13 +244,26 @@ export class XHomeClient {
   async lookupTitle(xuid: string, titleId: string): Promise<TitleInfo | null> {
     if (!/^[0-9A-Fa-fx]{1,20}$/.test(titleId)) return null
     const id = /^0x/i.test(titleId) || /[A-Fa-f]/.test(titleId) ? String(parseInt(titleId.replace(/^0x/i, ''), 16)) : titleId
+    if (/^0+$/.test(id)) return null // the console's Home screen, not a game
     const cached = this.titleCache?.list.find((t) => t.titleId === id)
     if (cached) return cached
+    if (this.unknownTitles.has(id)) return null
     const auth = await this.auth.webAuthorizationHeader()
-    const res = await request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${id})/decoration/image,productId,achievement`, {
-      headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' }
-    })
-    return parseTitles(res.json?.titles ?? [])[0] ?? null
+    let res: Awaited<ReturnType<typeof request<{ titles?: RawTitle[] }>>>
+    try {
+      res = await request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${id})/decoration/image,productId,achievement`, {
+        headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' }
+      })
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 404) {
+        this.unknownTitles.add(id)
+        return null
+      }
+      throw e
+    }
+    const found = parseTitles(res.json?.titles ?? [])[0] ?? null
+    if (!found) this.unknownTitles.add(id)
+    return found
   }
 
   async power(serverId: string, command: PowerCommand): Promise<void> {
