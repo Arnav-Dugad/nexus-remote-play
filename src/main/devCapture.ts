@@ -276,6 +276,31 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'backup') {
+    // NEXUS_BACKUP_FILE=<path>. Phase 'export' writes this profile's setup; phase 'import' (fresh userData) reads it back.
+    if (process.env.NEXUS_BACKUP_PHASE === 'export') {
+      await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, activeProfileId: 'competitive', perGame: { '1000': { name: 'Demo Racer', profileId: 'cinematic' } }, gpuPreference: 'low-power', audio: { ...s.audio, volume: 0.42 } }))`)
+      const r = await js(`window.nexus.backup.export({ images: true, history: true })`)
+      fs.writeFileSync(path.join(outDir, 'export.json'), JSON.stringify(r))
+    } else {
+      await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
+      await js('location.reload()')
+      await wait(2500)
+      await clickText('.tab', 'Settings')
+      await clickText('.nav-item', 'Other PCs')
+      await clickText('button', 'Choose file')
+      await wait(800)
+      await shot('bk-01-preview')
+      await clickText('.modal button', 'Import')
+      await wait(1200)
+      await shot('bk-02-imported')
+      const after = await js(`window.nexus.settings.get().then((s) => ({ active: s.activeProfileId, perGame: s.perGame, gpu: s.gpuPreference, volume: s.audio.volume }))`)
+      const brand = fs.existsSync(path.join(app.getPath('userData'), 'brand')) ? fs.readdirSync(path.join(app.getPath('userData'), 'brand')).length : 0
+      fs.writeFileSync(path.join(outDir, 'import.json'), JSON.stringify({ after, brand }))
+    }
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')

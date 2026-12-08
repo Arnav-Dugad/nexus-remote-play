@@ -33,7 +33,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.27.0: game-themed interface + animated game backgrounds
 - [x] v0.28.0: achievement showcase + stats page (Profile)
 - [x] v0.29.0: connection advisor, auto-profile by network, controller battery (koffi + XInput; asarUnpack verified in a local --dir build)
-- [ ] v0.30.0: on-screen virtual controller for menus; polish
+- [x] v0.30.0: whole-setup export/import between PCs (user request)
+- [ ] v0.31.0: on-screen virtual controller for menus; polish
 
 ## 2026-12-08: v0.3.1
 

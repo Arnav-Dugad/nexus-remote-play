@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0 (2026-12-08)
+
+**Move your whole setup to another PC**
+- New **Settings › Other PCs**: **Export** saves everything to one `.axsetup` file (settings, streaming profiles, keyboard & mouse keys, per-game and per-network setups, and if you like your console pictures and play history). On the other PC, **Import** shows what the file contains before changing anything.
+- Your sign-in is never put in the file: sign in on each PC with your Microsoft account. Each PC keeps its own graphics card choice, audio devices and overlay position, and profiles you made there are kept.
+- Also in search: type "export" or "import".
+
 ## 0.29.0 (2026-12-08)
 
 **Connection advisor**

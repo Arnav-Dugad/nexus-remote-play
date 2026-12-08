@@ -215,6 +215,17 @@ export interface PadBattery {
   level: 0 | 1 | 2 | 3 | null
 }
 
+/** What a setup file contains, shown before importing it. */
+export interface BackupSummary {
+  appVersion: string
+  exportedAt: string
+  profiles: number
+  games: number
+  networks: number
+  images: number
+  sessions: number
+}
+
 /** The signed-in player's Xbox profile. */
 export interface PlayerProfile {
   gamertag: string

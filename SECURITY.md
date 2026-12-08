@@ -35,6 +35,7 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 * Logs rotate daily and keep 7 days. Crash minidumps are stored locally and **never uploaded**.
 * Arnav Xbox Streaming has **no telemetry**. It contacts only Microsoft/Xbox Live services, your console, GitHub (update checks, which can be turned off) and any STUN/TURN server you configure yourself.
 * Xbox Live data shown in the app (your title history from titlehub, your friends' presence from peoplehub, your profile's gamertag, Gamerscore and gamerpic, achievements) is fetched with your own token, kept in memory only (1–5 minute caches), never written to logs or reports beyond counts, and box art and gamerpics are loaded only over HTTPS from Xbox image hosts allowed by the renderer's Content-Security-Policy.
+* Setup files (Settings › Other PCs) contain settings, profiles, key maps, per-game and per-network setups and, optionally, brand images and play history. They never contain sign-in tokens. On import every part is validated: settings go through the normal sanitizer, images must be allow-listed names with matching PNG/JPEG/WebP signatures or script-free SVG under 8 MB, and history records are type-checked and capped at 100.
 * Taskbar jump-list launches accept only `--nx-action=play:<console id>` or `--nx-action=page:<known page>`; any other value is ignored.
 
 ## Updates

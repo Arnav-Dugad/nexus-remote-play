@@ -19,6 +19,7 @@ import { parseLaunchAction } from './launchAction'
 import { applyWindowsGpuPreference } from './gpuPreference'
 import { artColor } from './artColor'
 import { watchBatteries, type PadBattery } from './battery'
+import { buildBackup, mergeImportedSettings, parseBackup, summarize, BRAND_FILE, type BackupFile } from './backup'
 
 const mlog = logger('main')
 
@@ -285,6 +286,51 @@ function registerIpc(): void {
     return r.filePath
   })
 
+  // Whole-setup export / import (to move to another PC). Tokens are never included.
+  let pendingBackup: BackupFile | null = null
+  handle(IPC.backupExport, async (opts: unknown) => {
+    const o = (opts ?? {}) as { images?: unknown; history?: unknown }
+    const file = buildBackup(settings.get(), { images: o.images === true, history: o.history === true }, { appVersion: app.getVersion(), brandDir: brandDir(), history: history.list().reverse() })
+    const day = new Date().toISOString().slice(0, 10)
+    // Development capture runs write to a fixed file instead of showing a dialog.
+    const devFile = !app.isPackaged ? process.env.NEXUS_BACKUP_FILE : undefined
+    const r = devFile ? { canceled: false, filePath: devFile } : await dialog.showSaveDialog(mainWindow!, {
+      title: 'Export your setup',
+      defaultPath: path.join(app.getPath('documents'), `Arnav Xbox Streaming setup ${day}.axsetup`),
+      filters: [{ name: 'Arnav Xbox Streaming setup', extensions: ['axsetup'] }]
+    })
+    if (r.canceled || !r.filePath) return null
+    fs.writeFileSync(r.filePath, JSON.stringify(file), 'utf8')
+    mlog.info(`Setup exported (${file.images?.length ?? 0} images, ${file.history?.length ?? 0} sessions)`)
+    return r.filePath
+  })
+  handle(IPC.backupInspect, async () => {
+    const devFile = !app.isPackaged ? process.env.NEXUS_BACKUP_FILE : undefined
+    const r = devFile ? { canceled: false, filePaths: [devFile] } : await dialog.showOpenDialog(mainWindow!, { title: 'Import a setup', properties: ['openFile'], filters: [{ name: 'Arnav Xbox Streaming setup', extensions: ['axsetup', 'json'] }] })
+    if (r.canceled || !r.filePaths[0]) return null
+    if (fs.statSync(r.filePaths[0]).size > 200 * 1024 * 1024) throw new Error('This file is too large to be a setup file.')
+    pendingBackup = parseBackup(fs.readFileSync(r.filePaths[0], 'utf8'))
+    return summarize(pendingBackup)
+  })
+  handle(IPC.backupApply, async (opts: unknown) => {
+    const b = pendingBackup
+    if (!b) throw new Error('Choose a setup file first.')
+    pendingBackup = null
+    const o = (opts ?? {}) as { images?: unknown; history?: unknown }
+    settings.set(mergeImportedSettings(settings.get(), b.settings))
+    let images = 0
+    if (o.images === true && b.images?.length) {
+      fs.mkdirSync(brandDir(), { recursive: true })
+      for (const img of b.images) {
+        fs.writeFileSync(path.join(brandDir(), img.name), Buffer.from(img.base64, 'base64'))
+        images++
+      }
+    }
+    const sessions = o.history === true && b.history?.length ? history.merge(b.history) : 0
+    mlog.info(`Setup imported (${images} images, ${sessions} sessions)`)
+    return { images, sessions }
+  })
+
   handle(IPC.importFile, async () => {
     const r = await dialog.showOpenDialog(mainWindow!, { properties: ['openFile'], filters: [{ name: 'Streaming profile', extensions: ['json'] }] })
     if (r.canceled || !r.filePaths[0]) return null
@@ -475,7 +521,7 @@ app.whenReady().then(() => {
   protocol.handle('nexus-brand', async (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''))
     // Only known slot names and image types; no paths, no traversal.
-    if (!/^(console-series-x|console-series-s|console-xbox-one|controller|logo-platform|logo-account|hero-background|hero-series-x|hero-series-s|tile-controls|tile-quality|tile-network|tile-consoles)\.(svg|png|webp|jpg)$/.test(name)) return new Response(null, { status: 404 })
+    if (!BRAND_FILE.test(name)) return new Response(null, { status: 404 })
     const file = path.join(brandDir(), name)
     if (!fs.existsSync(file)) return new Response(null, { status: 404 })
     return net.fetch(pathToFileURL(file).toString())

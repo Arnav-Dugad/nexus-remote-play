@@ -4,7 +4,7 @@ import { InputManager, type ConnectedPad } from '../../../engine/input/inputMana
 import { ButtonBit, type GamepadState } from '../../../engine/protocol/inputPacket'
 import { allProfiles, BUILT_IN_PROFILES, parseProfileImport, serializeProfile, slug } from '../../../shared/profiles'
 import { DEFAULT_BUTTON_MAP, DEFAULT_CONTROLLER, DEFAULT_KEY_MAP, DEFAULT_MOUSE_MAP, KEY_TARGETS, MOUSE_INPUTS, MOUSE_TARGETS, XBOX_BUTTONS } from '../../../shared/settings'
-import type { LogEntryForUi, Settings, StreamProfile, StreamProfileSettings } from '../../../shared/types'
+import type { LogEntryForUi, Settings, StreamProfile, StreamProfileSettings, BackupSummary } from '../../../shared/types'
 import { Icon, type IconName } from '../components/Icon'
 import { ControllerDiagram } from '../components/Artwork'
 import { keyLabel, MOUSE_LABEL, TARGET_LABEL } from '../components/KeyGuide'
@@ -23,6 +23,7 @@ const SECTIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'audio', label: 'Audio', icon: 'volume' },
   { id: 'display', label: 'Display', icon: 'layers' },
   { id: 'accessibility', label: 'Accessibility', icon: 'eye' },
+  { id: 'transfer', label: 'Other PCs', icon: 'upload' },
   { id: 'privacy', label: 'Privacy', icon: 'shield' },
   { id: 'advanced', label: 'Advanced', icon: 'cpu' },
   { id: 'updates', label: 'Updates', icon: 'download' },
@@ -107,6 +108,8 @@ function SectionBody({ id }: { id: string }) {
       return <DisplaySection />
     case 'accessibility':
       return <AccessibilitySection />
+    case 'transfer':
+      return <TransferSection />
     case 'privacy':
       return <PrivacySection />
     case 'advanced':
@@ -804,6 +807,89 @@ function AccessibilitySection() {
       <Field title="Keyboard navigation" description="Tab and Shift+Tab move through every control; focus is always visible">
         <span className="badge ok">Always on</span>
       </Field>
+    </Card>
+  )
+}
+
+/** Export everything to a file and import it on another PC (sign-in is never included). */
+function TransferSection() {
+  const { toast, refreshHistory } = useStore()
+  const [opts, setOpts] = useState({ images: true, history: true })
+  const [pending, setPending] = useState<BackupSummary | null>(null)
+  const [busy, setBusy] = useState(false)
+  const exportNow = async () => {
+    setBusy(true)
+    const r = await nx().backup.export(opts)
+    setBusy(false)
+    if (!r.ok) return toast({ title: 'Export failed', body: r.error.message, tone: 'danger' })
+    if (r.value) toast({ title: 'Setup exported', body: 'Copy the file to your other PC and import it there.', tone: 'ok' })
+  }
+  const pick = async () => {
+    const r = await nx().backup.inspect()
+    if (!r.ok) return toast({ title: 'Could not read that file', body: r.error.message, tone: 'danger' })
+    if (r.value) setPending(r.value)
+  }
+  const apply = async () => {
+    setBusy(true)
+    const r = await nx().backup.apply(opts)
+    setBusy(false)
+    setPending(null)
+    if (!r.ok) return toast({ title: 'Import failed', body: r.error.message, tone: 'danger' })
+    void refreshHistory()
+    toast({ title: 'Setup imported', body: r.value.images ? 'Restart the app to see the imported console pictures.' : 'Your settings, profiles and keys are in place.', tone: 'ok' })
+  }
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+  return (
+    <Card title="Move to another PC" icon="upload">
+      <p className="muted" style={{ margin: '0 0 8px' }}>
+        Take your whole setup to another PC: settings, streaming profiles, keyboard & mouse keys, per-game and per-network setups. Sign in there with your Microsoft account as usual; sign-in is never put in the file. Graphics card, audio devices and overlay position stay as they are on each PC.
+      </p>
+      <Field title="Include console pictures" description="The Xbox photos you added (a few megabytes)">
+        <Switch label="Include console pictures" checked={opts.images} onChange={(v) => setOpts((o) => ({ ...o, images: v }))} />
+      </Field>
+      <Field title="Include play history" description="Your last 100 sessions, for stats and the connection advisor">
+        <Switch label="Include play history" checked={opts.history} onChange={(v) => setOpts((o) => ({ ...o, history: v }))} />
+      </Field>
+      <Field title="Export this PC's setup" description="Saves an .axsetup file you can copy to a USB stick, OneDrive or anywhere">
+        <button className="btn primary" disabled={busy} onClick={() => void exportNow()}>
+          <Icon name="download" size={15} /> Export
+        </button>
+      </Field>
+      <Field title="Import a setup" description="From a file exported on another PC">
+        <button className="btn secondary" disabled={busy} onClick={() => void pick()}>
+          <Icon name="upload" size={15} /> Choose file
+        </button>
+      </Field>
+      {pending && (
+        <Modal
+          title="Import this setup?"
+          onClose={() => setPending(null)}
+          actions={
+            <>
+              <button className="btn ghost" onClick={() => setPending(null)}>
+                Cancel
+              </button>
+              <button className="btn primary" disabled={busy} onClick={() => void apply()}>
+                Import
+              </button>
+            </>
+          }
+        >
+          <p>
+            Exported from version {pending.appVersion}
+            {pending.exportedAt ? ` on ${new Date(pending.exportedAt).toLocaleString()}` : ''}. It contains:
+          </p>
+          <ul className="muted" style={{ margin: '4px 0 8px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <li>All settings and keyboard & mouse keys</li>
+            <li>{plural(pending.profiles, 'custom profile')}</li>
+            <li>{plural(pending.games, 'game setup')}</li>
+            <li>{plural(pending.networks, 'network profile')}</li>
+            {pending.images > 0 && <li>{plural(pending.images, 'console picture')}{opts.images ? '' : ' (skipped: turned off above)'}</li>}
+            {pending.sessions > 0 && <li>{plural(pending.sessions, 'session')} of play history{opts.history ? ' (added to this PC’s)' : ' (skipped: turned off above)'}</li>}
+          </ul>
+          <p className="faint" style={{ fontSize: 13 }}>Your settings here are replaced, except this PC's graphics card, audio devices and overlay position. Custom profiles made on this PC are kept.</p>
+        </Modal>
+      )}
     </Card>
   )
 }

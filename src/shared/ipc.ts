@@ -2,6 +2,7 @@ import type {
   AccountInfo,
   CaptureFile,
   AchievementSummary,
+  BackupSummary,
   FriendInfo,
   PadBattery,
   PlayerProfile,
@@ -76,6 +77,14 @@ export interface NexusApi {
   controllers: {
     batteries(): Promise<PadBattery[]>
     onBatteries(cb: (list: PadBattery[]) => void): () => void
+  }
+  backup: {
+    /** Saves the whole setup to a file the user picks; returns its path, or null if cancelled. */
+    export(opts: { images: boolean; history: boolean }): Promise<IpcResult<string | null>>
+    /** Lets the user pick a setup file and returns what it contains (nothing is changed yet). */
+    inspect(): Promise<IpcResult<BackupSummary | null>>
+    /** Applies the inspected file. */
+    apply(opts: { images: boolean; history: boolean }): Promise<IpcResult<{ images: number; sessions: number }>>
   }
   profile: {
     get(force?: boolean): Promise<IpcResult<PlayerProfile>>
@@ -163,6 +172,9 @@ export const IPC = {
   friendsList: 'friends:list',
   profileGet: 'profile:get',
   batteriesGet: 'controllers:batteries',
+  backupExport: 'backup:export',
+  backupInspect: 'backup:inspect',
+  backupApply: 'backup:apply',
   batteriesChanged: 'controllers:batteriesChanged',
   titlesLookup: 'titles:lookup',
   titlesAchievements: 'titles:achievements',

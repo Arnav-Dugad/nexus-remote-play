@@ -126,6 +126,19 @@ export class HistoryStore {
     return this.records.slice().reverse()
   }
 
+  /** Adds records from another PC (skipping ones already here), keeping the newest 100. */
+  merge(recs: SessionRecord[]): number {
+    const known = new Set(this.records.map((r) => r.id))
+    const fresh = recs.filter((r) => !known.has(r.id))
+    this.records = [...this.records, ...fresh].sort((a, b) => a.startedAt - b.startedAt).slice(-100)
+    try {
+      writeAtomic(this.path, JSON.stringify(this.records))
+    } catch (e) {
+      log.error('Failed to save session history', e)
+    }
+    return fresh.length
+  }
+
   add(rec: SessionRecord): void {
     this.records.push(rec)
     this.records = this.records.slice(-100)

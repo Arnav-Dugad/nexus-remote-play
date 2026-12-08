@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **131 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **133 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -25,6 +25,7 @@ Run with `npm test` (Vitest). Last run: **131 tests, 6 files, all passing** (202
 | `streamui2` | With `NEXUS_DEMO_STREAM=1` and Record that on: F6 and F7 clips (checked in the Captures list, named after the game), the LB+RB+View controller menu with a simulated controller (writes `focus.json`: the first toolbar button must hold focus), F1 key guide, Ctrl+Alt+Q to the session summary |
 | `streamui3` | With `NEXUS_DEMO_STREAM=1`: keyboard & mouse On (capture prompt, cheat sheet, Caps Lock layout chip), Engineering overlay graphs, Controllers and Stream settings panels |
 | `gamesetup` | With `NEXUS_DEMO_STREAM=1`: remembers a profile for the demo game, reconnects on another profile and checks it switches while the game is in front and is restored afterwards (`gamesetup.json`) |
+| `backup` | `NEXUS_BACKUP_FILE=<path>`, phase `export` then phase `import` into a fresh `NEXUS_USERDATA`: checks settings, game setups and pictures arrive, this PC's GPU choice is kept and no tokens are in the file |
 | `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |

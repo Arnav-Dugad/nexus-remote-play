@@ -92,6 +92,7 @@ export function CommandPalette() {
       ['audio', 'Audio devices'],
       ['display', 'Display and overlay'],
       ['accessibility', 'Accessibility'],
+      ['transfer', 'Move to another PC (export or import setup)'],
       ['privacy', 'Privacy and data'],
       ['updates', 'Updates'],
       ['about', 'About']
