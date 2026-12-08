@@ -71,12 +71,12 @@ export function WhatsNew() {
         </button>
       }
     >
-      <div style={{ maxHeight: '52vh', overflowY: 'auto', fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div tabIndex={0} role="region" aria-label="Release notes" style={{ maxHeight: '52vh', overflowY: 'auto', fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {since.sections.length > 1 ? (
           <>
             {since.sections.map((s) => (
               <section key={s.version} className="notes-version">
-                <h4>Version {s.version}</h4>
+                <h3>Version {s.version}</h3>
                 <NotesBody notes={s.notes} />
               </section>
             ))}

@@ -647,7 +647,6 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         <button
           className={`kbm-prompt ${promptCompact ? 'compact' : ''}`}
           onClick={() => sessionRef.current?.input.captureMouse()}
-          aria-label="Click to play with mouse and keyboard"
         >
           <Icon name="keyboard" size={18} />
           <span>

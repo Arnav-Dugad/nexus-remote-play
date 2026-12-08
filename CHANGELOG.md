@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.46.1 (2026-12-08)
+
+- The accessibility audit now also covers the stream screen and all its panels, the on-screen controller and keyboard, search and What's new: no issues left on any of the 26 screens and states it checks.
+- Red text and buttons (such as Disconnect) are a little brighter so they read clearly on dark panels.
+
 ## 0.46.0 (2026-12-08)
 
 **Accessibility**

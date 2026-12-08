@@ -32,10 +32,10 @@
   /* Status */
   --ok: #45d27a;
   --warn: #e0ad3a;
-  --danger: #e5574f;
+  --danger: #ef7068; /* ≥ 4.5:1 as text on every surface up to #2a2a2a */
   --info: #5ea6e0;
   --warn-soft: rgba(224, 173, 58, 0.12);
-  --danger-soft: rgba(229, 87, 79, 0.12);
+  --danger-soft: rgba(239, 112, 104, 0.12);
   --info-soft: rgba(94, 166, 224, 0.12);
 
   /* Data visualisation: validated with the dataviz palette checker (dark, surface #111415): all checks pass */

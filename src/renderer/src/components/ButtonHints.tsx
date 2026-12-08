@@ -22,7 +22,7 @@ export function PadGlyph({ b, size = 22 }: { b: Glyph; size?: number }) {
 export function ButtonHints() {
   const mode = useInputMode()
   return (
-    <div className={`button-hints ${mode === 'pad' ? 'show' : ''}`} aria-hidden={mode !== 'pad'}>
+    <aside className={`button-hints ${mode === 'pad' ? 'show' : ''}`} aria-hidden={mode !== 'pad'} aria-label="Controller buttons">
       <span>
         <PadGlyph b="A" /> Select
       </span>
@@ -38,6 +38,6 @@ export function ButtonHints() {
       <span>
         <PadGlyph b="RS" /> Scroll
       </span>
-    </div>
+    </aside>
   )
 }

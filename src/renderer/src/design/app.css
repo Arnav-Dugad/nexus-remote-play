@@ -2851,7 +2851,7 @@ html[data-reduced-motion='true'] .capture-card {
 }
 
 /* What's new: several versions at once */
-.notes-version h4 {
+.notes-version h3 {
   margin: 6px 0 8px;
   font-size: 12px;
   font-weight: 700;

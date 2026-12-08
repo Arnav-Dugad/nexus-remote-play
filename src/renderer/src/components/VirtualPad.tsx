@@ -110,11 +110,11 @@ export function VirtualPad({ onChange, onClose }: { onChange: (mask: number) => 
         <span />
       </div>
       <div className="vp-top">
-        {btn('LeftShoulder', 'LB', 'pill', 'Left bumper')}
+        {btn('LeftShoulder', 'LB', 'pill', 'LB (left bumper)')}
         {btn('View', <span className="vp-view" />, 'small', 'View')}
         {btn('Nexus', <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M7.5 7.5l9 9M16.5 7.5l-9 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>, 'small guide', 'Xbox button')}
         {btn('Menu', <span className="vp-menu" />, 'small', 'Menu')}
-        {btn('RightShoulder', 'RB', 'pill', 'Right bumper')}
+        {btn('RightShoulder', 'RB', 'pill', 'RB (right bumper)')}
       </div>
       <div className="vp-main">
         <div className="vp-dpad">

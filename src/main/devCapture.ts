@@ -895,6 +895,46 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(800)
     await js(`document.querySelector('.friend-rail .friend')?.click()`)
     await audit('friends')
+    // Overlays: search, the controller keyboard, What's new.
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))`)
+    await wait(300)
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))`)
+    await audit('palette')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    await wait(400)
+    await clickText('.tab', 'Library')
+    await wait(800)
+    await js(`(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
+      const pad = { id: 'Fake Xbox Controller', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 }
+      navigator.getGamepads = () => [pad]
+      window.__press = (i, ms = 90) => new Promise((r) => { buttons[i].pressed = true; setTimeout(() => { buttons[i].pressed = false; setTimeout(r, 90) }, ms) })
+    })()`)
+    await js(`document.querySelector('.lib-search input')?.focus()`)
+    await js('window.__press(0)')
+    await audit('osk')
+    await js('window.__press(1)')
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, lastSeenVersion: '0.1.0' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    await audit('whats-new')
+    if (process.env.NEXUS_DEMO_STREAM === '1') {
+      await clickText('button', 'Got it')
+      await clickText('.tab', 'Home')
+      await wait(800)
+      await clickText('button', 'Play')
+      await wait(7000)
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+      await wait(300)
+      await audit('stream')
+      for (const label of ['Achievements', 'Switch game', 'Audio', 'Controllers', 'Stream settings', 'Latency']) {
+        await js(`document.querySelector('[aria-label="${label}"]')?.click()`)
+        await audit(`stream-${label.toLowerCase().replace(/ /g, '-')}`)
+        await js(`document.querySelector('[aria-label="${label}"]')?.click()`)
+      }
+      await js(`document.querySelector('[aria-label="On-screen controller"]')?.click()`)
+      await audit('stream-vpad')
+    }
     fs.writeFileSync(path.join(outDir, 'a11y.json'), JSON.stringify(report, null, 1))
     app.quit()
     return

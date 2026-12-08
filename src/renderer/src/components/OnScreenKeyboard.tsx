@@ -85,7 +85,7 @@ export function OnScreenKeyboard() {
         <button className="osk-key space" onClick={() => typeKey(' ')}>
           Space <PadGlyph b="Y" />
         </button>
-        <button className="osk-key wide" onClick={() => typeKey('Backspace')} aria-label="Delete">
+        <button className="osk-key wide" onClick={() => typeKey('Backspace')}>
           Delete <PadGlyph b="X" />
         </button>
         <button className="osk-key wide" onClick={() => typeKey('Clear')}>
