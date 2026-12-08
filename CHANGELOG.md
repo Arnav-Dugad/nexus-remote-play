@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 (2026-12-08)
+
+- **Fixed:** the round-trip and jitter-buffer graphs in the Engineering overlay stayed empty; they now draw live.
+- The first-time keyboard & mouse cheat sheet moved to the top-right so it no longer covers the statistics overlay.
+- The loopback demo console now answers the handshake like a real Xbox, so keyboard & mouse, layouts and the capture prompt can be checked without a console.
+
 ## 0.19.0 (2026-12-08)
 
 - **Fixed:** the stream toolbar lost keyboard and controller focus about once a second, so Tab and the controller menu could not move through its buttons. Focus now stays put.

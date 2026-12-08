@@ -23,6 +23,7 @@ Run with `npm test` (Vitest). Last run: **115 tests, 6 files, all passing** (202
 | `debugstream` | Starts a (demo) stream and writes `debug.json` with the stream area's size. **`contentRect` height must be the window height**: a 0 here is the blank full-screen stream bug fixed in 0.15.0 |
 | `streamui` | With `NEXUS_DEMO_STREAM=1`, a loopback console in the page streams a test scene and reports a title: covers the streaming overlay, toolbar, Achievements, Switch game, Audio panels and the screenshot card; writes `streamui.json` (content height, video size, now-playing title) and `games.json` (tile sizes) |
 | `streamui2` | With `NEXUS_DEMO_STREAM=1` and Record that on: F6 and F7 clips (checked in the Captures list, named after the game), the LB+RB+View controller menu with a simulated controller (writes `focus.json`: the first toolbar button must hold focus), F1 key guide, Ctrl+Alt+Q to the session summary |
+| `streamui3` | With `NEXUS_DEMO_STREAM=1`: keyboard & mouse On (capture prompt, cheat sheet, Caps Lock layout chip), Engineering overlay graphs, Controllers and Stream settings panels |
 | `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |

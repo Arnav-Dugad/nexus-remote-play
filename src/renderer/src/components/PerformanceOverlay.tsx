@@ -41,14 +41,11 @@ export function PerformanceOverlay({
   useEffect(() => {
     const off = session.on('stats', (snap) => {
       const h = hist.current
-      const push = (a: number[], v: number | null) => {
-        if (v === null) return
-        a.push(v)
-        if (a.length > 90) a.shift()
-      }
-      push(h.rtt, snap.rttMs)
-      push(h.jb, snap.jitterBufferMs)
-      push(h.kbps, snap.bitrateKbps)
+      // New arrays (not in-place pushes) so the sparklines see a changed value and redraw.
+      const next = (a: number[], v: number | null) => (v === null ? a : [...a.slice(-89), v])
+      h.rtt = next(h.rtt, snap.rttMs)
+      h.jb = next(h.jb, snap.jitterBufferMs)
+      h.kbps = next(h.kbps, snap.bitrateKbps)
       setS(snap)
       if (level === 'engineering') setIntervals(session.renderer.frameIntervals().slice(-90))
     })

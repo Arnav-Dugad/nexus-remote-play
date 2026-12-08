@@ -1586,7 +1586,7 @@ h2 {
 }
 .cheatsheet {
   position: absolute;
-  left: 24px;
+  right: 24px;
   top: 24px;
   z-index: 27;
   width: 340px;

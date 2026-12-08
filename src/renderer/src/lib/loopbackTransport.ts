@@ -74,7 +74,14 @@ export function createLoopbackTransport(): SignalingTransport {
       pc.ondatachannel = (e) => {
         const dc = e.channel
         if (dc.label !== 'message') return
-        // Like a console, report what is being played shortly after the channel opens.
+        // Like a console: acknowledge the client's handshake, then report what is being played.
+        dc.onmessage = (m) => {
+          try {
+            if (JSON.parse(String(m.data))?.type === 'Handshake') dc.send(JSON.stringify({ type: 'HandshakeAck', version: '1.0' }))
+          } catch {
+            /* not JSON */
+          }
+        }
         dc.onopen = () =>
           setTimeout(() => {
             if (dc.readyState === 'open') dc.send(JSON.stringify({ type: 'Message', target: '/streaming/systemUi/titleinfo', content: JSON.stringify({ titleId: '1000', name: 'Demo Racer' }) }))

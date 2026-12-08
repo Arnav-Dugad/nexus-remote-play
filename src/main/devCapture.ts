@@ -202,6 +202,25 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'streamui3') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', controller: { ...s.controller, kbmMode: 'on' }, display: { ...s.display, overlayLevel: 'engineering' } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(7000)
+    await shot('s3-01-kbm-engineering')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'CapsLock' })
+    await wait(250)
+    await shot('s3-02-layout-switch')
+    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+    const tb = (label: string) => js(`document.querySelector('[aria-label="${label}"]')?.click()`)
+    await tb('Controllers')
+    await shot('s3-03-controllers')
+    await tb('Stream settings')
+    await shot('s3-04-stream-settings')
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')
