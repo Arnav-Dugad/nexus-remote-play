@@ -1,0 +1,53 @@
+# Testing
+
+## Automated tests
+
+Run with `npm test` (Vitest). Last run: **72 tests, 5 files, all passing** (2026-12-08).
+
+| Suite | Covers |
+|---|---|
+| `tests/protocol.test.ts` | Input packet byte layout (header, 23-byte gamepad frames, 28-byte metadata frames), round-trip of 4 pads, clamping, console vibration and server-metadata decoding; RFC 4380 Teredo decoding, IPv6 expansion, candidate processing/ordering, `toJSON` candidate shape; codec ordering for every preference, `b=AS` insert/replace, Opus stereo, negotiated-codec extraction; message/control envelopes |
+| `tests/input.test.ts` | Radial and trigger deadzones, standard-mapping conversion and Y inversion, remapping, Guide chord timing, keyboard/mouse mapping and decay, reset (stuck-input prevention), merging, controller naming |
+| `tests/adaptive.test.ts` | **Network simulation** with a deterministic PRNG: clean links at 5/30/60/100/150/200 ms RTT, 0.1 %, 1 %, 3 %, 5 % loss, variable jitter, sudden latency spike, sudden bandwidth reduction, Wi-Fi vs Ethernet, GPU overload, decoder overload, freeze/temporary disconnection, flapping link (hysteresis), jitter ceiling and Competitive (no adaptation); rolling percentiles; stability score; stats-collector deltas from synthetic `RTCStatsReport` entries and counter resets |
+| `tests/settings.test.ts` | Settings defaults, JSON round-trip, clamping and enum validation, ICE-server validation, built-in profile character, profile export/import with unique IDs and hostile-input sanitization; redaction of tokens, headers, e-mails, OAuth codes and public IPs |
+| `tests/services.test.ts` | **Integration against a mock Microsoft / Xbox Live / gssv backend**: device-code sign-in with `authorization_pending` polling, gamertag resolution, secure-store persistence, sign-out wipe; XBL3.0 header and gssv token exchange; console list merge (streaming + SmartGlass); full session flow (play → Provisioning ×2 → Provisioned → SDP with 204 polling → ICE → keepalive → DELETE); device-profile tiers; console-side failure codes; 401 → token refresh → retry; SmartGlass power envelope; ES256 request-signing byte layout and verification; `netsh wlan` parsing |
+
+`npm run typecheck` runs the TypeScript compiler over the whole project (strict mode).
+
+## Automated visual and performance checks (development builds)
+
+```bash
+npm run build
+NEXUS_CAPTURE=<dir> NEXUS_USERDATA=<temp dir> npx electron .                      # screenshots of every main screen
+NEXUS_CAPTURE_ONLY=bench NEXUS_CAPTURE=<dir> NEXUS_USERDATA=<temp> npx electron .  # GPU cost at 1080p/1440p/4K → bench.json
+```
+
+Capture mode is compiled out of effect in packaged builds (`app.isPackaged` guard) and uses an isolated profile directory. WebGPU validation errors are written to `<dir>/console.log`; a clean run has none.
+
+Idle CPU measurement (PowerShell, packaged app on Home):
+
+```powershell
+function CpuMs { $s=0.0; foreach($x in Get-Process NEXUS){ $s+=$x.TotalProcessorTime.TotalMilliseconds }; $s }
+$t0=CpuMs; Start-Sleep 30; $t1=CpuMs; ($t1-$t0)/(30000*[Environment]::ProcessorCount)*100
+```
+
+## Manual verification checklist (requires a real Xbox and Microsoft account)
+
+These could **not** be executed during development and must be checked on hardware before calling a release verified:
+
+- [ ] Sign in with "Sign in with Microsoft"; sign in with a code; restart NEXUS and confirm you stay signed in; sign out.
+- [ ] Console appears with the correct name, type and power state; Wake from Sleep; Restart; Turn off.
+- [ ] Start Remote Play on LAN: video appears, audio plays, controller drives the console, rumble works.
+- [ ] Overlay shows 1920×1080 (or 1280×720) at ~60 fps, H264, hardware decoder (`D3D11VideoDecoder`/`(HW)`), sensible RTT.
+- [ ] Remote session over the internet (Saudi Arabia → India); note candidate types and RTT in Network Lab.
+- [ ] Each profile (Competitive, Balanced, Cinematic, Long Distance) connects; Cinematic requests 1080p HQ.
+- [ ] Unplug the network for 3 s → stream recovers; for 20 s → automatic reconnection succeeds.
+- [ ] Put the laptop to sleep mid-session → on resume NEXUS reconnects.
+- [ ] Disconnect the controller mid-game → no stuck input on the console.
+- [ ] Switch audio output (e.g. Bluetooth headphones) mid-session; unplug the selected device → falls back to default.
+- [ ] Console message dialog (e.g. a system prompt) appears in NEXUS and the chosen button is honoured.
+- [ ] Keyboard & mouse mapping in a game; pointer lock and Esc release.
+- [ ] Experimental microphone: party chat audio reaches the other side.
+- [ ] Screenshot saved to Pictures\NEXUS.
+- [ ] Two-hour session: no memory growth beyond a few hundred MB, stability score recorded.
+- [ ] Install via `NEXUS-Setup`, auto-update from the previous release, uninstall leaves no program files.

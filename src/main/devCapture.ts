@@ -26,6 +26,28 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim().includes(${JSON.stringify(text)})); el && el.click(); return !!el })()`)
 
   await wait(1500)
+  if (only === 'bench') {
+    // GPU cost of the full enhancement chain at several output resolutions (1280x720 animated source).
+    const results: Record<string, unknown> = {}
+    for (const out of ['1080p', '1440p', '2160p']) {
+      await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, activeProfileId: 'custom-bench', customProfiles: [{ id: 'custom-bench', name: 'Bench', description: '', builtIn: false, settings: { ...s.customProfiles[0]?.settings, resolution: '1080p', codec: 'auto', maxBitrateKbps: 0, jitterBufferTargetMs: null, adaptiveJitter: true, jitterBufferCeilingMs: 40, renderMode: 'enhanced', upscaler: 'fsr1', sharpen: 'rcas', sharpness: 0.5, outputResolution: '${out}', scalingMode: 'fit', colorRange: 'auto', brightness: 0, contrast: 1, saturation: 1, gamma: 1, deband: true, debandStrength: 0.4, artifactReduction: true, artifactStrength: 0.35, autoKeyframeRecovery: true, conservativeAdaptation: false } }] }))`)
+      await js('location.reload()')
+      await wait(1500)
+      await clickText('.nav-item', 'Quality Studio')
+      await wait(1500)
+      await clickText('button', 'Before / after')
+      const samples: string[][] = []
+      for (let i = 0; i < 10; i++) {
+        await wait(500)
+        samples.push(await js(`[...document.querySelectorAll('.stat .value')].slice(0, 4).map(e => e.childNodes[0].textContent)`))
+      }
+      results[out] = samples
+    }
+    fs.writeFileSync(path.join(outDir, 'bench.json'), JSON.stringify(results, null, 1))
+    await js(`window.nexus.settings.set({})`)
+    app.quit()
+    return
+  }
   if (only === 'studio') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
     await js('location.reload()')

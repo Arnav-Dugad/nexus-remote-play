@@ -1,0 +1,41 @@
+appId: com.arnavdugad.nexus
+productName: NEXUS
+copyright: Copyright © 2026 Arnav Dugad
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - "!**/*.map"
+extraMetadata:
+  main: ./out/main/index.js
+win:
+  icon: build/icon.ico
+  executableName: NEXUS
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NEXUS
+  uninstallDisplayName: NEXUS
+  artifactName: NEXUS-Setup-${version}.${ext}
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  license: LICENSE
+portable:
+  artifactName: NEXUS-Portable-${version}.${ext}
+publish:
+  provider: github
+  owner: Arnav-Dugad
+  repo: nexus-remote-play
+  releaseType: release

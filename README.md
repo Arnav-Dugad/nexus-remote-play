@@ -1,0 +1,85 @@
+<p align="center"><img src="resources/icon.png" width="96" alt="NEXUS"></p>
+
+<h1 align="center">NEXUS</h1>
+<p align="center"><b>A fast, independent Xbox Remote Play client for Windows.</b><br>
+Low-latency streaming from your own Xbox, GPU image enhancement, an adaptive network engine and a clean interface.</p>
+
+<p align="center">
+  <a href="https://github.com/Arnav-Dugad/nexus-remote-play/releases/latest"><b>⬇ Download the latest release</b></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#status">Status</a> ·
+  <a href="#building-from-source">Build</a>
+</p>
+
+---
+
+## Download and install
+
+1. Open the **[latest release](https://github.com/Arnav-Dugad/nexus-remote-play/releases/latest)**.
+2. Download **`NEXUS-Setup-<version>.exe`** (installer, recommended, updates itself) or **`NEXUS-Portable-<version>.exe`** (no install, no auto-update).
+3. Run it. Builds are **not code-signed yet**, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. You can verify the download against the SHA-512 in `latest.yml` on the release page.
+
+Requirements: Windows 10 (1809+) or 11, 64-bit; an Xbox One or Xbox Series X|S with **remote features enabled**; the Microsoft account signed in on that console.
+
+On the Xbox: *Settings › Devices & connections › Remote features › Enable remote features*, and set *Power mode* to *Sleep* so NEXUS can wake it.
+
+## Features
+
+- **Microsoft sign-in** on Microsoft's own page (browser window or a code at microsoft.com/link). NEXUS never sees your password; tokens are encrypted with Windows DPAPI and refreshed automatically.
+- **Console management**: all consoles on the account, power state, storage, favourites, wake/turn off/restart, one-click streaming of the last console.
+- **Remote Play** over LAN or the internet: video, stereo audio, controllers with rumble (including impulse triggers where Windows exposes them), fullscreen or windowed, automatic reconnection, graceful sleep/resume.
+- **Streaming profiles**: Competitive, Balanced, Cinematic, Long Distance (tuned for international links such as Saudi Arabia → India), plus unlimited custom profiles you can duplicate, rename, import and export.
+- **NEXUS Adaptive**: a deterministic engine that watches RTT, jitter, loss, bitrate, decode and GPU time, and adjusts the jitter buffer, requests recovery keyframes and steps enhancement down, with an explanation for every change.
+- **GPU enhancement** (WebGPU): FSR 1 (EASU + RCAS), CAS, Lanczos, debanding, compression-artifact reduction, colour controls, render at native/1080p/1440p/1600p/4K, live before/after split, **measured** per-pass GPU cost.
+- **Performance overlay**: Minimal / Detailed / Engineering (frame-interval, RTT and jitter-buffer graphs), movable and scalable.
+- **Network Lab**: Wi-Fi and link details, latency to your Xbox streaming region, route trace, per-session RTT/jitter/loss/bitrate history, automatic diagnosis, direct-vs-relay comparison, privacy-safe diagnostic export.
+- **Controllers**: Xbox, Elite, DualSense, DualShock 4 and standard gamepads; deadzones, remapping, input tester with measured polling rate, Xbox-button chord, keyboard & mouse → virtual controller.
+- **Auto-update** from GitHub Releases, verified by SHA-512, never mid-session.
+- Controller, keyboard and screen-reader friendly UI; reduced-motion support.
+
+## Status
+
+NEXUS 0.1 is a working first release. Please read this before relying on it:
+
+| Area | State |
+|---|---|
+| Sign-in, token refresh, console list, power commands | Implemented, integration-tested against a mock Xbox Live backend. **Needs verification with a real account.** |
+| Streaming session (provisioning, SDP/ICE, data channels, input, audio, video) | Implemented following the protocol used by working open-source clients. **Not yet verified against a real console** (the developer machine had no console attached during development). |
+| Enhancement pipeline, overlay, UI, settings, packaging, auto-update | Verified on Windows 11 with an RTX 4060 Laptop GPU. |
+| Microphone | Experimental, off by default. |
+
+See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist in [TESTING.md](TESTING.md). Bug reports with an exported diagnostic report (Network Lab › Export report) are very welcome.
+
+## Keyboard shortcuts while streaming
+
+| Shortcut | Action |
+|---|---|
+| F11 | Toggle fullscreen |
+| Ctrl+Shift+S | Cycle performance overlay |
+| Ctrl+Shift+P | Screenshot (saved to Pictures\NEXUS) |
+| Ctrl+Shift+M | Mute / unmute |
+| Ctrl+Shift+K | Request a keyframe |
+| Ctrl+Shift+Q | Disconnect |
+| Hold View + Menu | Xbox (Guide) button |
+
+## Building from source
+
+```bash
+git clone https://github.com/Arnav-Dugad/nexus-remote-play.git
+cd nexus-remote-play
+npm ci
+npm run dev          # run with hot reload
+npm test             # 70+ unit and integration tests
+npm run typecheck
+npm run dist         # release\NEXUS-Setup-<v>.exe and NEXUS-Portable-<v>.exe
+```
+
+Node 22+ (developed with Node 24). Releases are built reproducibly by GitHub Actions from version tags (`.github/workflows/release.yml`).
+
+## Documentation
+
+[ARCHITECTURE](ARCHITECTURE.md) · [Research and foundation choice](docs/RESEARCH.md) · [PERFORMANCE](PERFORMANCE.md) · [SECURITY](SECURITY.md) · [TESTING](TESTING.md) · [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) · [ROADMAP](ROADMAP.md) · [PROGRESS](PROGRESS.md) · [CHANGELOG](CHANGELOG.md) · [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)
+
+## Legal
+
+NEXUS is open source under the [MIT license](LICENSE). It is an independent project and is **not affiliated with, endorsed by or sponsored by Microsoft**. Xbox is a trademark of Microsoft Corporation. NEXUS only connects to consoles signed in with your own account, using the same services as Microsoft's own clients. It does not modify consoles or bypass any authentication, entitlement or DRM.

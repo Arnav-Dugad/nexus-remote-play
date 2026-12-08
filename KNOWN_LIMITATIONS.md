@@ -1,0 +1,42 @@
+# Known limitations
+
+Honest list of what NEXUS 0.1 does not do, does not do yet, or cannot do.
+
+## Not yet verified on real hardware
+
+* **End-to-end streaming with a real console and account has not been tested yet.** Every protocol step follows working open-source clients and is integration-tested against a mock backend, but Xbox services can behave differently in ways mocks cannot show. See the manual checklist in [TESTING.md](TESTING.md).
+
+## Limits of the Xbox Remote Play service
+
+* **Resolution**: Remote Play sends at most 1080p at 60 fps. NEXUS can request 720p, 1080p or 1080p HQ (a higher bitrate tier). It can **upscale** for display but never labels the stream as anything other than its measured resolution. There is no native 1440p/4K Remote Play stream.
+* **Codec**: H.264 is what consoles negotiate for this client type today. HEVC is offered only if both Chromium and the console support it; NEXUS shows the negotiated codec. AV1 is not offered by Xbox Remote Play.
+* **Bitrate**: chosen by the console's encoder. NEXUS can only send an advisory ceiling (`b=AS`) at negotiation and pick the device tier.
+* **Mid-session resolution changes** need a new session; NEXUS Adaptive recommends them instead of applying them silently.
+* **Xbox Cloud Gaming** (xCloud) is out of scope for this release.
+
+## Platform / engine limits
+
+* **Exclusive-mode WASAPI audio** is not available inside Chromium. Audio uses shared-mode WASAPI with WebRTC's own A/V synchronisation.
+* **Controller battery level** is not exposed by the Windows Gamepad API, so it is not shown.
+* **Xbox (Guide) button**: Windows/XInput hides it from applications; use the View + Menu hold (configurable).
+* **Impulse-trigger rumble** depends on Chromium/Windows support for `trigger-rumble` on that controller.
+* **DualSense adaptive triggers / touchpad / gyro** are not forwarded (the Xbox protocol has no equivalent).
+* **Xbox Wireless Adapter** works when Windows exposes the controller as a standard gamepad (normal case).
+* **NVIDIA RTX Video Super Resolution / RTX HDR** are applied by the NVIDIA driver to video elements and must be enabled in NVIDIA settings. They can only act in **Direct** presentation and NEXUS cannot detect or measure when the driver applies them.
+* **DLSS / frame generation** require motion vectors and depth from the game engine; a compressed video stream has neither, so they are not offered.
+* **Motion interpolation** is not implemented. A credible implementation needs optical flow and adds at least one frame of latency; it is on the roadmap as an experimental, off-by-default option.
+* **Enhanced presentation** adds about one display refresh of latency compared with Direct presentation (≈6 ms at 165 Hz).
+* **GPU selection** applies at launch only (Chromium command-line switch), so changing it requires a restart.
+* **True input-to-photon latency** cannot be measured from inside the client; NEXUS shows network RTT, decode time and client pipeline latency separately and documents a camera-based method in PERFORMANCE.md.
+
+## Networking
+
+* Internet propagation delay cannot be reduced by client software. Jubail ↔ Manipal is about 3,000 km, so about 30 ms RTT is the physical floor even on a perfectly straight fibre; real routes are longer.
+* An optional user-controlled TURN relay is supported, but it can add latency as easily as remove it. Measure with Network Lab before keeping it. NEXUS never uses a relay by default and runs no servers of its own.
+* Route tracing uses `tracert` to the streaming region (Microsoft's servers), not to the console, because the console's address is only known inside a session.
+
+## Distribution
+
+* Releases are **not code-signed** yet, so SmartScreen warns on first run. Updates are still verified by SHA-512.
+* The portable build does not auto-update.
+* Uninstalling keeps settings in `%APPDATA%\NEXUS`; use Settings › Privacy › Delete all local data first for a complete removal.

@@ -16,18 +16,24 @@ const log = logger('update')
  * Updates are never installed silently in the middle of a session: the user chooses when to restart.
  */
 export class Updater {
-  private status: UpdateStatus = { state: app.isPackaged ? 'idle' : 'disabled', message: app.isPackaged ? undefined : 'Updates are disabled in development builds.' }
+  /** The portable build cannot replace itself; it points users at GitHub Releases instead. */
+  private readonly portable = !!process.env.PORTABLE_EXECUTABLE_DIR
+  private readonly enabled = app.isPackaged && !this.portable
+  private status: UpdateStatus = this.enabled
+    ? { state: 'idle' }
+    : { state: 'disabled', message: this.portable ? 'Portable build: download new versions from GitHub Releases.' : 'Updates are disabled in development builds.' }
   private listeners = new Set<(s: UpdateStatus) => void>()
 
   constructor() {
-    if (!app.isPackaged) return
+    if (!this.enabled) return
     autoUpdater.autoDownload = false
     autoUpdater.autoInstallOnAppQuit = true
     autoUpdater.allowPrerelease = false
     autoUpdater.logger = {
-      info: (m: unknown) => log.info(String(m)),
-      warn: (m: unknown) => log.warn(String(m)),
-      error: (m: unknown) => log.error(String(m)),
+      // First line only: electron-updater errors include full HTTP headers (cookies) we do not want in logs.
+      info: (m: unknown) => log.info(firstLine(m)),
+      warn: (m: unknown) => log.warn(firstLine(m)),
+      error: (m: unknown) => log.error(firstLine(m)),
       debug: () => undefined
     }
     autoUpdater.on('checking-for-update', () => this.set({ state: 'checking' }))
@@ -55,7 +61,7 @@ export class Updater {
   }
 
   async check(): Promise<UpdateStatus> {
-    if (!app.isPackaged) return this.status
+    if (!this.enabled) return this.status
     try {
       await autoUpdater.checkForUpdates()
     } catch (e) {
@@ -65,7 +71,7 @@ export class Updater {
   }
 
   async download(): Promise<void> {
-    if (!app.isPackaged) return
+    if (!this.enabled) return
     try {
       this.set({ ...this.status, state: 'downloading', progress: 0 })
       await autoUpdater.downloadUpdate()
@@ -89,4 +95,8 @@ function friendly(e: unknown): string {
 
 function stripHtml(s: string): string {
   return s.replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000)
+}
+
+function firstLine(m: unknown): string {
+  return String(m).split(/\r?\n/)[0]
 }

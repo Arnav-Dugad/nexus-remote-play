@@ -125,7 +125,10 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show()
+    mlog.info(`Window ready ${Math.round(process.uptime() * 1000)} ms after process start`)
+  })
   mainWindow.on('enter-full-screen', () => mainWindow?.webContents.send(IPC.fullscreenChanged, true))
   mainWindow.on('leave-full-screen', () => mainWindow?.webContents.send(IPC.fullscreenChanged, false))
 
