@@ -32,6 +32,8 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 - **Profile**: real achievement numbers and Xbox playtime (checked against Xbox Live), **recent unlocks** by day, **easy wins**, your next Gamerscore milestone, rarest achievements, and a **share card** image you can paste anywhere.
 - **Friends**: who's online and what they play, **popular with your friends**, side-by-side progress in games you both play, optional **Windows notifications** when friends come online, and an option to keep running in the notification area.
 - **Library**: everything installed on the console, with your progress and playtime; open any game on the console and stream it in one step.
+- **Consoles**: what each console is running, and a **setup check** that tells you exactly what to change on the Xbox when Remote Play can't work. Home also warns you when **Xbox Live itself** has problems.
+- **This week on Xbox**: your real playtime this week, per game, plus **achievements unlocked during each stream**.
 - **Your colours**: the interface can take your **Xbox profile colour** (made readable automatically), and each game page takes its own colour from the box art.
 
 **Streaming**
