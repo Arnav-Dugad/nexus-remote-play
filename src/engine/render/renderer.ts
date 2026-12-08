@@ -171,8 +171,21 @@ export class VideoRenderer {
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px`, left: `${(rect.width - w) / 2}px`, top: `${(rect.height - h) / 2}px` })
   }
 
-  private async initGpu(): Promise<boolean> {
-    if (this.device) return true
+  private gpuInit: Promise<boolean> | null = null
+
+  /** Single-flight: concurrent configure() calls must share one GPU device. */
+  private initGpu(): Promise<boolean> {
+    if (this.device) return Promise.resolve(true)
+    if (!this.gpuInit) {
+      this.gpuInit = this.createGpu().then((ok) => {
+        if (!ok) this.gpuInit = null
+        return ok
+      })
+    }
+    return this.gpuInit
+  }
+
+  private async createGpu(): Promise<boolean> {
     try {
       if (!('gpu' in navigator)) throw new Error('WebGPU is not available')
       const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
@@ -183,10 +196,18 @@ export class VideoRenderer {
         if (this.destroyed) return
         this.gpuError = `GPU device lost: ${info.message || info.reason}`
         this.device = null
+        this.gpuInit = null
+        this.texA = null
+        this.texB = null
         this.enhancedActive = false
         this.pipelines.clear()
         this.applyDirectStyle()
         this.onGpuError?.(this.gpuError)
+      })
+      device.addEventListener('uncapturederror', (ev) => {
+        const msg = (ev as GPUUncapturedErrorEvent).error.message
+        console.error('[renderer] WebGPU error:', msg)
+        this.gpuError = msg
       })
       this.device = device
       this.ctx = this.canvas.getContext('webgpu')

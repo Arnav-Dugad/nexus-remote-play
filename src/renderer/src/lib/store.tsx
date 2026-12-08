@@ -1,0 +1,241 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { getProfile } from '../../../shared/profiles'
+import type { AccountInfo, ConsoleInfo, HardwareInfo, NetworkProbeResult, SessionRecord, Settings, StreamProfile, UpdateStatus } from '../../../shared/types'
+import type { DeviceCodePrompt } from '../../../shared/ipc'
+import { nx } from './bridge'
+
+export type Route = 'home' | 'consoles' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
+
+export interface Toast {
+  id: number
+  title: string
+  body?: string
+  tone?: 'info' | 'ok' | 'warn' | 'danger'
+}
+
+interface Store {
+  ready: boolean
+  account: AccountInfo
+  settings: Settings
+  profile: StreamProfile
+  consoles: ConsoleInfo[]
+  consolesLoading: boolean
+  consolesError: string | null
+  update: UpdateStatus
+  hardware: HardwareInfo | null
+  probe: NetworkProbeResult | null
+  probing: boolean
+  history: SessionRecord[]
+  route: Route
+  settingsSection: string
+  streamTarget: ConsoleInfo | null
+  deviceCode: DeviceCodePrompt | null
+  fullscreen: boolean
+  toasts: Toast[]
+  navigate: (r: Route, opts?: { section?: string }) => void
+  saveSettings: (fn: (s: Settings) => Settings) => Promise<Settings>
+  refreshConsoles: (force?: boolean) => Promise<void>
+  runProbe: (trace?: boolean) => Promise<NetworkProbeResult>
+  refreshHistory: () => Promise<void>
+  startStream: (c: ConsoleInfo) => void
+  toast: (t: Omit<Toast, 'id'>) => void
+  dismissToast: (id: number) => void
+  setDeviceCode: (d: DeviceCodePrompt | null) => void
+}
+
+const Ctx = createContext<Store | null>(null)
+
+export function useStore(): Store {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('Store missing')
+  return s
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  const [account, setAccount] = useState<AccountInfo>({ signedIn: false })
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [consoles, setConsoles] = useState<ConsoleInfo[]>([])
+  const [consolesLoading, setConsolesLoading] = useState(false)
+  const [consolesError, setConsolesError] = useState<string | null>(null)
+  const [update, setUpdate] = useState<UpdateStatus>({ state: 'idle' })
+  const [hardware, setHardware] = useState<HardwareInfo | null>(null)
+  const [probe, setProbe] = useState<NetworkProbeResult | null>(null)
+  const [probing, setProbing] = useState(false)
+  const [history, setHistory] = useState<SessionRecord[]>([])
+  const [route, setRoute] = useState<Route>('home')
+  const [settingsSection, setSettingsSection] = useState('general')
+  const [streamTarget, setStreamTarget] = useState<ConsoleInfo | null>(null)
+  const [deviceCode, setDeviceCode] = useState<DeviceCodePrompt | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const toastId = useRef(0)
+
+  const toast = useCallback((t: Omit<Toast, 'id'>) => {
+    const id = ++toastId.current
+    setToasts((x) => [...x.slice(-3), { ...t, id }])
+    setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), t.tone === 'danger' ? 9000 : 5500)
+  }, [])
+
+  const dismissToast = useCallback((id: number) => setToasts((x) => x.filter((y) => y.id !== id)), [])
+
+  useEffect(() => {
+    void (async () => {
+      const [s, a, u, h] = await Promise.all([nx().settings.get(), nx().auth.getAccount(), nx().updates.status(), nx().session.history()])
+      setSettings(s)
+      setAccount(a)
+      setUpdate(u)
+      setHistory(h)
+      setRoute(s.onboardingComplete ? 'home' : 'onboarding')
+      setFullscreen(await nx().app.isFullscreen())
+      setReady(true)
+      void nx().app.hardware().then(setHardware)
+    })()
+    const offs = [
+      nx().settings.onChange(setSettings),
+      nx().auth.onEvent((e) => {
+        if (e.account) setAccount(e.account)
+        if (e.type === 'device-code' && e.deviceCode) setDeviceCode(e.deviceCode)
+        if (e.type === 'status') setDeviceCode(null)
+      }),
+      nx().updates.onStatus((s) => {
+        setUpdate(s)
+        if (s.state === 'downloaded') toast({ title: `Update ${s.version} ready`, body: 'It will be installed the next time NEXUS restarts.', tone: 'ok' })
+      }),
+      nx().app.onFullscreenChange(setFullscreen)
+    ]
+    return () => offs.forEach((o) => o())
+  }, [toast])
+
+  // Reduced motion preference
+  useEffect(() => {
+    if (!settings) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const apply = () => {
+      const on = settings.reducedMotion === 'on' || (settings.reducedMotion === 'system' && mq.matches)
+      document.documentElement.dataset.reducedMotion = String(on)
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [settings])
+
+  const saveSettings = useCallback(async (fn: (s: Settings) => Settings) => {
+    const current = await nx().settings.get()
+    const next = await nx().settings.set(fn(structuredClone(current)))
+    setSettings(next)
+    return next
+  }, [])
+
+  const refreshConsoles = useCallback(async (force = false) => {
+    setConsolesLoading(true)
+    setConsolesError(null)
+    const r = await nx().consoles.list(force)
+    if (r.ok) setConsoles(r.value)
+    else setConsolesError(r.error.message)
+    setConsolesLoading(false)
+  }, [])
+
+  useEffect(() => {
+    if (account.signedIn) void refreshConsoles()
+    else setConsoles([])
+  }, [account.signedIn, refreshConsoles])
+
+  const runProbe = useCallback(async (trace = false) => {
+    setProbing(true)
+    try {
+      const p = await nx().network.probe({ trace })
+      setProbe(p)
+      return p
+    } finally {
+      setProbing(false)
+    }
+  }, [])
+
+  const refreshHistory = useCallback(async () => setHistory(await nx().session.history()), [])
+
+  const navigate = useCallback((r: Route, opts?: { section?: string }) => {
+    if (opts?.section) setSettingsSection(opts.section)
+    setRoute(r)
+  }, [])
+
+  const startStream = useCallback(
+    (c: ConsoleInfo) => {
+      setStreamTarget(c)
+      setRoute('stream')
+      void saveSettings((s) => ({ ...s, lastConsoleId: c.serverId }))
+    },
+    [saveSettings]
+  )
+
+  const value = useMemo<Store | null>(() => {
+    if (!settings) return null
+    return {
+      ready,
+      account,
+      settings,
+      profile: getProfile(settings.activeProfileId, settings.customProfiles),
+      consoles,
+      consolesLoading,
+      consolesError,
+      update,
+      hardware,
+      probe,
+      probing,
+      history,
+      route,
+      settingsSection,
+      streamTarget,
+      deviceCode,
+      fullscreen,
+      toasts,
+      navigate,
+      saveSettings,
+      refreshConsoles,
+      runProbe,
+      refreshHistory,
+      startStream,
+      toast,
+      dismissToast,
+      setDeviceCode
+    }
+  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, deviceCode, fullscreen, toasts, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
+
+  if (!value) return <div style={{ height: '100%', background: 'var(--bg-1)' }} />
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+/** Console list ordered with the favourite first, then the last used, then by power state. */
+export function orderedConsoles(list: ConsoleInfo[], settings: Settings): ConsoleInfo[] {
+  const score = (c: ConsoleInfo) =>
+    (c.serverId === settings.favoriteConsoleId ? 100 : 0) + (c.serverId === settings.lastConsoleId ? 50 : 0) + (c.powerState === 'On' ? 10 : c.powerState === 'ConnectedStandby' ? 5 : 0)
+  return [...list].sort((a, b) => score(b) - score(a))
+}
+
+export function primaryConsole(list: ConsoleInfo[], settings: Settings): ConsoleInfo | null {
+  return orderedConsoles(list, settings)[0] ?? null
+}
+
+export function powerLabel(state: string): { label: string; tone: 'ok' | 'warn' | 'danger' | '' } {
+  switch (state) {
+    case 'On':
+      return { label: 'Online', tone: 'ok' }
+    case 'ConnectedStandby':
+      return { label: 'Sleep', tone: 'warn' }
+    case 'Off':
+      return { label: 'Off', tone: 'danger' }
+    default:
+      return { label: 'Status unknown', tone: '' }
+  }
+}
+
+export function consoleTypeLabel(t: string): string {
+  const map: Record<string, string> = {
+    XboxSeriesX: 'Xbox Series X',
+    XboxSeriesS: 'Xbox Series S',
+    XboxOne: 'Xbox One',
+    XboxOneS: 'Xbox One S',
+    XboxOneX: 'Xbox One X'
+  }
+  return map[t] ?? t
+}

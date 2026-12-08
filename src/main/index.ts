@@ -10,6 +10,7 @@ import { HttpError, NetworkError } from './http'
 import { closeLog, log, logDir, logger, recentLogs } from './log'
 import { HistoryStore, SecureStore, SettingsStore } from './stores'
 import { Updater } from './updater'
+import { devCapture } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 
 const mlog = logger('main')
@@ -18,6 +19,8 @@ const mlog = logger('main')
 // Process-level setup (must run before `ready`)
 // ---------------------------------------------------------------------------------------------
 app.setAppUserModelId('com.arnavdugad.nexus')
+// Development only: isolated profile directory for automated visual checks.
+if (!app.isPackaged && process.env.NEXUS_USERDATA) app.setPath('userData', process.env.NEXUS_USERDATA)
 crashReporter.start({ uploadToServer: false }) // local minidumps only, never uploaded
 
 if (!app.requestSingleInstanceLock()) {
@@ -37,6 +40,8 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 app.commandLine.appendSwitch('enable-features', 'WebRtcAllowH265Receive')
+// Full-resolution WebGPU timestamp queries (otherwise quantized to 100 us), so per-pass GPU cost is measurable.
+app.commandLine.appendSwitch('enable-webgpu-developer-features')
 // Chromium hides host ICE candidates behind mDNS names. A console on the same LAN cannot resolve
 // those, so a native client exposes the real host candidate to allow a direct local connection.
 if (initial.network.disableMdnsHostObfuscation) app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns')
@@ -145,6 +150,10 @@ function createWindow(): void {
     }
   })
 
+  if (!app.isPackaged && process.env.NEXUS_CAPTURE) {
+    const win = mainWindow
+    win.webContents.once('did-finish-load', () => void devCapture(win, process.env.NEXUS_CAPTURE!))
+  }
   if (process.env.ELECTRON_RENDERER_URL) void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
   else void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
 }
