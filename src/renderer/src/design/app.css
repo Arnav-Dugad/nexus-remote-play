@@ -2767,3 +2767,79 @@ html[data-reduced-motion='true'] .game-stage-cover {
   backdrop-filter: blur(18px);
   animation: fade var(--t-med) var(--ease);
 }
+
+/* Screenshot feedback in the stream */
+.capture-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: #fff;
+  pointer-events: none;
+  animation: capture-flash 320ms ease-out both;
+}
+@keyframes capture-flash {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.capture-card {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 8px 8px;
+  border-radius: 14px;
+  background: rgba(14, 14, 14, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: capture-card 3.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  pointer-events: none;
+}
+.capture-card img {
+  width: 112px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.capture-card > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.capture-card > span span {
+  font-size: 12px;
+  color: var(--text-3);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes capture-card {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+html[data-reduced-motion='true'] .capture-flash {
+  display: none;
+}
+html[data-reduced-motion='true'] .capture-card {
+  animation: none;
+}

@@ -20,7 +20,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.14.0: Record that (rolling replay buffer, F6)
 - [x] v0.15.0: FIX blank full-screen stream (content in 0-height grid row since v0.4), game-aware connecting screen
 - [x] v0.16.0: plain-language reconnecting, error screen on console photo
-- [ ] v0.17.0: further refinements
+- [x] v0.17.0: screenshot flash + thumbnail card; full audit of Settings, onboarding and stream error/reconnect screens
+- [ ] v0.18.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

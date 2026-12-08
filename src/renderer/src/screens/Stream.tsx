@@ -330,13 +330,21 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     if (file) toast({ title: `Saved the last ${got.seconds} seconds`, body: 'Find it in Captures.', tone: 'ok' })
   }, [toast])
 
+  const [shotPreview, setShotPreview] = useState<{ src: string; key: number } | null>(null)
+  const shotTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => void (shotTimer.current && clearTimeout(shotTimer.current)), [])
   const screenshot = useCallback(async () => {
     const s = sessionRef.current
     if (!s) return
     try {
       const b64 = await s.renderer.screenshot()
       const r = await nx().app.saveScreenshot(b64, titleRef.current)
-      toast(r.ok ? { title: 'Screenshot saved', body: r.value, tone: 'ok' } : { title: 'Screenshot failed', body: r.error.message, tone: 'danger' })
+      if (r.ok) {
+        // Console-style feedback: a brief flash and a thumbnail card instead of a text toast.
+        setShotPreview({ src: `data:image/png;base64,${b64}`, key: Date.now() })
+        if (shotTimer.current) clearTimeout(shotTimer.current)
+        shotTimer.current = setTimeout(() => setShotPreview(null), 3500)
+      } else toast({ title: 'Screenshot failed', body: r.error.message, tone: 'danger' })
     } catch (e) {
       toast({ title: 'Screenshot failed', body: (e as Error).message, tone: 'danger' })
     }
@@ -581,6 +589,19 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             <Icon name="disconnect" size={16} /> Disconnect
           </button>
         </div>
+      )}
+
+      {shotPreview && (
+        <>
+          <div key={`flash-${shotPreview.key}`} className="capture-flash" aria-hidden />
+          <div key={`card-${shotPreview.key}`} className="capture-card" role="status">
+            <img src={shotPreview.src} alt="" />
+            <span>
+              <strong>Screenshot saved</strong>
+              <span>{title ?? 'Captures'}</span>
+            </span>
+          </div>
+        </>
       )}
 
       {padMenu && !connecting && (

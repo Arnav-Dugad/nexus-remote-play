@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 (2026-12-08)
+
+- **Screenshots feel like the console**: a quick flash and a thumbnail card in the corner (with the game's name) instead of a text notification.
+
 ## 0.16.0 (2026-12-08)
 
 - **Clearer reconnecting**: instead of technical codes, the screen says what happened ("Connection lost", "Couldn't reach your console") and shows the attempt, for example "attempt 2 of 5".

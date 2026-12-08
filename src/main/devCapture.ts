@@ -123,6 +123,18 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'settingsall') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Settings')
+    for (const label of ['Account', 'General', 'Graphics', 'Network', 'Audio', 'Display', 'Privacy', 'Advanced', 'Updates', 'About']) {
+      await clickText('.nav-item', label)
+      await shot(`set-${label.toLowerCase()}`)
+    }
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')
