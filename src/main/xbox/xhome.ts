@@ -1,0 +1,356 @@
+import crypto from 'node:crypto'
+import { HttpError, request } from '../http'
+import { logger } from '../log'
+import type { XboxAuth } from '../auth/xboxAuth'
+import type {
+  ConsoleInfo,
+  PowerCommand,
+  ProvisionState,
+  RemoteIceCandidate,
+  ResolutionTier,
+  SdpAnswer,
+  SessionHandle,
+  StartSessionOptions
+} from '../../shared/types'
+
+const log = logger('xhome')
+
+/**
+ * Client for Xbox home streaming ("xHome") on the gssv service, and for SmartGlass console
+ * management (xccs). Endpoint shapes follow the behaviour documented by Greenlight and XStreaming
+ * (MIT). All requests use the signed-in user's own tokens.
+ */
+
+// The resolution tier is requested through the client device profile. Values observed in public
+// clients: android -> 720p, windows -> 1080p, tizen -> 1080p with a higher bitrate ceiling.
+const OS_FOR_TIER: Record<ResolutionTier, string> = { '720p': 'android', '1080p': 'windows', '1080p-hq': 'tizen' }
+
+export function deviceInfoHeader(tier: ResolutionTier): string {
+  return JSON.stringify({
+    appInfo: {
+      env: {
+        clientAppId: 'www.xbox.com',
+        clientAppType: 'browser',
+        clientAppVersion: '26.1.97',
+        clientSdkVersion: '10.3.7',
+        httpEnvironment: 'prod',
+        sdkInstallId: ''
+      }
+    },
+    dev: {
+      hw: { make: 'Microsoft', model: 'unknown', sdktype: 'web' },
+      os: { name: OS_FOR_TIER[tier], ver: '22631.2715', platform: 'desktop' },
+      displayInfo: { dimensions: { widthInPixels: 1920, heightInPixels: 1080 }, pixelDensity: { dpiX: 1, dpiY: 1 } },
+      browser: { browserName: 'chrome', browserVersion: '130.0' }
+    }
+  })
+}
+
+interface ActiveSession {
+  path: string
+  baseUri: string
+  stopped: boolean
+}
+
+export class XHomeClient {
+  private sessions = new Map<string, ActiveSession>()
+  private consolesCache: { at: number; list: ConsoleInfo[] } | null = null
+
+  constructor(private auth: XboxAuth) {}
+
+  private async base(): Promise<{ baseUri: string; token: string }> {
+    const t = await this.auth.getGssvToken()
+    const region = t.regions.find((r) => r.isDefault) ?? t.regions[0]
+    if (!region) throw new Error('Xbox streaming did not return a region for this account.')
+    return { baseUri: region.baseUri.replace(/\/$/, ''), token: t.gsToken }
+  }
+
+  /** Authenticated gssv request with one automatic token refresh on 401/403. */
+  private async gssv<T>(method: 'GET' | 'POST' | 'DELETE', pathOrUrl: string, body?: unknown, headers: Record<string, string> = {}, baseOverride?: string) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { baseUri, token } = await this.base()
+      const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${baseOverride ?? baseUri}/${pathOrUrl.replace(/^\//, '')}`
+      try {
+        return await request<T>(url, {
+          method,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...headers },
+          body: body === undefined ? (method === 'POST' ? '' : undefined) : JSON.stringify(body),
+          accept: [204],
+          timeoutMs: 20000
+        })
+      } catch (e) {
+        if (attempt === 0 && e instanceof HttpError && (e.status === 401 || e.status === 403)) {
+          log.warn('gssv rejected token; refreshing streaming token')
+          this.auth.invalidateStreamingToken()
+          continue
+        }
+        throw e
+      }
+    }
+    throw new Error('unreachable')
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Consoles
+  // ------------------------------------------------------------------------------------------
+
+  async listConsoles(force = false): Promise<ConsoleInfo[]> {
+    if (!force && this.consolesCache && Date.now() - this.consolesCache.at < 15000) return this.consolesCache.list
+
+    const [streaming, smartglass] = await Promise.allSettled([this.listStreamingServers(), this.listSmartglassDevices()])
+    const byId = new Map<string, ConsoleInfo>()
+    if (streaming.status === 'fulfilled') for (const c of streaming.value) byId.set(c.serverId, c)
+    else log.warn('Streaming console list failed', streaming.reason)
+
+    if (smartglass.status === 'fulfilled') {
+      for (const d of smartglass.value) {
+        const existing = byId.get(d.serverId)
+        if (existing) {
+          byId.set(d.serverId, {
+            ...existing,
+            powerState: d.powerState !== 'Unknown' ? d.powerState : existing.powerState,
+            wakeSupported: d.wakeSupported,
+            storage: d.storage
+          })
+        } else {
+          byId.set(d.serverId, d)
+        }
+      }
+    } else log.warn('SmartGlass console list failed', smartglass.reason)
+
+    if (streaming.status === 'rejected' && smartglass.status === 'rejected') throw streaming.reason
+    const list = [...byId.values()]
+    this.consolesCache = { at: Date.now(), list }
+    log.info(`Found ${list.length} console(s)`)
+    return list
+  }
+
+  private async listStreamingServers(): Promise<ConsoleInfo[]> {
+    const res = await this.gssv<{ results?: { serverId: string; deviceName: string; consoleType: string; powerState: string; outOfHomeWarning?: boolean }[] }>(
+      'GET',
+      'v6/servers/home?mr=50',
+      undefined,
+      { 'X-MS-Device-Info': deviceInfoHeader('1080p') }
+    )
+    return (res.json?.results ?? []).map((r) => ({
+      serverId: r.serverId,
+      name: r.deviceName,
+      consoleType: r.consoleType,
+      powerState: r.powerState ?? 'Unknown',
+      remotePlayEnabled: true,
+      wakeSupported: r.powerState === 'ConnectedStandby',
+      outOfHomeWarning: r.outOfHomeWarning
+    }))
+  }
+
+  private smartglassHeaders(auth: string): Record<string, string> {
+    return {
+      Authorization: auth,
+      'Accept-Language': 'en-US',
+      skillplatform: 'RemoteManagement',
+      'x-xbl-contract-version': '4',
+      'x-xbl-client-name': 'XboxApp',
+      'x-xbl-client-type': 'UWA',
+      'x-xbl-client-version': '39.39.22001.0',
+      'Content-Type': 'application/json'
+    }
+  }
+
+  private async listSmartglassDevices(): Promise<ConsoleInfo[]> {
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{
+      result?: {
+        id: string
+        name: string
+        consoleType: string
+        powerState: string
+        consoleStreamingEnabled?: boolean
+        remoteManagementEnabled?: boolean
+        storageDevices?: { totalSpaceBytes?: number; freeSpaceBytes?: number }[]
+      }[]
+    }>('https://xccs.xboxlive.com/lists/devices?queryCurrentDevice=false&includeStorageDevices=true', {
+      headers: this.smartglassHeaders(auth)
+    })
+    return (res.json?.result ?? []).map((d) => {
+      const total = d.storageDevices?.reduce((a, s) => a + (s.totalSpaceBytes ?? 0), 0)
+      const free = d.storageDevices?.reduce((a, s) => a + (s.freeSpaceBytes ?? 0), 0)
+      return {
+        serverId: d.id,
+        name: d.name,
+        consoleType: d.consoleType,
+        powerState: d.powerState ?? 'Unknown',
+        remotePlayEnabled: d.consoleStreamingEnabled ?? false,
+        wakeSupported: !!d.remoteManagementEnabled,
+        storage: total ? { total, free } : undefined
+      }
+    })
+  }
+
+  async power(serverId: string, command: PowerCommand): Promise<void> {
+    const auth = await this.auth.webAuthorizationHeader()
+    await request('https://xccs.xboxlive.com/commands', {
+      method: 'POST',
+      headers: this.smartglassHeaders(auth),
+      body: JSON.stringify({
+        destination: 'Xbox',
+        type: 'Power',
+        command,
+        sessionId: crypto.randomUUID(),
+        sourceId: 'com.microsoft.smartglass',
+        parameters: [],
+        linkedXboxId: serverId
+      })
+    })
+    this.consolesCache = null
+    log.info(`Power command ${command} sent`)
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Streaming sessions
+  // ------------------------------------------------------------------------------------------
+
+  private session(id: string): ActiveSession {
+    const s = this.sessions.get(id)
+    if (!s) throw new Error('This streaming session is no longer active.')
+    return s
+  }
+
+  async startSession(opts: StartSessionOptions): Promise<SessionHandle> {
+    const { baseUri } = await this.base()
+    const tzOffset = -new Date().getTimezoneOffset()
+    const res = await this.gssv<{ sessionPath: string; sessionId?: string }>(
+      'POST',
+      'v5/sessions/home/play',
+      {
+        clientSessionId: '',
+        titleIds: [],
+        systemUpdateGroup: '',
+        settings: {
+          nanoVersion: 'V3;WebrtcTransport.dll',
+          enableTextToSpeech: false,
+          highContrast: 0,
+          locale: opts.locale,
+          useIceConnection: false,
+          timezoneOffsetMinutes: tzOffset,
+          sdkType: 'web',
+          osName: OS_FOR_TIER[opts.resolution]
+        },
+        serverId: opts.serverId,
+        fallbackRegionNames: []
+      },
+      { 'X-MS-Device-Info': deviceInfoHeader(opts.resolution) }
+    )
+    const sessionPath = res.json.sessionPath.replace(/^\//, '')
+    const sessionId = sessionPath.split('/').pop() ?? sessionPath
+    this.sessions.set(sessionId, { path: sessionPath, baseUri, stopped: false })
+    log.info(`Session created (${opts.resolution} tier requested)`)
+    return { sessionId, sessionPath }
+  }
+
+  async waitProvisioned(sessionId: string, timeoutMs = 120000): Promise<ProvisionState> {
+    const s = this.session(sessionId)
+    const deadline = Date.now() + timeoutMs
+    let connectSent = false
+    let last = ''
+    while (Date.now() < deadline) {
+      if (s.stopped) throw new Error('Session was cancelled.')
+      const res = await this.gssv<{ state: ProvisionState; errorDetails?: { code?: string; message?: string } }>('GET', `${s.path}/state`, undefined, {}, s.baseUri)
+      const state = res.json?.state ?? 'Provisioning'
+      if (state !== last) log.info(`Session state: ${state}`)
+      last = state
+      if (state === 'Provisioned') return state
+      if (state === 'Failed') {
+        const code = res.json?.errorDetails?.code ?? 'Unknown'
+        throw new SessionFailedError(code, res.json?.errorDetails?.message ?? 'The console could not start streaming.')
+      }
+      if (state === 'ReadyToConnect' && !connectSent) {
+        connectSent = true
+        const userToken = await this.auth.getTransferToken()
+        await this.gssv('POST', `${s.path}/connect`, { userToken }, {}, s.baseUri)
+      }
+      await new Promise((r) => setTimeout(r, 1000))
+    }
+    throw new Error('The console did not become ready in time. Make sure it is on or in Sleep mode with remote features enabled.')
+  }
+
+  private async pollExchange<T>(s: ActiveSession, path: string, timeoutMs = 30000): Promise<T> {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      if (s.stopped) throw new Error('Session was cancelled.')
+      const res = await this.gssv<{ exchangeResponse?: string; errorDetails?: { code?: string; message?: string } }>('GET', path, undefined, {}, s.baseUri)
+      if (res.status === 200 && res.json?.exchangeResponse) return JSON.parse(res.json.exchangeResponse) as T
+      if (res.json?.errorDetails) throw new SessionFailedError(res.json.errorDetails.code ?? 'Exchange', res.json.errorDetails.message ?? 'Negotiation failed')
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    throw new Error('Timed out while negotiating the stream with the console.')
+  }
+
+  async exchangeSdp(sessionId: string, sdp: string): Promise<SdpAnswer> {
+    const s = this.session(sessionId)
+    await this.gssv(
+      'POST',
+      `${s.path}/sdp`,
+      {
+        messageType: 'offer',
+        sdp,
+        configuration: {
+          chatConfiguration: {
+            bytesPerSample: 2,
+            expectedClipDurationMs: 20,
+            format: { codec: 'opus', container: 'webm' },
+            numChannels: 1,
+            sampleFrequencyHz: 24000
+          },
+          chat: { minVersion: 1, maxVersion: 1 },
+          control: { minVersion: 1, maxVersion: 3 },
+          input: { minVersion: 1, maxVersion: 8 },
+          message: { minVersion: 1, maxVersion: 1 }
+        }
+      },
+      {},
+      s.baseUri
+    )
+    const answer = await this.pollExchange<SdpAnswer>(s, `${s.path}/sdp`)
+    if (!answer?.sdp) throw new SessionFailedError(String(answer?.status ?? 'NoSdp'), 'The console did not accept the stream configuration.')
+    return answer
+  }
+
+  async exchangeIce(sessionId: string, candidates: RemoteIceCandidate[]): Promise<RemoteIceCandidate[]> {
+    const s = this.session(sessionId)
+    await this.gssv('POST', `${s.path}/ice`, { messageType: 'iceCandidate', candidate: candidates }, {}, s.baseUri)
+    const remote = await this.pollExchange<RemoteIceCandidate[]>(s, `${s.path}/ice`)
+    return Array.isArray(remote) ? remote : []
+  }
+
+  async keepalive(sessionId: string): Promise<void> {
+    const s = this.session(sessionId)
+    await this.gssv('POST', `${s.path}/keepalive`, undefined, {}, s.baseUri)
+  }
+
+  async stop(sessionId: string): Promise<void> {
+    const s = this.sessions.get(sessionId)
+    if (!s) return
+    s.stopped = true
+    this.sessions.delete(sessionId)
+    try {
+      await this.gssv('DELETE', s.path, undefined, {}, s.baseUri)
+      log.info('Session stopped')
+    } catch (e) {
+      log.warn('Session stop request failed (the console will time the session out)', e)
+    }
+  }
+
+  async stopAll(): Promise<void> {
+    await Promise.allSettled([...this.sessions.keys()].map((id) => this.stop(id)))
+  }
+}
+
+export class SessionFailedError extends Error {
+  constructor(
+    public code: string,
+    message: string
+  ) {
+    super(message)
+    this.name = 'SessionFailedError'
+  }
+}

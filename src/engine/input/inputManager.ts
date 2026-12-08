@@ -1,0 +1,292 @@
+import type { ControllerSettings } from '../../shared/types'
+import { neutralGamepad, type GamepadState, type VibrationReport } from '../protocol/inputPacket'
+import { GuideChord, KeyboardMouseMapper, mapStandardGamepad, mergeStates, sameState } from './mapping'
+
+export interface ConnectedPad {
+  slot: number
+  id: string
+  name: string
+  mapping: string
+  vibration: boolean
+  triggerRumble: boolean
+}
+
+export interface InputManagerEvents {
+  onStates(states: GamepadState[]): void
+  onPadsChanged(pads: ConnectedPad[]): void
+}
+
+/** Friendly controller names from the Gamepad API id string. */
+export function controllerName(id: string): string {
+  const s = id.toLowerCase()
+  if (s.includes('dualsense edge') || (s.includes('054c') && s.includes('0df2'))) return 'DualSense Edge'
+  if (s.includes('dualsense') || (s.includes('054c') && s.includes('0ce6'))) return 'DualSense'
+  if (s.includes('054c') && (s.includes('05c4') || s.includes('09cc'))) return 'DualShock 4'
+  if (s.includes('elite')) return 'Xbox Elite Controller'
+  if (s.includes('xbox series') || s.includes('0b12') || s.includes('0b13')) return 'Xbox Series X|S Controller'
+  if (s.includes('xbox') || s.includes('xinput') || s.includes('045e')) return 'Xbox Controller'
+  return id.replace(/\(.*?\)/g, '').trim() || 'Gamepad'
+}
+
+/**
+ * Polls the Gamepad API at 250 Hz (independent of display refresh), maps each physical controller to
+ * a virtual Xbox controller slot (0-3) and reports state changes immediately, plus a heartbeat
+ * every 32 ms so a lost packet can never leave a button held on the console.
+ */
+export class InputManager {
+  private timer: ReturnType<typeof setInterval> | null = null
+  private slots = new Map<number, number>() // physical gamepad index -> virtual slot
+  private chords = new Map<number, GuideChord>()
+  private last = new Map<number, GamepadState>()
+  private lastSent = 0
+  private kbm: KeyboardMouseMapper
+  private kbmActive = false
+  private pollIntervals: number[] = []
+  private lastPoll = 0
+  private enabled = true
+
+  constructor(
+    private cfg: ControllerSettings,
+    private events: InputManagerEvents
+  ) {
+    this.kbm = new KeyboardMouseMapper(cfg)
+  }
+
+  setConfig(cfg: ControllerSettings): void {
+    this.cfg = cfg
+    this.kbm.setConfig(cfg)
+    this.chords.clear()
+  }
+
+  start(): void {
+    if (this.timer) return
+    window.addEventListener('gamepadconnected', this.onConnect)
+    window.addEventListener('gamepaddisconnected', this.onDisconnect)
+    window.addEventListener('blur', this.onBlur)
+    this.refreshSlots()
+    this.timer = setInterval(() => this.poll(), 4)
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
+    window.removeEventListener('gamepadconnected', this.onConnect)
+    window.removeEventListener('gamepaddisconnected', this.onDisconnect)
+    window.removeEventListener('blur', this.onBlur)
+    this.detachKeyboardMouse()
+    this.stopAllRumble()
+  }
+
+  /** Pauses input forwarding (e.g. while a settings panel has focus) and sends neutral state. */
+  setEnabled(on: boolean): void {
+    this.enabled = on
+    if (!on) this.sendNeutral()
+  }
+
+  connectedPads(): ConnectedPad[] {
+    const pads: ConnectedPad[] = []
+    for (const gp of navigator.getGamepads()) {
+      if (!gp) continue
+      const slot = this.slots.get(gp.index)
+      if (slot === undefined) continue
+      const effects = (gp.vibrationActuator as unknown as { effects?: string[] } | null)?.effects ?? []
+      pads.push({
+        slot,
+        id: gp.id,
+        name: controllerName(gp.id),
+        mapping: gp.mapping || 'non-standard',
+        vibration: !!gp.vibrationActuator,
+        triggerRumble: effects.includes('trigger-rumble')
+      })
+    }
+    return pads.sort((a, b) => a.slot - b.slot)
+  }
+
+  /** Virtual slots that should be announced to the console. Slot 0 always exists (keyboard/mouse or first pad). */
+  activeSlots(): number[] {
+    const s = new Set<number>([0, ...this.slots.values()])
+    return [...s].sort()
+  }
+
+  pollStats(): { hz: number; jitterMs: number } {
+    const a = this.pollIntervals
+    if (a.length < 2) return { hz: 0, jitterMs: 0 }
+    const mean = a.reduce((x, y) => x + y, 0) / a.length
+    const sd = Math.sqrt(a.reduce((x, y) => x + (y - mean) ** 2, 0) / a.length)
+    return { hz: 1000 / mean, jitterMs: sd }
+  }
+
+  private onConnect = () => {
+    this.refreshSlots()
+  }
+
+  private onDisconnect = (e: GamepadEvent) => {
+    const slot = this.slots.get(e.gamepad.index)
+    this.slots.delete(e.gamepad.index)
+    if (slot !== undefined) {
+      // Release everything that controller was holding.
+      this.last.set(slot, neutralGamepad(slot))
+      this.events.onStates([neutralGamepad(slot)])
+    }
+    this.events.onPadsChanged(this.connectedPads())
+  }
+
+  private onBlur = () => {
+    this.kbm.reset()
+  }
+
+  private refreshSlots(): void {
+    const used = new Set(this.slots.values())
+    for (const gp of navigator.getGamepads()) {
+      if (!gp || this.slots.has(gp.index)) continue
+      let slot = 0
+      while (used.has(slot) && slot < 4) slot++
+      if (slot >= 4) continue
+      used.add(slot)
+      this.slots.set(gp.index, slot)
+    }
+    this.events.onPadsChanged(this.connectedPads())
+  }
+
+  private poll(): void {
+    const now = performance.now()
+    if (this.lastPoll) {
+      this.pollIntervals.push(now - this.lastPoll)
+      if (this.pollIntervals.length > 250) this.pollIntervals.shift()
+    }
+    this.lastPoll = now
+    if (!this.enabled) return
+
+    const states = new Map<number, GamepadState>()
+    for (const gp of navigator.getGamepads()) {
+      if (!gp || !gp.connected) continue
+      let slot = this.slots.get(gp.index)
+      if (slot === undefined) {
+        this.refreshSlots()
+        slot = this.slots.get(gp.index)
+        if (slot === undefined) continue
+      }
+      let st = mapStandardGamepad(gp, slot, this.cfg)
+      let chord = this.chords.get(slot)
+      if (!chord) {
+        chord = new GuideChord(this.cfg.guideChordMs)
+        this.chords.set(slot, chord)
+      }
+      st = chord.apply(st, now)
+      states.set(slot, states.has(slot) ? mergeStates(states.get(slot)!, st) : st)
+    }
+    if (this.kbmActive) {
+      const k = this.kbm.state(0, now)
+      states.set(0, states.has(0) ? mergeStates(states.get(0)!, k) : k)
+    }
+
+    const changed: GamepadState[] = []
+    for (const [slot, st] of states) {
+      if (!sameState(this.last.get(slot), st)) changed.push(st)
+      this.last.set(slot, st)
+    }
+    if (changed.length) {
+      this.lastSent = now
+      this.events.onStates(changed)
+    } else if (now - this.lastSent > 32 && states.size) {
+      this.lastSent = now
+      this.events.onStates([...states.values()])
+    }
+  }
+
+  /** Neutral state for every slot: used on disconnect, pause and focus loss to prevent stuck inputs. */
+  sendNeutral(): void {
+    this.kbm.reset()
+    const slots = this.activeSlots()
+    for (const s of slots) this.last.set(s, neutralGamepad(s))
+    this.events.onStates(slots.map((s) => neutralGamepad(s)))
+  }
+
+  // ----- keyboard & mouse -----
+
+  private kbmTarget: HTMLElement | null = null
+
+  attachKeyboardMouse(target: HTMLElement): void {
+    if (!this.cfg.keyboardMouse || this.kbmActive) return
+    this.kbmActive = true
+    this.kbmTarget = target
+    window.addEventListener('keydown', this.onKeyDown, true)
+    window.addEventListener('keyup', this.onKeyUp, true)
+    target.addEventListener('mousedown', this.onMouseDown)
+    window.addEventListener('mouseup', this.onMouseUp)
+    window.addEventListener('mousemove', this.onMouseMove)
+    target.addEventListener('contextmenu', this.prevent)
+  }
+
+  detachKeyboardMouse(): void {
+    if (!this.kbmActive) return
+    this.kbmActive = false
+    window.removeEventListener('keydown', this.onKeyDown, true)
+    window.removeEventListener('keyup', this.onKeyUp, true)
+    this.kbmTarget?.removeEventListener('mousedown', this.onMouseDown)
+    window.removeEventListener('mouseup', this.onMouseUp)
+    window.removeEventListener('mousemove', this.onMouseMove)
+    this.kbmTarget?.removeEventListener('contextmenu', this.prevent)
+    if (document.pointerLockElement) document.exitPointerLock()
+    this.kbm.reset()
+    this.kbmTarget = null
+  }
+
+  private prevent = (e: Event) => e.preventDefault()
+
+  private onKeyDown = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.code === 'F11') return // app shortcuts stay available
+    if (this.kbm.keyDown(e.code)) e.preventDefault()
+  }
+
+  private onKeyUp = (e: KeyboardEvent) => {
+    if (this.kbm.keyUp(e.code)) e.preventDefault()
+  }
+
+  private onMouseDown = (e: MouseEvent) => {
+    if (!document.pointerLockElement && this.kbmTarget) {
+      void this.kbmTarget.requestPointerLock()
+      return
+    }
+    this.kbm.mouseDown(e.button)
+  }
+
+  private onMouseUp = (e: MouseEvent) => this.kbm.mouseUp(e.button)
+
+  private onMouseMove = (e: MouseEvent) => {
+    if (document.pointerLockElement) this.kbm.mouseMove(e.movementX, e.movementY, performance.now())
+  }
+
+  // ----- vibration -----
+
+  vibrate(r: VibrationReport): void {
+    if (!this.cfg.vibration) return
+    const intensity = this.cfg.vibrationIntensity
+    for (const gp of navigator.getGamepads()) {
+      if (!gp || this.slots.get(gp.index) !== r.gamepadIndex || !gp.vibrationActuator) continue
+      const act = gp.vibrationActuator as GamepadHapticActuator & { effects?: string[] }
+      const duration = Math.max(0, Math.min(5000, r.durationMs || 0))
+      if (r.leftMotor === 0 && r.rightMotor === 0 && r.leftTrigger === 0 && r.rightTrigger === 0) {
+        void act.reset?.()
+        continue
+      }
+      const useTriggers = this.cfg.triggerRumble && act.effects?.includes('trigger-rumble') && (r.leftTrigger > 0 || r.rightTrigger > 0)
+      const params = {
+        startDelay: Math.min(1000, r.delayMs || 0),
+        duration: duration || 100,
+        strongMagnitude: r.leftMotor * intensity,
+        weakMagnitude: r.rightMotor * intensity,
+        ...(useTriggers ? { leftTrigger: r.leftTrigger * intensity, rightTrigger: r.rightTrigger * intensity } : {})
+      }
+      void act.playEffect((useTriggers ? 'trigger-rumble' : 'dual-rumble') as GamepadHapticEffectType, params).catch(() => undefined)
+    }
+  }
+
+  testRumble(slot: number): void {
+    this.vibrate({ gamepadIndex: slot, leftMotor: 0.8, rightMotor: 0.5, leftTrigger: 0.4, rightTrigger: 0.4, durationMs: 400, delayMs: 0, repeat: 0 })
+  }
+
+  private stopAllRumble(): void {
+    for (const gp of navigator.getGamepads()) void (gp?.vibrationActuator as { reset?: () => Promise<unknown> } | null)?.reset?.()
+  }
+}

@@ -1,0 +1,232 @@
+import os from 'node:os'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The service layer runs in Electron's main process; for tests the Electron APIs it touches are stubbed.
+vi.mock('electron', () => ({
+  app: { getPath: () => os.tmpdir(), isPackaged: true },
+  BrowserWindow: class {},
+  session: { fromPartition: () => ({ clearStorageData: async () => undefined }) },
+  safeStorage: { isEncryptionAvailable: () => false }
+}))
+
+const { XboxAuth } = await import('../src/main/auth/xboxAuth')
+const { XHomeClient, deviceInfoHeader } = await import('../src/main/xbox/xhome')
+const { buildSigningPayload, generateSigningKey, signRequest, verifySignatureForTest, windowsTimestamp } = await import('../src/main/auth/signer')
+const { parseNetshWlan } = await import('../src/main/diagnostics')
+
+type Handler = (url: URL, init: RequestInit) => { status: number; body?: unknown; headers?: Record<string, string> } | undefined
+const calls: { url: string; method: string; body?: string; headers: Record<string, string> }[] = []
+let handler: Handler
+
+function json(status: number, body?: unknown, headers: Record<string, string> = {}) {
+  const nullBody = status === 204 || body === undefined
+  return new Response(nullBody ? null : typeof body === 'string' ? body : JSON.stringify(body), { status, headers })
+}
+
+beforeEach(() => {
+  calls.length = 0
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
+    const url = new URL(input)
+    calls.push({ url: input, method: init.method ?? 'GET', body: init.body as string | undefined, headers: (init.headers ?? {}) as Record<string, string> })
+    const r = handler(url, init)
+    if (!r) return json(404, { error: 'unhandled ' + url.pathname })
+    return json(r.status, r.body, r.headers)
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const memoryStore = () => {
+  let data: unknown = null
+  return { available: () => true, load: () => data, save: (d: unknown) => (data = d), clear: () => (data = null), peek: () => data }
+}
+
+const future = () => new Date(Date.now() + 3600_000).toISOString()
+
+/** A fake Microsoft + Xbox Live + gssv backend implementing the endpoints NEXUS uses. */
+function fakeXbox(opts: { pending?: number; sessionStates?: string[]; sdpPolls?: number; gsReject?: number } = {}) {
+  let pending = opts.pending ?? 1
+  const states = [...(opts.sessionStates ?? ['Provisioning', 'Provisioned'])]
+  let sdpPolls = opts.sdpPolls ?? 1
+  let gsReject = opts.gsReject ?? 0
+  let deleted = false
+  const h: Handler = (url, init) => {
+    const p = url.pathname
+    if (url.host === 'login.microsoftonline.com' && p.endsWith('/devicecode'))
+      return { status: 200, body: { user_code: 'ABCD-1234', device_code: 'dev', verification_uri: 'https://www.microsoft.com/link', expires_in: 60, interval: 0.01 } }
+    if (url.host === 'login.microsoftonline.com' && p.endsWith('/token')) {
+      if (pending-- > 0) return { status: 400, body: { error: 'authorization_pending' } }
+      return { status: 200, body: { access_token: 'AT', refresh_token: 'RT', expires_in: 3600 } }
+    }
+    if (url.host === 'user.auth.xboxlive.com') return { status: 200, body: { Token: 'XASU', NotAfter: future() } }
+    if (url.host === 'xsts.auth.xboxlive.com') {
+      const rp = JSON.parse(String(init.body)).RelyingParty
+      return { status: 200, body: { Token: rp === 'http://xboxlive.com' ? 'WEB' : 'GSSV', NotAfter: future(), DisplayClaims: { xui: [{ uhs: 'UHS', gtg: 'TestTag', xid: '2535' }] } } }
+    }
+    if (url.host === 'xhome.gssv-play-prod.xboxlive.com' && p === '/v2/login/user')
+      return { status: 200, body: { gsToken: 'GS', durationInSeconds: 14400, offeringSettings: { regions: [{ name: 'UAE', baseUri: 'https://uae.gssv.example', isDefault: true }] } } }
+    if (url.host === 'uae.gssv.example') {
+      const auth = (init.headers as Record<string, string>).Authorization
+      if (gsReject > 0) {
+        gsReject--
+        return { status: 401 }
+      }
+      if (auth !== 'Bearer GS') return { status: 401 }
+      if (p === '/v6/servers/home') return { status: 200, body: { results: [{ serverId: 'F400', deviceName: 'Jubail Series X', consoleType: 'XboxSeriesX', powerState: 'ConnectedStandby' }] } }
+      if (p === '/v5/sessions/home/play') return { status: 200, body: { sessionPath: 'v5/sessions/home/S1' } }
+      if (p === '/v5/sessions/home/S1/state') {
+        const s = states.length > 1 ? states.shift()! : states[0]
+        return { status: 200, body: s === 'Failed' ? { state: s, errorDetails: { code: 'RemotePlayDisabled', message: 'off' } } : { state: s } }
+      }
+      if (p === '/v5/sessions/home/S1/sdp' && init.method === 'POST') return { status: 202 }
+      if (p === '/v5/sessions/home/S1/sdp') {
+        if (sdpPolls-- > 0) return { status: 204 }
+        return { status: 200, body: { exchangeResponse: JSON.stringify({ sdp: 'v=0\r\nanswer', status: 'success' }) } }
+      }
+      if (p === '/v5/sessions/home/S1/ice' && init.method === 'POST') return { status: 202 }
+      if (p === '/v5/sessions/home/S1/ice') return { status: 200, body: { exchangeResponse: JSON.stringify([{ candidate: 'a=candidate:1 1 UDP 1 203.0.113.9 3074 typ host', sdpMid: '0', sdpMLineIndex: 0 }]) } }
+      if (p === '/v5/sessions/home/S1/keepalive') return { status: 200 }
+      if (p === '/v5/sessions/home/S1' && init.method === 'DELETE') {
+        deleted = true
+        return { status: 200 }
+      }
+    }
+    if (url.host === 'xccs.xboxlive.com' && p === '/lists/devices')
+      return { status: 200, body: { result: [{ id: 'F400', name: 'Jubail Series X', consoleType: 'XboxSeriesX', powerState: 'On', consoleStreamingEnabled: true, remoteManagementEnabled: true, storageDevices: [{ totalSpaceBytes: 1e12, freeSpaceBytes: 4e11 }] }] } }
+    if (url.host === 'xccs.xboxlive.com' && p === '/commands') return { status: 200, body: { result: 'ok' } }
+    return undefined
+  }
+  return { h, wasDeleted: () => deleted }
+}
+
+async function signedInAuth(fx = fakeXbox()) {
+  handler = fx.h
+  const store = memoryStore()
+  const auth = new XboxAuth(store as never)
+  auth.minPollIntervalMs = 0
+  const events: string[] = []
+  auth.onEvent((e) => events.push(e.type))
+  const account = await auth.signInDeviceCode()
+  return { auth, store, account, events, fx }
+}
+
+describe('authentication (device code flow against a mock Microsoft backend)', () => {
+  it('polls until authorized, resolves the gamertag and persists only via the secure store', async () => {
+    const { account, store, events } = await signedInAuth(fakeXbox({ pending: 2 }))
+    expect(account).toMatchObject({ signedIn: true, gamertag: 'TestTag', xuid: '2535', method: 'device-code' })
+    expect(events).toContain('device-code')
+    expect(events).toContain('status')
+    expect((store.peek() as { user: { refresh_token: string } }).user.refresh_token).toBe('RT')
+  })
+
+  it('builds the XBL3.0 header and exchanges a gssv streaming token with regions', async () => {
+    const { auth } = await signedInAuth()
+    expect(await auth.webAuthorizationHeader()).toBe('XBL3.0 x=UHS;WEB')
+    const gs = await auth.getGssvToken()
+    expect(gs.gsToken).toBe('GS')
+    expect(gs.regions[0].baseUri).toBe('https://uae.gssv.example')
+    const login = calls.find((c) => c.url.endsWith('/v2/login/user'))!
+    expect(JSON.parse(login.body!)).toEqual({ token: 'GSSV', offeringId: 'xhome' })
+  })
+
+  it('signs out and wipes credentials', async () => {
+    const { auth, store } = await signedInAuth()
+    auth.signOut()
+    expect(store.peek()).toBeNull()
+    expect(auth.account().signedIn).toBe(false)
+    await expect(auth.getWebToken()).rejects.toThrow(/sign in/i)
+  })
+})
+
+describe('xHome session signaling (mock gssv service)', () => {
+  it('lists consoles, merging streaming and SmartGlass data', async () => {
+    const { auth } = await signedInAuth()
+    const consoles = await new XHomeClient(auth).listConsoles(true)
+    expect(consoles).toHaveLength(1)
+    expect(consoles[0]).toMatchObject({ serverId: 'F400', name: 'Jubail Series X', powerState: 'On', remotePlayEnabled: true, wakeSupported: true })
+    expect(consoles[0].storage?.free).toBe(4e11)
+  })
+
+  it('runs the full start -> provisioned -> SDP -> ICE -> keepalive -> stop flow', async () => {
+    const fx = fakeXbox({ sessionStates: ['Provisioning', 'Provisioning', 'Provisioned'], sdpPolls: 2 })
+    const { auth } = await signedInAuth(fx)
+    const x = new XHomeClient(auth)
+    const h = await x.startSession({ serverId: 'F400', resolution: '1080p', locale: 'en-US' })
+    expect(h.sessionId).toBe('S1')
+    const play = calls.find((c) => c.url.endsWith('/play'))!
+    expect(JSON.parse(play.body!)).toMatchObject({ serverId: 'F400', settings: { osName: 'windows', sdkType: 'web', nanoVersion: 'V3;WebrtcTransport.dll' } })
+    expect(JSON.parse(play.headers['X-MS-Device-Info']).dev.os.name).toBe('windows')
+    expect(await x.waitProvisioned('S1')).toBe('Provisioned')
+    const answer = await x.exchangeSdp('S1', 'v=0\r\noffer')
+    expect(answer.sdp).toContain('answer')
+    const sdpPost = calls.find((c) => c.url.endsWith('/sdp') && c.method === 'POST')!
+    expect(JSON.parse(sdpPost.body!).configuration.input).toEqual({ minVersion: 1, maxVersion: 8 })
+    const ice = await x.exchangeIce('S1', [{ candidate: 'candidate:1 1 udp 1 192.168.1.2 5000 typ host', sdpMid: '0', sdpMLineIndex: 0 }])
+    expect(ice[0].candidate).toContain('203.0.113.9')
+    await x.keepalive('S1')
+    await x.stop('S1')
+    expect(fx.wasDeleted()).toBe(true)
+    await expect(x.keepalive('S1')).rejects.toThrow(/no longer active/)
+  }, 15000)
+
+  it('maps resolution tiers to device profiles', () => {
+    expect(JSON.parse(deviceInfoHeader('720p')).dev.os.name).toBe('android')
+    expect(JSON.parse(deviceInfoHeader('1080p-hq')).dev.os.name).toBe('tizen')
+  })
+
+  it('surfaces console-side failures with their error code', async () => {
+    const { auth } = await signedInAuth(fakeXbox({ sessionStates: ['Failed'] }))
+    const x = new XHomeClient(auth)
+    await x.startSession({ serverId: 'F400', resolution: '720p', locale: 'en-US' })
+    await expect(x.waitProvisioned('S1')).rejects.toMatchObject({ name: 'SessionFailedError', code: 'RemotePlayDisabled' })
+  })
+
+  it('refreshes the streaming token once on 401 and retries', async () => {
+    const { auth } = await signedInAuth(fakeXbox({ gsReject: 1 }))
+    const list = await new XHomeClient(auth).listConsoles(true)
+    expect(list[0].serverId).toBe('F400')
+    expect(calls.filter((c) => c.url.endsWith('/v2/login/user')).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('sends SmartGlass power commands with the documented envelope', async () => {
+    const { auth } = await signedInAuth()
+    await new XHomeClient(auth).power('F400', 'WakeUp')
+    const cmd = calls.find((c) => c.url.endsWith('/commands'))!
+    expect(JSON.parse(cmd.body!)).toMatchObject({ destination: 'Xbox', type: 'Power', command: 'WakeUp', linkedXboxId: 'F400' })
+    expect(cmd.headers.Authorization).toBe('XBL3.0 x=UHS;WEB')
+  })
+})
+
+describe('request signing', () => {
+  it('builds the documented byte layout and produces verifiable ES256 signatures', () => {
+    const ts = windowsTimestamp(Date.UTC(2026, 0, 1))
+    const payload = buildSigningPayload('POST', 'https://sisu.xboxlive.com/authorize?x=1', '', '{"a":1}', ts)
+    expect(payload.readInt32BE(0)).toBe(1)
+    expect(payload.readBigUInt64BE(5)).toBe(ts)
+    expect(payload.subarray(14, 18).toString()).toBe('POST')
+    expect(payload.includes(Buffer.from('/authorize\0'))).toBe(true)
+    expect(payload.includes(Buffer.from('x=1'))).toBe(false) // query string is not signed
+    const key = generateSigningKey()
+    const sig = signRequest(key, 'https://sisu.xboxlive.com/authorize', '', '{"a":1}')
+    expect(Buffer.from(sig, 'base64').length).toBe(12 + 64)
+    expect(verifySignatureForTest(key, 'https://sisu.xboxlive.com/authorize', '', '{"a":1}', sig)).toBe(true)
+    expect(verifySignatureForTest(key, 'https://sisu.xboxlive.com/authorize', '', '{"a":2}', sig)).toBe(false)
+  })
+})
+
+describe('network diagnostics parsing', () => {
+  it('parses netsh wlan output', () => {
+    const out = `
+    Name                   : Wi-Fi
+    State                  : connected
+    SSID                   : HomeNet
+    Radio type             : 802.11ax
+    Band                   : 5 GHz
+    Channel                : 44
+    Receive rate (Mbps)    : 1201
+    Transmit rate (Mbps)   : 960.5
+    Signal                 : 92%`
+    const w = parseNetshWlan(out)
+    expect(w).toMatchObject({ connected: true, ssid: 'HomeNet', band: '5 GHz', signalPct: 92, receiveRateMbps: 1201, transmitRateMbps: 960.5 })
+    expect(parseNetshWlan('There is no wireless interface on the system.').connected).toBe(false)
+  })
+})

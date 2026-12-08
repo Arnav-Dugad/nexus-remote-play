@@ -1,0 +1,205 @@
+import type { ControllerSettings, Settings, StreamProfile } from './types'
+import { sanitizeProfileSettings } from './profiles'
+
+export const SETTINGS_SCHEMA_VERSION = 1
+
+/** Xbox button -> index in the W3C "standard" gamepad mapping. */
+export const DEFAULT_BUTTON_MAP: Record<string, number> = {
+  A: 0,
+  B: 1,
+  X: 2,
+  Y: 3,
+  LeftShoulder: 4,
+  RightShoulder: 5,
+  LeftTrigger: 6,
+  RightTrigger: 7,
+  View: 8,
+  Menu: 9,
+  LeftThumb: 10,
+  RightThumb: 11,
+  DPadUp: 12,
+  DPadDown: 13,
+  DPadLeft: 14,
+  DPadRight: 15,
+  Nexus: 16
+}
+
+export const XBOX_BUTTONS = Object.keys(DEFAULT_BUTTON_MAP)
+
+/** KeyboardEvent.code -> virtual controller control. Mouse is handled separately (right stick + triggers). */
+export const DEFAULT_KEY_MAP: Record<string, string> = {
+  KeyW: 'LeftStickUp',
+  KeyS: 'LeftStickDown',
+  KeyA: 'LeftStickLeft',
+  KeyD: 'LeftStickRight',
+  Space: 'A',
+  KeyC: 'B',
+  KeyR: 'X',
+  KeyE: 'Y',
+  KeyQ: 'LeftShoulder',
+  KeyG: 'RightShoulder',
+  ShiftLeft: 'LeftThumb',
+  KeyV: 'RightThumb',
+  Tab: 'View',
+  Enter: 'Menu',
+  ArrowUp: 'DPadUp',
+  ArrowDown: 'DPadDown',
+  ArrowLeft: 'DPadLeft',
+  ArrowRight: 'DPadRight',
+  Home: 'Nexus'
+}
+
+export const KEY_TARGETS = [...XBOX_BUTTONS, 'LeftStickUp', 'LeftStickDown', 'LeftStickLeft', 'LeftStickRight', 'RightStickUp', 'RightStickDown', 'RightStickLeft', 'RightStickRight']
+
+export const DEFAULT_CONTROLLER: ControllerSettings = {
+  leftStickDeadzone: 0.1,
+  rightStickDeadzone: 0.1,
+  leftTriggerDeadzone: 0.02,
+  rightTriggerDeadzone: 0.02,
+  vibration: true,
+  vibrationIntensity: 1,
+  triggerRumble: true,
+  buttonMap: { ...DEFAULT_BUTTON_MAP },
+  guideChordMs: 800,
+  keyboardMouse: false,
+  mouseSensitivity: 1,
+  keyMap: { ...DEFAULT_KEY_MAP }
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  schemaVersion: SETTINGS_SCHEMA_VERSION,
+  onboardingComplete: false,
+  activeProfileId: 'balanced',
+  customProfiles: [],
+  lastConsoleId: null,
+  favoriteConsoleId: null,
+  locale: 'en-US',
+  controller: DEFAULT_CONTROLLER,
+  audio: { outputDeviceId: '', volume: 1, muted: false, microphone: false, inputDeviceId: '' },
+  network: { preferIPv6: false, iceServers: [], forceRelay: false, disableMdnsHostObfuscation: true },
+  display: {
+    startFullscreen: true,
+    overlayLevel: 'minimal',
+    overlayPosition: { x: 16, y: 16 },
+    overlayScale: 1,
+    overlayOpacity: 0.85,
+    hideToolbarAfterMs: 2500
+  },
+  gpuPreference: 'high-performance',
+  reducedMotion: 'system',
+  autoReconnect: true,
+  maxReconnectAttempts: 5,
+  autoCheckUpdates: true,
+  telemetryOptIn: false,
+  experimental: { microphone: false }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const num = (v: unknown, lo: number, hi: number, d: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d
+const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
+const str = (v: unknown, d: string, max = 256) => (typeof v === 'string' ? v.slice(0, max) : d)
+const pick = <T extends string>(v: unknown, values: readonly T[], d: T): T =>
+  typeof v === 'string' && (values as readonly string[]).includes(v) ? (v as T) : d
+
+function sanitizeMap<T extends string | number>(raw: unknown, defaults: Record<string, T>, valid: (v: unknown) => boolean): Record<string, T> {
+  if (!isObj(raw)) return { ...defaults }
+  const out: Record<string, T> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof k === 'string' && k.length < 40 && valid(v)) out[k] = v as T
+  }
+  return out
+}
+
+/**
+ * Merges untrusted persisted settings with defaults, clamping every value to its valid range.
+ * Unknown keys are dropped. Never throws.
+ */
+export function sanitizeSettings(raw: unknown): Settings {
+  const d = DEFAULT_SETTINGS
+  const r = isObj(raw) ? raw : {}
+  const c = isObj(r.controller) ? r.controller : {}
+  const a = isObj(r.audio) ? r.audio : {}
+  const n = isObj(r.network) ? r.network : {}
+  const disp = isObj(r.display) ? r.display : {}
+  const pos = isObj(disp.overlayPosition) ? disp.overlayPosition : {}
+  const exp = isObj(r.experimental) ? r.experimental : {}
+
+  const customProfiles: StreamProfile[] = Array.isArray(r.customProfiles)
+    ? r.customProfiles
+        .filter(isObj)
+        .filter((p) => typeof p.id === 'string' && p.id.startsWith('custom-'))
+        .slice(0, 50)
+        .map((p) => ({
+          id: String(p.id).slice(0, 64),
+          name: str(p.name, 'Custom', 48),
+          description: str(p.description, '', 200),
+          builtIn: false,
+          settings: sanitizeProfileSettings(p.settings)
+        }))
+    : []
+
+  const iceServers = Array.isArray(n.iceServers)
+    ? n.iceServers
+        .filter(isObj)
+        .filter((s) => typeof s.urls === 'string' && /^(stun|turn|turns):/i.test(s.urls))
+        .slice(0, 4)
+        .map((s) => ({
+          urls: String(s.urls).slice(0, 256),
+          ...(typeof s.username === 'string' ? { username: s.username.slice(0, 128) } : {}),
+          ...(typeof s.credential === 'string' ? { credential: s.credential.slice(0, 256) } : {})
+        }))
+    : []
+
+  return {
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
+    onboardingComplete: bool(r.onboardingComplete, d.onboardingComplete),
+    activeProfileId: str(r.activeProfileId, d.activeProfileId, 64),
+    customProfiles,
+    lastConsoleId: typeof r.lastConsoleId === 'string' ? r.lastConsoleId.slice(0, 64) : null,
+    favoriteConsoleId: typeof r.favoriteConsoleId === 'string' ? r.favoriteConsoleId.slice(0, 64) : null,
+    locale: /^[a-z]{2}-[A-Z]{2}$/.test(String(r.locale)) ? String(r.locale) : d.locale,
+    controller: {
+      leftStickDeadzone: num(c.leftStickDeadzone, 0, 0.5, d.controller.leftStickDeadzone),
+      rightStickDeadzone: num(c.rightStickDeadzone, 0, 0.5, d.controller.rightStickDeadzone),
+      leftTriggerDeadzone: num(c.leftTriggerDeadzone, 0, 0.5, d.controller.leftTriggerDeadzone),
+      rightTriggerDeadzone: num(c.rightTriggerDeadzone, 0, 0.5, d.controller.rightTriggerDeadzone),
+      vibration: bool(c.vibration, d.controller.vibration),
+      vibrationIntensity: num(c.vibrationIntensity, 0, 1, d.controller.vibrationIntensity),
+      triggerRumble: bool(c.triggerRumble, d.controller.triggerRumble),
+      buttonMap: { ...DEFAULT_BUTTON_MAP, ...sanitizeMap<number>(c.buttonMap, DEFAULT_BUTTON_MAP, (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 32) },
+      guideChordMs: num(c.guideChordMs, 0, 3000, d.controller.guideChordMs),
+      keyboardMouse: bool(c.keyboardMouse, d.controller.keyboardMouse),
+      mouseSensitivity: num(c.mouseSensitivity, 0.1, 5, d.controller.mouseSensitivity),
+      keyMap: sanitizeMap<string>(c.keyMap, DEFAULT_KEY_MAP, (v) => typeof v === 'string' && KEY_TARGETS.includes(v))
+    },
+    audio: {
+      outputDeviceId: str(a.outputDeviceId, '', 512),
+      volume: num(a.volume, 0, 1, d.audio.volume),
+      muted: bool(a.muted, false),
+      microphone: bool(a.microphone, false),
+      inputDeviceId: str(a.inputDeviceId, '', 512)
+    },
+    network: {
+      preferIPv6: bool(n.preferIPv6, d.network.preferIPv6),
+      iceServers,
+      forceRelay: bool(n.forceRelay, false) && iceServers.some((s) => /^turns?:/i.test(s.urls)),
+      disableMdnsHostObfuscation: bool(n.disableMdnsHostObfuscation, d.network.disableMdnsHostObfuscation)
+    },
+    display: {
+      startFullscreen: bool(disp.startFullscreen, d.display.startFullscreen),
+      overlayLevel: pick(disp.overlayLevel, ['off', 'minimal', 'detailed', 'engineering'] as const, d.display.overlayLevel),
+      overlayPosition: { x: num(pos.x, 0, 10000, 16), y: num(pos.y, 0, 10000, 16) },
+      overlayScale: num(disp.overlayScale, 0.6, 2, 1),
+      overlayOpacity: num(disp.overlayOpacity, 0.2, 1, d.display.overlayOpacity),
+      hideToolbarAfterMs: num(disp.hideToolbarAfterMs, 800, 20000, d.display.hideToolbarAfterMs)
+    },
+    gpuPreference: pick(r.gpuPreference, ['high-performance', 'low-power', 'system'] as const, d.gpuPreference),
+    reducedMotion: pick(r.reducedMotion, ['system', 'on', 'off'] as const, d.reducedMotion),
+    autoReconnect: bool(r.autoReconnect, d.autoReconnect),
+    maxReconnectAttempts: Math.round(num(r.maxReconnectAttempts, 0, 20, d.maxReconnectAttempts)),
+    autoCheckUpdates: bool(r.autoCheckUpdates, d.autoCheckUpdates),
+    telemetryOptIn: bool(r.telemetryOptIn, false),
+    experimental: { microphone: bool(exp.microphone, false) }
+  }
+}

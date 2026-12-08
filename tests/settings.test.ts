@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+import { BUILT_IN_PROFILES, getProfile, parseProfileImport, sanitizeProfileSettings, serializeProfile } from '../src/shared/profiles'
+import { DEFAULT_SETTINGS, sanitizeSettings } from '../src/shared/settings'
+import { redactIp, redactString, redactValue } from '../src/shared/redact'
+
+describe('settings persistence & validation', () => {
+  it('returns defaults for garbage input', () => {
+    expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS)
+    expect(sanitizeSettings('nope')).toEqual(DEFAULT_SETTINGS)
+    expect(sanitizeSettings({ controller: 5, audio: [] })).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('round-trips through JSON unchanged', () => {
+    const s = sanitizeSettings({ ...DEFAULT_SETTINGS, lastConsoleId: 'F4000ABC', autoReconnect: false })
+    expect(sanitizeSettings(JSON.parse(JSON.stringify(s)))).toEqual(s)
+  })
+
+  it('clamps out-of-range values and rejects unknown enums', () => {
+    const s = sanitizeSettings({
+      controller: { leftStickDeadzone: 9, mouseSensitivity: -3, keyMap: { KeyW: 'LeftStickUp', KeyX: 'FireMissiles' } },
+      audio: { volume: 7 },
+      display: { overlayLevel: 'ultra', overlayOpacity: 0 },
+      gpuPreference: 'quantum',
+      maxReconnectAttempts: 1000,
+      locale: '../../etc'
+    })
+    expect(s.controller.leftStickDeadzone).toBe(0.5)
+    expect(s.controller.mouseSensitivity).toBe(0.1)
+    expect(s.controller.keyMap).toEqual({ KeyW: 'LeftStickUp' })
+    expect(s.audio.volume).toBe(1)
+    expect(s.display.overlayLevel).toBe('minimal')
+    expect(s.display.overlayOpacity).toBe(0.2)
+    expect(s.gpuPreference).toBe('high-performance')
+    expect(s.maxReconnectAttempts).toBe(20)
+    expect(s.locale).toBe('en-US')
+  })
+
+  it('only accepts stun/turn ICE servers and only forces relay when a TURN server exists', () => {
+    const s = sanitizeSettings({ network: { iceServers: [{ urls: 'http://evil' }, { urls: 'stun:stun.example.org:3478' }], forceRelay: true } })
+    expect(s.network.iceServers).toEqual([{ urls: 'stun:stun.example.org:3478' }])
+    expect(s.network.forceRelay).toBe(false)
+    const t = sanitizeSettings({ network: { iceServers: [{ urls: 'turn:relay.example.org:3478', username: 'u', credential: 'p' }], forceRelay: true } })
+    expect(t.network.forceRelay).toBe(true)
+  })
+})
+
+describe('streaming profiles', () => {
+  it('ships the four tuned built-in profiles with the expected character', () => {
+    expect(BUILT_IN_PROFILES.map((p) => p.id)).toEqual(['competitive', 'balanced', 'cinematic', 'long-distance'])
+    const comp = getProfile('competitive', [])
+    expect(comp.settings.renderMode).toBe('direct')
+    expect(comp.settings.jitterBufferTargetMs).toBe(0)
+    expect(getProfile('cinematic', []).settings.resolution).toBe('1080p-hq')
+    expect(getProfile('long-distance', []).settings.conservativeAdaptation).toBe(true)
+    expect(getProfile('missing', []).id).toBe('balanced')
+  })
+
+  it('exports and imports a profile, assigning a unique id', () => {
+    const custom = { ...BUILT_IN_PROFILES[1], id: 'custom-mine', name: 'Mine', builtIn: false }
+    const json = serializeProfile(custom)
+    const imported = parseProfileImport(json, ['custom-mine'])
+    expect(imported.id).toBe('custom-mine-2')
+    expect(imported.name).toBe('Mine')
+    expect(imported.builtIn).toBe(false)
+    expect(imported.settings).toEqual(custom.settings)
+  })
+
+  it('rejects files that are not NEXUS profiles and sanitizes hostile values', () => {
+    expect(() => parseProfileImport('{}', [])).toThrow(/not a NEXUS/)
+    expect(() => parseProfileImport('{{', [])).toThrow(/not valid JSON/)
+    const p = sanitizeProfileSettings({ resolution: '8k', sharpness: 99, maxBitrateKbps: -5, renderMode: 'magic' })
+    expect(p.resolution).toBe('1080p')
+    expect(p.sharpness).toBe(1)
+    expect(p.maxBitrateKbps).toBe(0)
+    expect(p.renderMode).toBe('enhanced')
+  })
+})
+
+describe('privacy redaction', () => {
+  it('redacts tokens, auth headers, emails, OAuth codes and public IPs', () => {
+    const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXZhbHVl'
+    const input = `Authorization: Bearer abc.def-123 XBL3.0 x=123456;${jwt} user me@example.com ip 203.0.113.77 lan 192.168.1.20 redirect ?code=M.C123_abc&state=xyz "refresh_token":"M.R3_BAY.secret"`
+    const out = redactString(input)
+    expect(out).not.toContain('abc.def-123')
+    expect(out).not.toContain(jwt)
+    expect(out).not.toContain('me@example.com')
+    expect(out).not.toContain('203.0.113.77')
+    expect(out).toContain('192.168.1.20')
+    expect(out).not.toContain('M.C123_abc')
+    expect(out).not.toContain('M.R3_BAY.secret')
+  })
+
+  it('redacts sensitive object keys recursively', () => {
+    const v = redactValue({ gsToken: 'x', nested: { refresh_token: 'y', gamertag: 'Arnav', fps: 60 }, list: [{ Authorization: 'z' }] }) as Record<string, any>
+    expect(v.gsToken).toBe('[redacted]')
+    expect(v.nested.refresh_token).toBe('[redacted]')
+    expect(v.nested.gamertag).toBe('[redacted]')
+    expect(v.nested.fps).toBe(60)
+    expect(v.list[0].Authorization).toBe('[redacted]')
+  })
+
+  it('keeps private addresses and masks public ones', () => {
+    expect(redactIp('10.0.0.4')).toBe('10.0.0.4')
+    expect(redactIp('8.8.4.4')).toBe('8.8.x.x')
+    expect(redactIp('fe80::1')).toBe('fe80::1')
+    expect(redactIp('2405:201:abcd::1')).toBe('2405:201:x:x:x:x')
+  })
+})

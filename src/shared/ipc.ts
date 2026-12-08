@@ -1,0 +1,137 @@
+import type {
+  AccountInfo,
+  ConsoleInfo,
+  HardwareInfo,
+  LogEntryForUi,
+  NetworkProbeResult,
+  PowerCommand,
+  ProvisionState,
+  RemoteIceCandidate,
+  SdpAnswer,
+  SessionHandle,
+  SessionRecord,
+  Settings,
+  StartSessionOptions,
+  UpdateStatus
+} from './types'
+
+/** Result envelope so the renderer receives structured, user-safe errors instead of rejected promises. */
+export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string; status?: number } }
+
+export interface DeviceCodePrompt {
+  userCode: string
+  verificationUri: string
+  expiresInSec: number
+}
+
+export interface AuthEvent {
+  type: 'status' | 'device-code' | 'error'
+  account?: AccountInfo
+  deviceCode?: DeviceCodePrompt
+  message?: string
+}
+
+/** API exposed to the renderer through the preload bridge as `window.nexus`. */
+export interface NexusApi {
+  app: {
+    info(): Promise<{ version: string; platform: string; electron: string; chrome: string; userData: string; isPackaged: boolean }>
+    openExternal(url: string): Promise<void>
+    setFullscreen(on: boolean): Promise<void>
+    isFullscreen(): Promise<boolean>
+    onFullscreenChange(cb: (on: boolean) => void): () => void
+    onPowerEvent(cb: (e: 'suspend' | 'resume' | 'lock-screen' | 'unlock-screen') => void): () => void
+    relaunch(): Promise<void>
+    deleteAllData(): Promise<IpcResult<void>>
+    saveScreenshot(pngBase64: string): Promise<IpcResult<string>>
+    exportFile(defaultName: string, content: string): Promise<IpcResult<string | null>>
+    importFile(): Promise<IpcResult<string | null>>
+    hardware(): Promise<HardwareInfo>
+  }
+  auth: {
+    getAccount(): Promise<AccountInfo>
+    signInBrowser(): Promise<IpcResult<AccountInfo>>
+    signInDeviceCode(): Promise<IpcResult<AccountInfo>>
+    cancelSignIn(): Promise<void>
+    signOut(): Promise<void>
+    onEvent(cb: (e: AuthEvent) => void): () => void
+  }
+  consoles: {
+    list(force?: boolean): Promise<IpcResult<ConsoleInfo[]>>
+    power(serverId: string, command: PowerCommand): Promise<IpcResult<void>>
+  }
+  session: {
+    start(opts: StartSessionOptions): Promise<IpcResult<SessionHandle>>
+    waitProvisioned(sessionId: string): Promise<IpcResult<ProvisionState>>
+    exchangeSdp(sessionId: string, sdp: string): Promise<IpcResult<SdpAnswer>>
+    exchangeIce(sessionId: string, candidates: RemoteIceCandidate[]): Promise<IpcResult<RemoteIceCandidate[]>>
+    keepalive(sessionId: string): Promise<IpcResult<void>>
+    stop(sessionId: string): Promise<IpcResult<void>>
+    record(rec: SessionRecord): Promise<void>
+    history(): Promise<SessionRecord[]>
+    clearHistory(): Promise<void>
+  }
+  settings: {
+    get(): Promise<Settings>
+    set(next: Settings): Promise<Settings>
+    onChange(cb: (s: Settings) => void): () => void
+  }
+  network: {
+    probe(opts: { trace: boolean }): Promise<NetworkProbeResult>
+  }
+  updates: {
+    status(): Promise<UpdateStatus>
+    check(): Promise<UpdateStatus>
+    download(): Promise<void>
+    install(): Promise<void>
+    onStatus(cb: (s: UpdateStatus) => void): () => void
+  }
+  logs: {
+    recent(): Promise<LogEntryForUi[]>
+    write(level: LogEntryForUi['level'], scope: string, message: string): void
+    exportReport(extra: Record<string, unknown>): Promise<IpcResult<string | null>>
+  }
+}
+
+export const IPC = {
+  appInfo: 'app:info',
+  openExternal: 'app:openExternal',
+  setFullscreen: 'app:setFullscreen',
+  isFullscreen: 'app:isFullscreen',
+  fullscreenChanged: 'app:fullscreenChanged',
+  powerEvent: 'app:powerEvent',
+  relaunch: 'app:relaunch',
+  deleteAllData: 'app:deleteAllData',
+  saveScreenshot: 'app:saveScreenshot',
+  exportFile: 'app:exportFile',
+  importFile: 'app:importFile',
+  hardware: 'app:hardware',
+  authGet: 'auth:get',
+  authSignInBrowser: 'auth:signInBrowser',
+  authSignInDeviceCode: 'auth:signInDeviceCode',
+  authCancel: 'auth:cancel',
+  authSignOut: 'auth:signOut',
+  authEvent: 'auth:event',
+  consolesList: 'consoles:list',
+  consolesPower: 'consoles:power',
+  sessionStart: 'session:start',
+  sessionWait: 'session:wait',
+  sessionSdp: 'session:sdp',
+  sessionIce: 'session:ice',
+  sessionKeepalive: 'session:keepalive',
+  sessionStop: 'session:stop',
+  sessionRecord: 'session:record',
+  sessionHistory: 'session:history',
+  sessionClearHistory: 'session:clearHistory',
+  settingsGet: 'settings:get',
+  settingsSet: 'settings:set',
+  settingsChanged: 'settings:changed',
+  networkProbe: 'network:probe',
+  updStatus: 'updates:status',
+  updCheck: 'updates:check',
+  updDownload: 'updates:download',
+  updInstall: 'updates:install',
+  updEvent: 'updates:event',
+  logsRecent: 'logs:recent',
+  logsWrite: 'logs:write',
+  logsExport: 'logs:export'
+} as const

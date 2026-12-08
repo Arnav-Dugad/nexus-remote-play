@@ -1,0 +1,304 @@
+// Shared types used by the main process, the preload bridge, the streaming engine and the UI.
+// Pure TypeScript: no Electron, Node or DOM imports, so the engine can be reused on other platforms.
+
+export type ResolutionTier = '720p' | '1080p' | '1080p-hq'
+export type CodecPreference = 'auto' | 'h264-high' | 'h264-main' | 'h264-baseline' | 'hevc'
+export type RenderMode = 'direct' | 'enhanced'
+export type UpscalerKind = 'bilinear' | 'lanczos' | 'fsr1'
+export type SharpenKind = 'none' | 'cas' | 'rcas'
+export type ScalingMode = 'fit' | 'fill' | 'stretch'
+export type OutputResolution = 'native' | '1080p' | '1440p' | '1600p' | '2160p'
+export type ColorRangeMode = 'auto' | 'expand-limited'
+export type OverlayLevel = 'off' | 'minimal' | 'detailed' | 'engineering'
+export type GpuPreference = 'high-performance' | 'low-power' | 'system'
+export type ProfileId = 'competitive' | 'balanced' | 'cinematic' | 'long-distance' | string
+
+/** Everything that defines how a stream is requested, received and rendered. */
+export interface StreamProfileSettings {
+  resolution: ResolutionTier
+  codec: CodecPreference
+  /** Requested maximum receive bitrate in kbit/s, 0 = let the console decide. Advisory (SDP b=AS). */
+  maxBitrateKbps: number
+  /** Jitter buffer target in ms; null lets WebRTC adapt automatically. */
+  jitterBufferTargetMs: number | null
+  /** Allow NEXUS Adaptive to move the jitter buffer target within [0, jitterBufferCeilingMs]. */
+  adaptiveJitter: boolean
+  jitterBufferCeilingMs: number
+  renderMode: RenderMode
+  upscaler: UpscalerKind
+  sharpen: SharpenKind
+  sharpness: number // 0..1
+  outputResolution: OutputResolution
+  scalingMode: ScalingMode
+  colorRange: ColorRangeMode
+  brightness: number // -0.5..0.5
+  contrast: number // 0.5..1.5
+  saturation: number // 0..2
+  gamma: number // 0.7..1.4
+  deband: boolean
+  debandStrength: number // 0..1
+  artifactReduction: boolean
+  artifactStrength: number // 0..1
+  /** Request a keyframe automatically when a freeze or decode stall is detected. */
+  autoKeyframeRecovery: boolean
+  /** Conservative adaptation thresholds (long-distance links). */
+  conservativeAdaptation: boolean
+}
+
+export interface StreamProfile {
+  id: ProfileId
+  name: string
+  description: string
+  builtIn: boolean
+  settings: StreamProfileSettings
+}
+
+export interface ControllerSettings {
+  leftStickDeadzone: number // 0..0.5 radial
+  rightStickDeadzone: number
+  leftTriggerDeadzone: number // 0..0.5
+  rightTriggerDeadzone: number
+  vibration: boolean
+  vibrationIntensity: number // 0..1
+  triggerRumble: boolean
+  /** Button remapping: target Xbox button -> source standard-gamepad button index. */
+  buttonMap: Record<string, number>
+  /** Hold View+Menu for this many ms to press the Xbox (Nexus) button. 0 disables. */
+  guideChordMs: number
+  keyboardMouse: boolean
+  mouseSensitivity: number // 0.1..5
+  keyMap: Record<string, string> // KeyboardEvent.code -> Xbox button / axis name
+}
+
+export interface AudioSettings {
+  outputDeviceId: string // '' = system default
+  volume: number // 0..1
+  muted: boolean
+  microphone: boolean
+  inputDeviceId: string
+}
+
+export interface NetworkSettings {
+  preferIPv6: boolean
+  /** Optional user-controlled STUN/TURN servers. Empty = none (direct ICE only). */
+  iceServers: { urls: string; username?: string; credential?: string }[]
+  forceRelay: boolean
+  disableMdnsHostObfuscation: boolean
+}
+
+export interface DisplaySettings {
+  startFullscreen: boolean
+  overlayLevel: OverlayLevel
+  overlayPosition: { x: number; y: number }
+  overlayScale: number
+  overlayOpacity: number
+  hideToolbarAfterMs: number
+}
+
+export interface Settings {
+  schemaVersion: number
+  onboardingComplete: boolean
+  activeProfileId: ProfileId
+  customProfiles: StreamProfile[]
+  lastConsoleId: string | null
+  favoriteConsoleId: string | null
+  locale: string
+  controller: ControllerSettings
+  audio: AudioSettings
+  network: NetworkSettings
+  display: DisplaySettings
+  gpuPreference: GpuPreference
+  reducedMotion: 'system' | 'on' | 'off'
+  autoReconnect: boolean
+  maxReconnectAttempts: number
+  autoCheckUpdates: boolean
+  telemetryOptIn: boolean
+  /** Experimental features are hidden unless enabled here. */
+  experimental: { microphone: boolean }
+}
+
+// ----- Account / consoles -----
+
+export interface AccountInfo {
+  signedIn: boolean
+  gamertag?: string
+  xuid?: string
+  method?: 'xal' | 'device-code'
+}
+
+export type ConsolePowerState = 'On' | 'ConnectedStandby' | 'Off' | 'Unknown' | string
+
+export interface ConsoleInfo {
+  serverId: string
+  name: string
+  consoleType: string // XboxSeriesX, XboxSeriesS, XboxOne, ...
+  powerState: ConsolePowerState
+  remotePlayEnabled: boolean
+  /** True when the console reports it can be woken via the cloud (instant-on/sleep). */
+  wakeSupported: boolean
+  outOfHomeWarning?: boolean
+  storage?: { total?: number; free?: number }
+}
+
+export type PowerCommand = 'WakeUp' | 'TurnOff' | 'Reboot'
+
+// ----- Streaming session signaling (main <-> engine) -----
+
+export interface StartSessionOptions {
+  serverId: string
+  resolution: ResolutionTier
+  locale: string
+}
+
+export interface SessionHandle {
+  sessionId: string
+  sessionPath: string
+}
+
+export type ProvisionState = 'Provisioning' | 'Provisioned' | 'ReadyToConnect' | 'WaitingForResources' | 'Failed' | string
+
+export interface SdpAnswer {
+  sdp: string
+  status?: string
+  [key: string]: unknown
+}
+
+export interface RemoteIceCandidate {
+  candidate: string
+  sdpMid?: string | null
+  sdpMLineIndex?: number | string | null
+  messageType?: string
+  usernameFragment?: string | null
+}
+
+// ----- Telemetry -----
+
+export interface StreamStatsSnapshot {
+  t: number
+  connected: boolean
+  codec: string
+  width: number
+  height: number
+  fps: number
+  bitrateKbps: number
+  rttMs: number | null
+  jitterMs: number | null
+  packetLossPct: number
+  packetsLost: number
+  packetsReceived: number
+  framesDecoded: number
+  framesDropped: number
+  framesDroppedPct: number
+  freezeCount: number
+  nackCount: number
+  pliCount: number
+  decodeMsAvg: number | null
+  jitterBufferMs: number | null
+  jitterBufferTargetMs: number | null
+  processingDelayMs: number | null
+  interFrameStdMs: number | null
+  availableIncomingKbps: number | null
+  audioConcealedPct: number
+  audioJitterBufferMs: number | null
+  candidateType: string
+  remoteCandidateType: string
+  protocol: string
+  localAddress: string
+  remoteAddress: string
+  relayed: boolean
+  ipv6: boolean
+  decoderImplementation: string
+  powerEfficientDecoder: boolean | null
+  /** receive -> present latency measured per frame via requestVideoFrameCallback (median of last window) */
+  receiveToPresentMs: number | null
+  receiveToPresentP95Ms: number | null
+  renderGpuMs: number | null
+  displayFps: number
+}
+
+export interface AdaptiveDecision {
+  t: number
+  condition: AdaptiveCondition
+  action: string
+  explanation: string
+}
+
+export type AdaptiveCondition =
+  | 'healthy'
+  | 'bandwidth-congestion'
+  | 'latency-spike'
+  | 'sustained-loss'
+  | 'wifi-interference'
+  | 'decoder-overload'
+  | 'gpu-overload'
+  | 'unstable-pacing'
+
+export interface SessionRecord {
+  id: string
+  consoleId: string
+  consoleName: string
+  profileId: string
+  startedAt: number
+  endedAt: number
+  endReason: string
+  summary: {
+    medianRttMs: number | null
+    p95RttMs: number | null
+    medianJitterMs: number | null
+    avgBitrateKbps: number | null
+    lossPct: number | null
+    droppedPct: number | null
+    resolution: string
+    codec: string
+    candidateType: string
+    stabilityScore: number | null
+  }
+  /** Down-sampled timeline (one point per 5s) for Network Lab charts. */
+  timeline: { t: number; rtt: number | null; jitter: number | null; loss: number; kbps: number }[]
+}
+
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error' | 'disabled'
+  version?: string
+  progress?: number
+  message?: string
+  releaseNotes?: string
+}
+
+export interface NetworkProbeResult {
+  interfaces: { name: string; family: 'IPv4' | 'IPv6'; address: string; internal: boolean }[]
+  connectionType: 'wifi' | 'ethernet' | 'unknown'
+  wifi?: { ssid?: string; signalPct?: number; radioType?: string; band?: string; channel?: string; receiveRateMbps?: number; transmitRateMbps?: number }
+  regionHost?: string
+  tcpRttSamplesMs: number[]
+  tcpRttMedianMs: number | null
+  tcpRttJitterMs: number | null
+  ipv6Reachable: boolean | null
+  route?: string[]
+  errors: string[]
+}
+
+export interface HardwareInfo {
+  gpus: { vendor: string; device: string; driver?: string; active: boolean }[]
+  hardwareDecodeH264: boolean | null
+  hardwareDecodeHevc: boolean | null
+  displays: { width: number; height: number; scaleFactor: number; refreshHz: number; primary: boolean }[]
+  cpuModel: string
+  cpuCores: number
+  memoryGb: number
+  gpuPreference: GpuPreference
+}
+
+export interface LogEntryForUi {
+  t: number
+  level: 'debug' | 'info' | 'warn' | 'error'
+  scope: string
+  message: string
+}
+
+export interface UserFacingError {
+  code: string
+  title: string
+  message: string
+  actions: string[]
+}
