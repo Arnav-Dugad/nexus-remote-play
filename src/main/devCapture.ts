@@ -832,6 +832,27 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'streamach') {
+    // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1 NEXUS_DEMO_UNLOCK_AFTER_MS=11000: the in-stream panel's
+    // order (likeliest next first), rarity labels, and "New" on an achievement unlocked mid-stream.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(14000)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+    await wait(300)
+    await js(`document.querySelector('[aria-label="Achievements"]')?.click()`)
+    await wait(1500)
+    const next = await js(`[...document.querySelectorAll('.ach-panel .ach .ach-rarity')].map((e) => e.textContent)`)
+    await clickText('.ach-panel button', 'Unlocked')
+    await wait(800)
+    const unlocked = await js(`[...document.querySelectorAll('.ach-panel .ach')].map((e) => ({ name: e.querySelector('strong')?.textContent, isNew: !!e.querySelector('.ach-new') }))`)
+    await shot('sa-unlocked')
+    fs.writeFileSync(path.join(outDir, 'streamach.json'), JSON.stringify({ next, unlocked }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)

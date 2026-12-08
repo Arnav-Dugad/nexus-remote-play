@@ -12,7 +12,8 @@ import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
 import { autoTransport, nx, uiLog } from '../lib/bridge'
 import { streamingIssues, useRecentTitles, useXboxStatus } from '../lib/xbl'
-import { clearBaselines, noteBaseline } from '../lib/sessionUnlocks'
+import { clearBaselines, noteBaseline, sessionBaselines } from '../lib/sessionUnlocks'
+import { achievementView, formatRarity, rarityTier } from '../lib/achievements'
 import { useStore } from '../lib/store'
 import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
@@ -883,7 +884,10 @@ function AchievementsPanel({ titleId, title }: { titleId: string; title: string 
   if (!data) return <div className="skeleton" style={{ height: 160 }} />
   if (!data.total) return <p className="muted">{title ?? 'This game'} has no achievements.</p>
   const pct = Math.round((data.earned / data.total) * 100)
-  const list = data.list.filter((a) => a.unlocked === showUnlocked)
+  // The same order as game pages: likeliest next unlocks first, newest unlocks first.
+  const list = achievementView(data.list, showUnlocked ? 'unlocked' : 'easiest')
+  const base = sessionBaselines().find((b) => b.titleId === data.titleId)
+  const isNew = (id: string) => !!base && !base.ids.has(id)
   return (
     <div className="col ach-panel">
       <div className="row between">
@@ -911,8 +915,14 @@ function AchievementsPanel({ titleId, title }: { titleId: string; title: string 
               <span>{a.description}</span>
             </span>
             <span className="meta">
+              {a.unlocked && isNew(a.id) && <span className="ach-new">New</span>}
               {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
-              {a.rarity !== undefined && <span>{a.rarity < 1 ? a.rarity.toFixed(1) : Math.round(a.rarity)}%</span>}
+              {a.rarity !== undefined && (
+                <span className={`ach-rarity ${rarityTier(a.rarity) ?? ''}`}>
+                  {rarityTier(a.rarity) === 'ultra' ? 'Ultra rare · ' : rarityTier(a.rarity) === 'rare' ? 'Rare · ' : ''}
+                  {formatRarity(a.rarity)}
+                </span>
+              )}
             </span>
           </div>
         ))}

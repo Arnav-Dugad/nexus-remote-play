@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.61.0 (2026-12-08)
+
+- The **Achievements** panel during a stream lists achievements the same way as game pages: the likeliest next unlocks first, with Rare and Ultra rare marked, and anything you unlock during the stream is labelled **New**.
+
 ## 0.60.1 (2026-12-08)
 
 - Search (Ctrl+K) can switch more settings directly: game network mode, keep running in the background, your Xbox colour as the accent, and friend notifications.
