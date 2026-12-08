@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.52.0 (2026-12-08)
+
+- **Find friends from search**: press Ctrl+K (or Y on a controller), type part of a gamertag or the game they're playing, and press Enter to open that friend.
+- **Clock in the stream toolbar**: the time and how long you've been playing, like the Xbox guide shows.
+
 ## 0.51.0 (2026-12-08)
 
 **Next Gamerscore milestone** (Profile)

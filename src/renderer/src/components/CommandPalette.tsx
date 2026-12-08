@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allProfiles } from '../../../shared/profiles'
 import type { TitleInfo } from '../../../shared/types'
-import { useRecentTitles } from '../lib/xbl'
+import { useFriends, useRecentTitles } from '../lib/xbl'
+import { focusFriend } from '../lib/friends'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
 import { primaryConsole, useStore } from '../lib/store'
@@ -27,6 +28,7 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null)
   // Recent games join the search (cached answer first, refreshed when the palette opens).
   const games = useRecentTitles(paletteOpen && s.account.signedIn).data ?? []
+  const friends = useFriends(paletteOpen && s.account.signedIn).data ?? []
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,6 +70,21 @@ export function CommandPalette() {
     }
     for (const g of games.slice(0, 20))
       a.push({ id: `game:${g.titleId}`, group: 'Games', title: `Play ${g.name}`, icon: 'grid', keywords: 'game launch open title', hint: g.productId && primary?.powerState === 'On' ? 'Opens on console' : undefined, run: close(() => void playGame(s, primary, g)) })
+    // Friends: online ones first (Xbox Live's order), each opens on the Friends page.
+    for (const f of friends.slice(0, 40))
+      a.push({
+        id: `friend:${f.xuid}`,
+        group: 'Friends',
+        title: f.gamertag,
+        icon: 'user',
+        keywords: `friend gamertag ${f.playing ?? ''} ${f.online ? 'online' : ''}`,
+        hint: f.playing ?? (f.online ? 'Online' : undefined),
+        run: close(() => {
+          focusFriend(f.xuid)
+          window.dispatchEvent(new CustomEvent('nx-friend-focus'))
+          s.navigate('friends')
+        })
+      })
     const pages: [typeof s.route, string, IconName, string][] = [
       ['home', 'Home', 'home', 'start'],
       ['consoles', 'Consoles', 'console', 'xbox devices'],
@@ -136,10 +153,11 @@ export function CommandPalette() {
     })
     a.push({ id: 'fullscreen', group: 'Actions', title: s.fullscreen ? 'Exit fullscreen' : 'Enter fullscreen', icon: 'fullscreen', run: close(() => void nx().app.setFullscreen(!s.fullscreen)) })
     return a
-  }, [s, setPaletteOpen, games])
+  }, [s, setPaletteOpen, games, friends])
 
   const results = useMemo(() => {
-    if (!query.trim()) return actions.slice(0, 40)
+    // Friends join once you type, so they never crowd out pages and actions.
+    if (!query.trim()) return actions.filter((a) => a.group !== 'Friends').slice(0, 40)
     return actions
       .map((a) => ({ a, score: Math.max(fuzzyScore(query, a.title), fuzzyScore(query, `${a.group} ${a.keywords ?? ''}`) - 200) }))
       .filter((r) => r.score >= 0)

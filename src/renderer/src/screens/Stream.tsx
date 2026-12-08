@@ -549,6 +549,11 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const connecting = !['streaming', 'failed', 'ended'].includes(state)
   const stepIndex = STEPS.findIndex((s) => s.state === state)
   const streaming = state === 'streaming'
+  // When the picture first arrived, for the toolbar's "playing for" time.
+  const [since, setSince] = useState<number | null>(null)
+  useEffect(() => {
+    if (streaming && since === null) setSince(Date.now())
+  }, [streaming, since])
 
   const toggleMic = async () => {
     const s = sessionRef.current
@@ -754,6 +759,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
               {title ?? consoleName}
             </span>
           </span>
+          {since !== null && <ToolbarClock since={since} />}
           {quality && <QualityBadge q={quality} />}
           <TB icon={store.fullscreen ? 'exitFullscreen' : 'fullscreen'} label={store.fullscreen ? 'Exit fullscreen' : 'Fullscreen'} shortcut="F11" onClick={toggleFullscreen} />
           <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
@@ -1184,5 +1190,28 @@ function ConnectStage(p: { consoleType: string; consoleName: string; reconnectin
         </div>
       </div>
     </div>
+  )
+}
+
+/** The local time and how long this stream has been running, like the Xbox guide shows. */
+function ToolbarClock({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    // Ticks on the minute, so the numbers change exactly when they should.
+    let t: ReturnType<typeof setTimeout>
+    const tick = () => {
+      setNow(Date.now())
+      t = setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50)
+    }
+    t = setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50)
+    return () => clearTimeout(t)
+  }, [])
+  const mins = Math.floor((now - since) / 60_000)
+  const played = mins < 1 ? 'just started' : mins < 60 ? `${mins} m` : `${Math.floor(mins / 60)} h ${mins % 60} m`
+  return (
+    <span className="toolbar-clock" title={`Streaming for ${played}`}>
+      <b>{new Date(now).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</b>
+      <span>{played}</span>
+    </span>
   )
 }

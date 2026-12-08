@@ -4969,3 +4969,22 @@ html[data-reduced-motion='true'] .osk-caret {
   border-radius: 3px;
   background: var(--game-accent-text, var(--accent-text));
 }
+
+/* Stream toolbar: local time and time played */
+.toolbar-clock {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 10px 0 4px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.toolbar-clock b {
+  font-size: 13px;
+  color: var(--text-1);
+}
+.toolbar-clock span {
+  font-size: 11px;
+  color: var(--text-3);
+}

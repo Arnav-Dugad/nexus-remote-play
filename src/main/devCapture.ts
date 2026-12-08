@@ -652,6 +652,36 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'palettefriend') {
+    // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))`)
+    await wait(600)
+    const empty = await js(`[...document.querySelectorAll('.palette-list [role=option]')].some((o) => /QuietFalcon/.test(o.textContent))`)
+    await js(`(() => { const i = document.querySelector('.palette input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'quiet'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await wait(400)
+    const found = await js(`[...document.querySelectorAll('.palette-list [role=option]')].map((o) => o.textContent).slice(0, 3)`)
+    await shot('pf-palette')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+    await wait(1500)
+    const page = await js(`({ friends: !!document.querySelector('.friends-page'), selected: document.querySelector('.friend-row.on strong')?.textContent ?? null })`)
+    let clock: unknown = null
+    if (process.env.NEXUS_DEMO_STREAM === '1') {
+      await clickText('.tab', 'Home')
+      await wait(800)
+      await clickText('button', 'Play')
+      await wait(8000)
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+      await wait(400)
+      clock = await js(`document.querySelector('.toolbar-clock')?.textContent ?? null`)
+      await shot('pf-toolbar')
+    }
+    fs.writeFileSync(path.join(outDir, 'palettefriend.json'), JSON.stringify({ friendsInEmptyList: empty, found, page, clock }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'realcard') {
     // Real account (data copy): makes the stats card from Profile; checks the saved PNG and clipboard.
     await wait(3000)
