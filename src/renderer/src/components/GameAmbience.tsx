@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { TitleInfo } from '../../../shared/types'
 import { nx } from '../lib/bridge'
 import { artUrl } from '../lib/text'
+import { accentPalette } from '../lib/accent'
 
 const KEY = 'nx.gameAccent'
 
@@ -11,12 +12,16 @@ export function setGameAccent(hex: string | null): void {
   if (!hex) {
     root.removeProperty('--game-accent')
     root.removeProperty('--game-accent-rgb')
+    root.removeProperty('--game-accent-text')
     localStorage.removeItem(KEY)
     return
   }
   const n = parseInt(hex.slice(1), 16)
   root.setProperty('--game-accent', hex)
   root.setProperty('--game-accent-rgb', `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`)
+  // Text in the game's colour, lightened where needed to stay readable (WCAG AA).
+  const text = accentPalette(hex)?.text
+  if (text) root.setProperty('--game-accent-text', text)
   localStorage.setItem(KEY, hex)
 }
 

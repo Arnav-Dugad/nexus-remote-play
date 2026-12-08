@@ -82,7 +82,7 @@ export function FriendsScreen() {
           </div>
 
           <div className="friends-layout">
-            <div className="friends-list stagger" role="list">
+            <div className="friends-list stagger">
               {friends === null
                 ? [0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" style={{ height: 68, borderRadius: 14 }} />)
                 : shown.map((f, i) => <FriendRow key={f.xuid} f={f} i={i} on={f.xuid === selected} onPick={() => setSelected(f.xuid)} />)}
@@ -107,7 +107,7 @@ function Pic({ f, size }: { f: FriendInfo; size: number }) {
 
 function FriendRow({ f, i, on, onPick }: { f: FriendInfo; i: number; on: boolean; onPick: () => void }) {
   return (
-    <button role="listitem" className={`friend-row ${on ? 'on' : ''} ${f.online ? 'online' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={onPick} aria-current={on || undefined}>
+    <button className={`friend-row ${on ? 'on' : ''} ${f.online ? 'online' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={onPick} aria-current={on || undefined}>
       <Pic f={f} size={44} />
       <span className="friend-row-txt">
         <strong>
@@ -162,7 +162,6 @@ function FriendDetail({ f }: { f: FriendInfo }) {
                 <button
                   className={`vs-row ${g.mine ? 'shared' : ''}`}
                   onClick={(e) => openGame(s, { name: g.name, titleId: g.mine?.titleId ?? g.titleId, productId: g.mine?.productId ?? g.productId, image: g.mine?.image ?? g.image }, e.currentTarget.querySelector<HTMLElement>('.vs-art'))}
-                  aria-label={`${g.name}: ${f.gamertag} ${them ?? 0}%${g.mine ? `, you ${you ?? 0}%` : ''}. Open game page`}
                 >
                   <span className="vs-art" data-game-art={gameKey(g)}>
                     {g.image ? <img src={artUrl(g.image, 120)} alt="" loading="lazy" /> : g.name.slice(0, 1)}
@@ -175,6 +174,7 @@ function FriendDetail({ f }: { f: FriendInfo }) {
                     </span>
                   </span>
                   <span className="vs-when muted">{g.lastPlayed ? fmt.ago(g.lastPlayed) : ''}</span>
+                  <span className="sr-only">, open game page</span>
                 </button>
               </li>
             )

@@ -9,6 +9,7 @@ import { artUrl } from '../lib/text'
 import { withViewTransition } from '../lib/transition'
 import { useSwr } from '../lib/swr'
 import { useAchievements, useFriends, useRecentTitles } from '../lib/xbl'
+import { accentPalette } from '../lib/accent'
 import { achievementView, formatRarity, rarityTier, type AchievementFilter } from '../lib/achievements'
 
 /** A game's own page: Store art and story, your progress, friends playing it, and Play. */
@@ -67,7 +68,7 @@ export function GameScreen() {
   const accentStyle = useMemo(() => {
     if (!accent) return undefined
     const n = parseInt(accent.slice(1), 16)
-    return { ['--game-accent' as string]: accent, ['--game-accent-rgb' as string]: `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}` }
+    return { ['--game-accent' as string]: accent, ['--game-accent-rgb' as string]: `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`, ['--game-accent-text' as string]: accentPalette(accent)?.text ?? accent }
   }, [accent])
 
   const mine = useMemo(() => (g ? playStats(s.history.filter((h) => h.summary.title?.toLowerCase() === g.name.toLowerCase())) : null), [g, s.history])

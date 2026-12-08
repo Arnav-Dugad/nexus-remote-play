@@ -101,7 +101,8 @@ export function CapturesScreen() {
       ) : (
         <div className="capture-grid stagger">
           {shown.map((f, i) => (
-            <button key={f.name} className="capture" style={{ ['--i' as string]: Math.min(i, 12) }} onClick={() => setOpen(i)} aria-label={`Open ${f.kind}${f.game ? ` of ${f.game}` : ''} from ${new Date(f.modified).toLocaleString()}`}>
+            <button key={f.name} className="capture" style={{ ['--i' as string]: Math.min(i, 12) }} onClick={() => setOpen(i)}>
+              <span className="sr-only">{`Open ${f.kind}${f.game ? ` of ${f.game}` : ''} from ${new Date(f.modified).toLocaleString()}: `}</span>
               {f.kind === 'screenshot' ? <img src={f.url} alt="" loading="lazy" /> : <video src={`${f.url}#t=0.5`} preload="metadata" muted />}
               <span className="capture-meta">
                 {f.kind === 'clip' && <Icon name="play" size={12} />}

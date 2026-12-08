@@ -52,6 +52,7 @@ AMD, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. Arnav Xbo
 | React, React DOM | MIT |
 | koffi (calls Windows XInput for controller battery levels) | MIT |
 | Vite, electron-vite, Vitest, TypeScript | MIT / Apache-2.0 (TypeScript) |
+| axe-core (development only: accessibility audit; not shipped in the app) | MPL-2.0 |
 
 ## Reviewed but not used
 

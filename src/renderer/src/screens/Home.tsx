@@ -402,7 +402,7 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
       <h2 className="rail-title">Recently played</h2>
       <div className="game-rail stagger">
         {games.slice(0, 18).map((g, i) => (
-          <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={(e) => (i === 0 ? void play(g) : openGame(s, { name: g.name, titleId: g.titleId, productId: g.productId, image: g.image }, e.currentTarget.querySelector<HTMLElement>('.art')))} title={i === 0 ? `Play ${g.name}` : `${g.name}: open game page`} aria-label={`${i === 0 ? "Play" : "Open"} ${g.name}${g.lastPlayed ? `, last played ${fmt.ago(g.lastPlayed)}` : ''}${g.progress !== undefined ? `, ${g.progress}% of achievements` : ''}`}>
+          <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={(e) => (i === 0 ? void play(g) : openGame(s, { name: g.name, titleId: g.titleId, productId: g.productId, image: g.image }, e.currentTarget.querySelector<HTMLElement>('.art')))} title={i === 0 ? `Play ${g.name}` : `${g.name}: open game page`}>
             <div className="art" data-game-art={gameKey(g)}>
               {i === 0 && g.image && <img className="backdrop" src={artUrl(g.image, 336)} alt="" aria-hidden />}
               {g.image ? <img className="cover" src={artUrl(g.image, 336)} alt="" loading="lazy" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
@@ -420,6 +420,7 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
             </span>
             <strong>{g.name}</strong>
             {g.lastPlayed && <span>{fmt.ago(g.lastPlayed)}{g.progress !== undefined ? ` · ${g.progress}%` : ''}</span>}
+            <span className="sr-only">{i === 0 ? ', play now' : ', open game page'}</span>
           </button>
         ))}
       </div>

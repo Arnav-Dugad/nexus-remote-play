@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.46.0 (2026-12-08)
+
+**Accessibility**
+- Every main screen now passes an automated accessibility audit (axe-core) with no issues. Before, it found 53 problems across 15 screens.
+- Easier to read: green "Active" and "On" badges, keyboard key labels, and text drawn in a game's own colour on its page (dark game colours are now lightened for text).
+- Screen readers and voice control: game tiles, library items, captures and friends' games are announced by what they show, so "click Forza Horizon 5" works with voice control. Card headings are in the right order, and info icons are proper buttons.
+
 ## 0.45.0 (2026-12-08)
 
 **Easy wins** (Profile)

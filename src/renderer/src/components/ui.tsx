@@ -56,7 +56,7 @@ export function Card({ title, icon, actions, children, className = '', style }: 
     <section className={`card ${className}`} style={style}>
       {(title || actions) && (
         <div className="card-title">
-          {title && <h3 data-icon={icon}>{title}</h3>}
+          {title && <h2 data-icon={icon}>{title}</h2>}
           {actions && <div className="row">{actions}</div>}
         </div>
       )}
@@ -90,9 +90,9 @@ export function Tip({ text, children }: { text: string; children: ReactNode }) {
 export function InfoTip({ text }: { text: string }) {
   return (
     <Tip text={text}>
-      <span tabIndex={0} style={{ display: 'inline-flex', color: 'var(--text-3)', cursor: 'help' }} aria-label={text}>
+      <button type="button" className="info-tip" aria-label={text}>
         <Icon name="info" size={14} />
-      </span>
+      </button>
     </Tip>
   )
 }

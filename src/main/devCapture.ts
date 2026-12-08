@@ -104,9 +104,9 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(500)
     await js(`document.querySelector('.mouse-test')?.scrollIntoView({ block: 'center' })`)
     await shot('kbm-01-tester')
-    await js(`[...document.querySelectorAll('h3')].find(h => h.textContent.includes('Keyboard & mouse'))?.scrollIntoView({ block: 'start' })`)
+    await js(`[...document.querySelectorAll('h2, h3')].find(h => h.textContent.includes('Keyboard & mouse'))?.scrollIntoView({ block: 'start' })`)
     await shot('kbm-02-settings')
-    await js(`[...document.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Mouse buttons')?.scrollIntoView({ block: 'start' })`)
+    await js(`[...document.querySelectorAll('h2, h3')].find(h => h.textContent.trim() === 'Mouse buttons')?.scrollIntoView({ block: 'start' })`)
     await shot('kbm-03-buttons')
     app.quit()
     return
@@ -858,6 +858,44 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(600)
     const route = await js(`document.querySelector('.tab[aria-current="page"]')?.textContent`)
     fs.writeFileSync(path.join(outDir, 'osk.json'), JSON.stringify({ opened, onF, onO, typed, preview, tiles, after, route }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'a11y') {
+    // Accessibility audit with axe-core (development dependency) on every main screen.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
+    const report: Record<string, unknown> = {}
+    const audit = async (name: string) => {
+      await wait(1500)
+      await js(`if (!window.axe) { ${axeSrc} }`)
+      report[name] = await js(`axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, count: v.nodes.length, targets: v.nodes.slice(0, 4).map((n) => n.target.join(' ')), why: v.nodes[0]?.failureSummary?.slice(0, 220) })))`)
+    }
+    await audit('home')
+    for (const tab of ['Library', 'Consoles', 'Keyboard', 'Captures', 'Picture', 'Network']) {
+      await clickText('.tab', tab)
+      await audit(tab.toLowerCase())
+    }
+    await clickText('.tab', 'Settings')
+    for (const sec of ['General', 'Streaming', 'Controller', 'Display', 'Accessibility']) {
+      await clickText('.nav-item', sec)
+      await audit(`settings-${sec.toLowerCase()}`)
+    }
+    await js(`document.querySelector('.avatar-btn')?.click()`)
+    await audit('profile')
+    await js(`window.dispatchEvent(new Event('nx-noop'))`)
+    await clickText('.tab', 'Home')
+    await wait(1000)
+    await js(`document.querySelector('.game-rail .game:not(.jump)')?.click()`)
+    await audit('game')
+    await clickText('.tab', 'Home')
+    await wait(800)
+    await js(`document.querySelector('.friend-rail .friend')?.click()`)
+    await audit('friends')
+    fs.writeFileSync(path.join(outDir, 'a11y.json'), JSON.stringify(report, null, 1))
     app.quit()
     return
   }

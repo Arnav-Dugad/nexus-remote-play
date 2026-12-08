@@ -145,12 +145,13 @@ export function LibraryScreen() {
             const ref = { name: d?.title ?? a.name, titleId: a.titleId, productId: a.productId, image: img }
             return (
               <div key={a.titleId + a.name} className="lib-tile" style={{ ['--i' as string]: Math.min(i, 14) }}>
-                <button className="lib-open" onClick={(e) => openGame(s, ref, e.currentTarget.querySelector<HTMLElement>('.lib-art'))} aria-label={`${a.name}: open game page`}>
+                <button className="lib-open" onClick={(e) => openGame(s, ref, e.currentTarget.querySelector<HTMLElement>('.lib-art'))}>
                   <span className="lib-art" data-game-art={gameKey(ref)}>
                     {img ? <img src={artUrl(img, 360)} alt="" loading="lazy" /> : <span className="letter">{a.name.slice(0, 1)}</span>}
                   </span>
                   <strong>{a.name}</strong>
                   <span className="muted">{[a.sizeBytes ? gb(a.sizeBytes) : null, a.lastActive ? `played ${new Date(a.lastActive).toLocaleDateString()}` : null].filter(Boolean).join(' · ')}</span>
+                  <span className="sr-only">, open game page</span>
                 </button>
                 {isGame(a) && a.productId && (
                   <button className="lib-play" aria-label={`Play ${a.name}`} onClick={() => void playGame(s, target ?? null, { titleId: a.titleId, name: a.name, image: img, productId: a.productId, devices: [] })}>

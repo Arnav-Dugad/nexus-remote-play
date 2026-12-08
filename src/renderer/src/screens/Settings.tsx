@@ -538,7 +538,6 @@ export function InputTester() {
         data-captured={kbm.captured}
         role="button"
         tabIndex={0}
-        aria-label="Keyboard and mouse test area"
       >
         {settings.controller.kbmMode === 'off' ? (
           <span>Keyboard & mouse is off. Turn it on below to test it here.</span>
