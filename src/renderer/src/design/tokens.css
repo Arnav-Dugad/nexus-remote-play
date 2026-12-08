@@ -16,7 +16,7 @@
   /* Text */
   --text-1: #ffffff;
   --text-2: #b8b8b8;
-  --text-3: #808080;
+  --text-3: #949494; /* ≥ 4.5:1 (WCAG AA) on every surface up to #2a2a2a */
   --text-inverse: #ffffff;
 
   /* Accent: deep green, white text on it (contrast 4.9:1) */

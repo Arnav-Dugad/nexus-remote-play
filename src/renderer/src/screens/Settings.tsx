@@ -718,6 +718,9 @@ function AudioSection() {
       <Field title="Mute">
         <Switch label="Mute" checked={a.muted} onChange={(v) => setA({ muted: v })} />
       </Field>
+      <Field title="Night mode" description="Evens out loud and quiet sounds: quieter explosions, clearer dialogue. Good for late nights or laptop speakers.">
+        <Switch label="Night mode" checked={a.nightMode} onChange={(v) => setA({ nightMode: v })} />
+      </Field>
       <Field title="Microphone (experimental)" description="Sends voice chat on the session's audio channel. Not yet verified on all consoles.">
         <Switch label="Microphone" checked={settings.experimental.microphone} onChange={(v) => void saveSettings((x) => ({ ...x, experimental: { ...x.experimental, microphone: v } }))} />
       </Field>

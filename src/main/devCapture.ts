@@ -104,6 +104,41 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'night') {
+    // Loopback WebRTC audio through the night-mode graph; measures signal with and without the keep-alive element.
+    const result = await js(`(async () => {
+      const gen = new AudioContext(); const osc = gen.createOscillator(); osc.frequency.value = 440
+      const dst = gen.createMediaStreamDestination(); osc.connect(dst); osc.start()
+      const pc1 = new RTCPeerConnection(), pc2 = new RTCPeerConnection()
+      pc1.onicecandidate = (e) => e.candidate && pc2.addIceCandidate(e.candidate)
+      pc2.onicecandidate = (e) => e.candidate && pc1.addIceCandidate(e.candidate)
+      const remote = new Promise((r) => (pc2.ontrack = (e) => r(e.streams[0] || new MediaStream([e.track]))))
+      pc1.addTrack(dst.stream.getAudioTracks()[0], dst.stream)
+      await pc1.setLocalDescription(await pc1.createOffer()); await pc2.setRemoteDescription(pc1.localDescription)
+      await pc2.setLocalDescription(await pc2.createAnswer()); await pc1.setRemoteDescription(pc2.localDescription)
+      const stream = await remote
+      const measure = async (keep) => {
+        const ctx = new AudioContext({ latencyHint: 'interactive' })
+        let el = null
+        if (keep) { el = document.createElement('audio'); el.muted = true; el.srcObject = stream; await el.play().catch(() => {}) }
+        const src = ctx.createMediaStreamSource(stream); const comp = ctx.createDynamicsCompressor()
+        comp.threshold.value = -30; comp.knee.value = 18; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.25
+        const g = ctx.createGain(); g.gain.value = 1.9; const an = ctx.createAnalyser()
+        src.connect(comp).connect(g).connect(an)
+        await ctx.resume(); await new Promise((r) => setTimeout(r, 1500))
+        const buf = new Float32Array(an.fftSize); an.getFloatTimeDomainData(buf)
+        const rms = Math.sqrt(buf.reduce((n, v) => n + v * v, 0) / buf.length)
+        await ctx.close(); if (el) el.srcObject = null
+        return rms
+      }
+      const withKeepAlive = await measure(true)
+      const without = await measure(false)
+      return { withKeepAlive, without }
+    })()`)
+    fs.writeFileSync(path.join(outDir, 'night.json'), JSON.stringify(result))
+    app.quit()
+    return
+  }
   if (only === 'copy') {
     seedDemoScreenshots()
     const ok = await js(`window.nexus.captures.list().then((l) => window.nexus.captures.copy(l[0].name))`)

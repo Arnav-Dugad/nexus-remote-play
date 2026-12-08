@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 (2026-12-08)
+
+- **Night mode** for audio (stream Audio panel or Settings › Audio): evens out loud and quiet sounds, so explosions are quieter and voices clearer. Good for late nights and laptop speakers.
+- **Easier to read**: secondary text is brighter and now meets the WCAG AA contrast minimum on every surface.
+- Screen readers announce game tiles by name, last played time and achievement progress.
+
 ## 0.11.0 (2026-12-08)
 
 - **Restart to update**: when an update has downloaded, a button in the top bar (and in search) installs it right away instead of waiting for the next launch.

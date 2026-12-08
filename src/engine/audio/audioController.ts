@@ -14,6 +14,11 @@ export class AudioController {
   private micStream: MediaStream | null = null
   private sender: RTCRtpSender | null = null
   private onDeviceChange = () => void this.ensureDevice()
+  private source: MediaStream | null = null
+  // Night mode graph: remote stream -> compressor -> make-up gain -> element (volume, mute and
+  // output device stay on the element). Chromium only feeds remote WebRTC audio into WebAudio
+  // while the stream is also attached to a media element, so a muted keep-alive element holds it.
+  private night: { ctx: AudioContext; keepAlive: HTMLAudioElement } | null = null
   onWarning: ((message: string) => void) | null = null
 
   constructor(cfg: AudioSettings) {
@@ -25,9 +30,53 @@ export class AudioController {
   }
 
   setStream(stream: MediaStream): void {
+    this.source = stream
+    this.route()
+    void this.ensureDevice()
+  }
+
+  /** Plays the source directly, or through the night-mode compressor when enabled. */
+  private route(): void {
+    const stream = this.source
+    this.teardownNight()
+    if (!stream) return
+    if (this.cfg.nightMode && stream.getAudioTracks().length) {
+      try {
+        const ctx = new AudioContext({ latencyHint: 'interactive' })
+        const keepAlive = document.createElement('audio')
+        keepAlive.muted = true
+        keepAlive.srcObject = stream
+        void keepAlive.play().catch(() => undefined)
+        const src = ctx.createMediaStreamSource(stream)
+        const comp = ctx.createDynamicsCompressor()
+        comp.threshold.value = -30
+        comp.knee.value = 18
+        comp.ratio.value = 6
+        comp.attack.value = 0.004
+        comp.release.value = 0.25
+        const makeup = ctx.createGain()
+        makeup.gain.value = 1.9
+        const out = ctx.createMediaStreamDestination()
+        src.connect(comp).connect(makeup).connect(out)
+        this.night = { ctx, keepAlive }
+        this.element.srcObject = out.stream
+        void ctx.resume()
+        void this.element.play().catch(() => undefined)
+        return
+      } catch {
+        this.teardownNight()
+        this.onWarning?.('Night mode is not available on this device; playing normal audio.')
+      }
+    }
     this.element.srcObject = stream
     void this.element.play().catch(() => undefined)
-    void this.ensureDevice()
+  }
+
+  private teardownNight(): void {
+    if (!this.night) return
+    void this.night.ctx.close().catch(() => undefined)
+    this.night.keepAlive.srcObject = null
+    this.night = null
   }
 
   setSender(sender: RTCRtpSender | null): void {
@@ -36,8 +85,10 @@ export class AudioController {
 
   configure(cfg: AudioSettings): void {
     const deviceChanged = cfg.outputDeviceId !== this.cfg.outputDeviceId
+    const nightChanged = cfg.nightMode !== this.cfg.nightMode
     this.cfg = cfg
     this.apply()
+    if (nightChanged) this.route()
     if (deviceChanged) void this.ensureDevice()
   }
 
@@ -85,6 +136,8 @@ export class AudioController {
   destroy(): void {
     navigator.mediaDevices?.removeEventListener('devicechange', this.onDeviceChange)
     this.micStream?.getTracks().forEach((t) => t.stop())
+    this.teardownNight()
+    this.source = null
     this.element.srcObject = null
     this.element.remove()
   }

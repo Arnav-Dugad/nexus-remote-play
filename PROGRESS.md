@@ -15,7 +15,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.9.0: achievements for the game being played, per-game progress, controller menu in stream
 - [x] v0.10.0: Jump back in tile, copy screenshots, shortcuts sheet, global F11
 - [x] v0.11.0: restart-to-update, weekly play summary, hero drift
-- [ ] v0.12.0: further refinements
+- [x] v0.12.0: audio night mode (verified on real WebRTC loopback audio), WCAG AA text contrast, game tile labels
+- [ ] v0.13.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

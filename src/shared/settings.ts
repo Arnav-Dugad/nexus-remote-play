@@ -136,7 +136,7 @@ export const DEFAULT_SETTINGS: Settings = {
   favoriteConsoleId: null,
   locale: 'en-US',
   controller: DEFAULT_CONTROLLER,
-  audio: { outputDeviceId: '', volume: 1, muted: false, microphone: false, inputDeviceId: '' },
+  audio: { outputDeviceId: '', volume: 1, muted: false, microphone: false, inputDeviceId: '', nightMode: false },
   network: { preferIPv6: false, iceServers: [], forceRelay: false, disableMdnsHostObfuscation: true },
   display: {
     startFullscreen: true,
@@ -262,7 +262,8 @@ export function sanitizeSettings(raw: unknown): Settings {
       volume: num(a.volume, 0, 1, d.audio.volume),
       muted: bool(a.muted, false),
       microphone: bool(a.microphone, false),
-      inputDeviceId: str(a.inputDeviceId, '', 512)
+      inputDeviceId: str(a.inputDeviceId, '', 512),
+      nightMode: bool(a.nightMode, false)
     },
     network: {
       preferIPv6: bool(n.preferIPv6, d.network.preferIPv6),

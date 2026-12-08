@@ -688,6 +688,15 @@ function AudioPanel() {
         options={[{ value: '', label: 'System default' }, ...outputs.filter((o) => o.deviceId !== 'default').map((o) => ({ value: o.deviceId, label: o.label || 'Audio device' }))]}
         onChange={(v) => void saveSettings((x) => ({ ...x, audio: { ...x.audio, outputDeviceId: v } }))}
       />
+      <div className="row between">
+        <span>
+          Night mode
+          <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+            Quieter explosions, clearer voices
+          </span>
+        </span>
+        <Switch label="Night mode" checked={a.nightMode} onChange={(v) => void saveSettings((x) => ({ ...x, audio: { ...x.audio, nightMode: v } }))} />
+      </div>
     </div>
   )
 }

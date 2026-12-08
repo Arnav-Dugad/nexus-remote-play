@@ -101,6 +101,8 @@ export interface AudioSettings {
   muted: boolean
   microphone: boolean
   inputDeviceId: string
+  /** Night mode: dynamic range compression so explosions are quieter and dialogue louder. */
+  nightMode: boolean
 }
 
 export interface NetworkSettings {

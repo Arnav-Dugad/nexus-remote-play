@@ -349,7 +349,7 @@ function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
       <h2 className="rail-title">Recently played</h2>
       <div className="game-rail stagger">
         {games.slice(0, 18).map((g, i) => (
-          <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`}>
+          <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`} aria-label={`Play ${g.name}${g.lastPlayed ? `, last played ${fmt.ago(g.lastPlayed)}` : ''}${g.progress !== undefined ? `, ${g.progress}% of achievements` : ''}`}>
             <div className="art">
               {i === 0 && g.image && <img className="backdrop" src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" aria-hidden />}
               {g.image ? <img className="cover" src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" loading="lazy" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
