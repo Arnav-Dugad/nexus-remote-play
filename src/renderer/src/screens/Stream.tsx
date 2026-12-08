@@ -426,8 +426,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
       {/* Error */}
       {error && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'var(--bg-0)' }}>
-          <div className="card col" style={{ width: 520, gap: 'var(--s4)', padding: 'var(--s8)' }}>
+        <div className="error-stage">
+          <ErrorBackdrop consoleType={store.streamTarget?.consoleType ?? 'XboxSeriesX'} />
+          <div className="card col error-card" style={{ width: 520, gap: 'var(--s4)', padding: 'var(--s8)' }}>
             <Icon name="alert" size={28} style={{ color: 'var(--danger)' }} />
             <h2>{error.title}</h2>
             <p className="muted">{error.message}</p>
@@ -819,6 +820,11 @@ function QualityPanel({ compare, setCompare }: { compare: boolean; setCompare: (
 const HERO_FOR: Record<string, 'hero-series-x' | 'hero-series-s' | null> = { tower: 'hero-series-x', compact: 'hero-series-s', classic: null }
 
 /** Full-bleed connecting screen: the console photo behind segmented progress. */
+function ErrorBackdrop({ consoleType }: { consoleType: string }) {
+  const photo = useBrandAsset(HERO_FOR[consoleKind(consoleType)])
+  return photo ? <img className="error-backdrop" src={photo} alt="" aria-hidden /> : null
+}
+
 function ConnectStage(p: { consoleType: string; consoleName: string; reconnecting: boolean; detail?: string; stepIndex: number; on: boolean; onCancel: () => void; game?: TitleInfo | null }) {
   const photo = useBrandAsset(HERO_FOR[consoleKind(p.consoleType)])
   const step = STEPS[Math.max(0, p.stepIndex)]

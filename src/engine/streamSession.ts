@@ -202,7 +202,7 @@ export class StreamSession {
     const alive = () => gen === this.generation && !this.stopping
     this.firstFrame = false
     try {
-      this.setState(this.attempts > 0 ? 'reconnecting' : 'starting', this.attempts > 0 ? `attempt ${this.attempts}` : undefined)
+      this.setState(this.attempts > 0 ? 'reconnecting' : 'starting', this.attempts > 0 ? `Trying again (attempt ${this.attempts} of ${this.opts.maxReconnectAttempts})` : undefined)
       this.handle = await this.opts.transport.start({ serverId: this.opts.serverId, resolution: this.opts.profile.resolution, locale: this.opts.locale })
       if (!alive()) return
       this.setState('provisioning')
@@ -393,7 +393,7 @@ export class StreamSession {
     if (this.opts.autoReconnect && !fatal && this.attempts < this.opts.maxReconnectAttempts) {
       this.attempts++
       const delay = Math.min(15000, 1000 * 2 ** (this.attempts - 1))
-      this.setState('reconnecting', `${reason}; retrying in ${Math.round(delay / 1000)} s`)
+      this.setState('reconnecting', `${reconnectReason(reason)}. Trying again in ${Math.round(delay / 1000)} s (attempt ${this.attempts} of ${this.opts.maxReconnectAttempts})`)
       await wait(delay)
       if (!this.stopping) await this.connect()
       return
@@ -791,4 +791,17 @@ export class StreamSession {
   hasData(): boolean {
     return this.agg.rtt.length > 3
   }
+}
+
+/** Plain-language reason shown while reconnecting. Exported for tests. */
+export function reconnectReason(code: string): string {
+  const text: Record<string, string> = {
+    'network-interrupted': 'Connection lost',
+    'ice-failed': "Couldn't reach your console",
+    'no-video': "The picture didn't start",
+    'connect-failed': "Couldn't start the session",
+    'channel-closed': 'The console closed the connection',
+    'session-expired': 'The session expired'
+  }
+  return text[code] ?? 'Connection problem'
 }

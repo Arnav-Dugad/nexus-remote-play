@@ -155,3 +155,12 @@ describe('"Record that" replay buffer', async () => {
     expect(await buf.save()).toBeNull()
   })
 })
+
+describe('reconnect wording', async () => {
+  const { reconnectReason } = await import('../src/engine/streamSession')
+  it('never shows raw codes', () => {
+    expect(reconnectReason('network-interrupted')).toBe('Connection lost')
+    expect(reconnectReason('ice-failed')).toBe("Couldn't reach your console")
+    expect(reconnectReason('something-new')).toBe('Connection problem')
+  })
+})

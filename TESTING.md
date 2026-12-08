@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **114 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **115 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -21,6 +21,7 @@ Run with `npm test` (Vitest). Last run: **114 tests, 6 files, all passing** (202
 |---|---|
 | `demo` | Screenshots of every page, the command palette, the shortcuts sheet, Captures and the connecting screen |
 | `debugstream` | Starts a (demo) stream and writes `debug.json` with the stream area's size. **`contentRect` height must be the window height**: a 0 here is the blank full-screen stream bug fixed in 0.15.0 |
+| `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |
 | `clip`, `copy`, `night`, `launch` | Real MP4 clip pipeline, clipboard image round trip, night-mode audio on a WebRTC loopback, taskbar launch action |

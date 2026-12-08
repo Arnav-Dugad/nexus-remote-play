@@ -123,6 +123,16 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'streamerror') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(63_000) // the demo session fails after 60 s
+    await shot('err-01')
+    app.quit()
+    return
+  }
   if (only === 'gameconnect') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
     await js('location.reload()')

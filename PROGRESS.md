@@ -19,7 +19,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.13.0: captures named and filtered by game, local-time file names
 - [x] v0.14.0: Record that (rolling replay buffer, F6)
 - [x] v0.15.0: FIX blank full-screen stream (content in 0-height grid row since v0.4), game-aware connecting screen
-- [ ] v0.16.0: further refinements
+- [x] v0.16.0: plain-language reconnecting, error screen on console photo
+- [ ] v0.17.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

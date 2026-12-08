@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0 (2026-12-08)
+
+- **Clearer reconnecting**: instead of technical codes, the screen says what happened ("Connection lost", "Couldn't reach your console") and shows the attempt, for example "attempt 2 of 5".
+- The **error screen** now sits on your console's photo with a frosted card, matching the connecting screen.
+
 ## 0.15.0 (2026-12-08)
 
 **Important fix**
