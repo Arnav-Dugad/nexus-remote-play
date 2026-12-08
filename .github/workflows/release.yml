@@ -29,10 +29,33 @@ jobs:
           [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} does not match package.json version $v"; exit 1; }
       - run: npm run typecheck
       - run: npm test
-      - name: Build and publish
+      # Create the release up front (as a draft) so electron-builder's parallel uploads for the
+      # installer and portable targets all land in ONE release instead of racing to create two.
+      - name: Create draft release with notes from CHANGELOG
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          awk -v v="$v" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "NEXUS $v" > notes.md
+          gh release view "v$v" >/dev/null 2>&1 || gh release create "v$v" --draft --title "NEXUS $v" --notes-file notes.md
+      - name: Build and upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Optional code signing: add CSC_LINK (base64 .pfx) and CSC_KEY_PASSWORD repository secrets.
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: npm run release
+      - name: Verify assets and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          assets=$(gh release view "v$v" --json assets --jq '[.assets[].name] | join(" ")')
+          echo "Assets: $assets"
+          for f in latest.yml "NEXUS-Setup-$v.exe" "NEXUS-Portable-$v.exe"; do
+            [[ " $assets " == *" $f "* ]] || { echo "Missing asset $f"; exit 1; }
+          done
+          gh release edit "v$v" --draft=false --latest
