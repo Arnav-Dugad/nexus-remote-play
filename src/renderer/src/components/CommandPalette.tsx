@@ -117,6 +117,7 @@ export function CommandPalette() {
         hint: s.settings.controller.kbmMode === m ? 'Current' : undefined,
         run: close(() => void s.saveSettings((x) => ({ ...x, controller: { ...x.controller, kbmMode: m } })))
       })
+    if (s.update.state === 'downloaded') a.push({ id: 'install', group: 'Actions', title: `Restart and install ${s.update.version ?? 'the update'}`, icon: 'download', keywords: 'update upgrade new version', run: close(() => void nx().updates.install()) })
     a.push({ id: 'shortcuts', group: 'Actions', title: 'Keyboard & controller shortcuts', icon: 'keyboard', keywords: 'keys hotkeys help ?', run: close(() => window.dispatchEvent(new Event('nx-shortcuts'))) })
     a.push({ id: 'refresh', group: 'Actions', title: 'Refresh consoles', icon: 'refresh', run: close(() => void s.refreshConsoles(true)) })
     a.push({ id: 'probe', group: 'Actions', title: 'Run network test', icon: 'pulse', run: close(() => (s.navigate('network'), void s.runProbe(false))) })

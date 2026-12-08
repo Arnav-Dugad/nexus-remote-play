@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, holdTrigger, releaseNotes } from '../src/renderer/src/lib/text'
+import { fuzzyScore, holdTrigger, releaseNotes, weekSummary } from '../src/renderer/src/lib/text'
 
 describe('command palette matching', () => {
   it('ranks direct substring matches above scattered ones and rejects non-matches', () => {
@@ -43,5 +43,27 @@ describe('controller menu hold', () => {
   it('a short tap never fires', () => {
     const t = holdTrigger(700)
     expect([t(true, 0), t(true, 300), t(false, 400), t(true, 500), t(true, 1100)]).toEqual([false, false, false, false, false])
+  })
+})
+
+describe('weekly play summary', () => {
+  const now = Date.UTC(2026, 11, 8, 12)
+  const h = 3_600_000
+  it('totals the last 7 days and names the most played game', () => {
+    const s = weekSummary(
+      [
+        { startedAt: now - 2 * h, endedAt: now - h, summary: { title: 'Racer' } },
+        { startedAt: now - 30 * h, endedAt: now - 28 * h - 12 * 60_000, summary: { title: 'Quest' } },
+        { startedAt: now - 10 * 24 * h, endedAt: now - 10 * 24 * h + h, summary: { title: 'Old' } }
+      ],
+      now
+    )
+    expect(s).toBe('2 h 48 m played this week · mostly Quest')
+  })
+  it('counts only the part of a session inside the week and stays quiet with nothing played', () => {
+    expect(weekSummary([{ startedAt: now - 7 * 24 * h - h, endedAt: now - 7 * 24 * h + 30 * 60_000, summary: {} }], now)).toBe('30 m played this week')
+    expect(weekSummary([], now)).toBeNull()
+    expect(weekSummary([{ startedAt: now - 2 * h, endedAt: now, summary: {} }], now)).toBe('2 h played this week')
+    expect(weekSummary([{ startedAt: now - 30_000, endedAt: now, summary: {} }], now)).toBeNull()
   })
 })

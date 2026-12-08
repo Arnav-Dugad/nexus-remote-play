@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 (2026-12-08)
+
+- **Restart to update**: when an update has downloaded, a button in the top bar (and in search) installs it right away instead of waiting for the next launch.
+- Home shows **how much you played this week** and your most played game.
+- The Home hero photo slowly drifts, like the console's dynamic backgrounds (off with Reduce motion).
+
 ## 0.10.0 (2026-12-08)
 
 - **Jump back in**: your most recent game gets a wide featured tile at the start of Recently played.

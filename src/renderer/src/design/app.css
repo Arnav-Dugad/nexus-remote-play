@@ -2629,3 +2629,32 @@ html[data-reduced-motion='true'] .button-hints {
 .shortcut-row .keys .kbd + .kbd {
   margin-left: 3px;
 }
+.update-ready {
+  animation: update-pulse 2.4s ease-in-out 3;
+}
+@keyframes update-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(69, 210, 122, 0.25);
+  }
+}
+html[data-reduced-motion='true'] .update-ready {
+  animation: none;
+}
+
+/* A slow drift on the Home hero photo, like the console's dynamic backgrounds */
+.stage-media {
+  transform-origin: 70% 55%;
+  animation: stage-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes stage-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.04) translateX(-0.6%);
+  }
+}
+html[data-reduced-motion='true'] .stage-media {
+  animation: none;
+}

@@ -183,6 +183,11 @@ export function App() {
               <Icon name="search" size={15} /> <span className="kbd hide-narrow">Ctrl K</span>
             </button>
           )}
+          {update.state === 'downloaded' && !immersive && (
+            <button className="btn sm primary update-ready" onClick={() => void nx().updates.install()} title={`Install version ${update.version} now`}>
+              <Icon name="refresh" size={14} /> Restart to update
+            </button>
+          )}
           {update.state === 'available' && (
             <button className="btn sm secondary" onClick={() => navigate('settings', { section: 'updates' })}>
               <Icon name="download" size={14} /> Update {update.version}

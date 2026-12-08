@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ConsoleInfo, FriendInfo, TitleInfo } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
@@ -6,6 +6,7 @@ import { SignInPanel } from '../components/SignIn'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
+import { weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
 function greeting(): string {
@@ -31,6 +32,7 @@ export function HomeScreen() {
   const s = useStore()
   const { account, settings, consoles, consolesLoading, consolesError, history, probe } = s
   const primary = primaryConsole(consoles, settings)
+  const week = useMemo(() => weekSummary(history), [history])
 
   useEffect(() => {
     if (account.signedIn && !probe && !s.probing) void s.runProbe(false)
@@ -88,6 +90,7 @@ export function HomeScreen() {
         <h2 className="rail-title">
           {greeting()}
           {account.gamertag ? `, ${account.gamertag}` : ''}
+          {week && <span className="rail-count">{week}</span>}
         </h2>
         <div className="tiles stagger">
           <Tile i={0} slot="tile-controls" icon="keyboard" title="Keyboard & mouse" sub="Play without a controller" to="controls" />

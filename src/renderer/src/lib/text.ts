@@ -55,3 +55,21 @@ export function holdTrigger(ms: number): (held: boolean, now: number) => boolean
     return false
   }
 }
+
+/** "3 h 12 m played this week · mostly Forza" from session history (last 7 days); null when nothing was played. */
+export function weekSummary(sessions: { startedAt: number; endedAt: number; summary: { title?: string } }[], now = Date.now()): string | null {
+  const since = now - 7 * 86_400_000
+  const byTitle = new Map<string, number>()
+  let total = 0
+  for (const s of sessions) {
+    if (s.endedAt < since || s.endedAt <= s.startedAt) continue
+    const ms = s.endedAt - Math.max(s.startedAt, since)
+    total += ms
+    if (s.summary.title) byTitle.set(s.summary.title, (byTitle.get(s.summary.title) ?? 0) + ms)
+  }
+  if (total < 60_000) return null
+  const mins = Math.round(total / 60_000)
+  const time = mins >= 60 ? `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} m` : ''}` : `${mins} m`
+  const top = [...byTitle.entries()].sort((a, b) => b[1] - a[1])[0]
+  return `${time} played this week${top ? ` · mostly ${top[0]}` : ''}`
+}
