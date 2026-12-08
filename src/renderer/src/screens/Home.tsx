@@ -12,7 +12,7 @@ import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
 import { focusFriend } from '../lib/friends'
 import { renderSessionCard, saveCard } from '../lib/shareCard'
-import { runningOn, useFriends, useNowPlaying, useRecentTitles } from '../lib/xbl'
+import { runningOn, streamingIssues, useFriends, useNowPlaying, useRecentTitles, useXboxStatus, XBOX_STATUS_PAGE } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
@@ -61,6 +61,7 @@ export function HomeScreen() {
   return (
     <div className={`page home ${lead?.image && settings.display.gameTheme ? 'themed' : ''}`}>
       {account.signedIn && <GameAmbience game={lead} enabled={settings.display.gameTheme} />}
+      {account.signedIn && <XboxStatusBanner />}
       {!account.signedIn ? (
         <section className="stage">
           <StageMedia consoleType="XboxSeriesX" on={false} />
@@ -458,5 +459,22 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
         ))}
       </div>
     </section>
+  )
+}
+
+/** Shown only while Xbox Live reports problems that can stop Remote Play. */
+function XboxStatusBanner() {
+  const issues = streamingIssues(useXboxStatus().data)
+  if (!issues.length) return null
+  return (
+    <div className="xbox-status-banner" role="status">
+      <Icon name="alert" size={18} />
+      <span>
+        <strong>Xbox Live is having problems</strong> with {issues.map((i) => (i.scenarios.length ? `${i.service} (${i.scenarios.join(', ')})` : i.service)).join('; ')}. Streaming may not work until Microsoft fixes it.
+      </span>
+      <button className="btn sm secondary" onClick={() => void nx().app.openExternal(XBOX_STATUS_PAGE)}>
+        Xbox status
+      </button>
+    </div>
   )
 }

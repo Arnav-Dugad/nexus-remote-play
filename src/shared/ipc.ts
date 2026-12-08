@@ -1,6 +1,7 @@
 import type {
   AccountInfo,
   NowPlaying,
+  XboxStatusInfo,
   GameFeature,
   CaptureFile,
   AchievementSummary,
@@ -53,6 +54,8 @@ export interface NexusApi {
     setMiniPlayer(on: boolean): Promise<boolean>
     /** An Xbox or Store image as a data: URL (for drawing on a canvas), or null. */
     imageData(url: string, size?: number): Promise<string | null>
+    /** Xbox Live's own service status. */
+    xboxStatus(force?: boolean): Promise<IpcResult<XboxStatusInfo>>
     setZoom(factor: number): Promise<void>
     /** Updates the taskbar jump list with one "Play on" task per console. */
     setJumpList(consoles: { serverId: string; name: string }[]): Promise<void>
@@ -173,6 +176,7 @@ export const IPC = {
   setFullscreen: 'app:setFullscreen',
   setMiniPlayer: 'app:setMiniPlayer',
   imageData: 'app:imageData',
+  xboxStatus: 'app:xboxStatus',
   setZoom: 'app:setZoom',
   setJumpList: 'app:setJumpList',
   takeLaunchAction: 'app:takeLaunchAction',

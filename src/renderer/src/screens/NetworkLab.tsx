@@ -6,6 +6,7 @@ import { TimeChart } from '../components/Charts'
 import { Icon } from '../components/Icon'
 import { Callout, Card, InfoTip, StatTile, fmt, Select } from '../components/ui'
 import { nx } from '../lib/bridge'
+import { useXboxStatus } from '../lib/xbl'
 import { useStore } from '../lib/store'
 
 interface Finding {
@@ -157,6 +158,7 @@ export function NetworkLab() {
                 <StatTile label="Variation" value={fmt.ms(probe.tcpRttJitterMs, 1)} unit="ms" />
               </div>
               <span className="faint mono" style={{ fontSize: 11 }}>{probe.regionHost ?? '—'}</span>
+              <XboxLiveStatusLine />
               <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>Samples: {probe.tcpRttSamplesMs.join(', ') || '—'}</span>
             </div>
           )}
@@ -286,5 +288,17 @@ export function NetworkLab() {
         </Card>
       </div>
     </div>
+  )
+}
+
+/** One line with Xbox Live's own service status. */
+function XboxLiveStatusLine() {
+  const st = useXboxStatus().data
+  if (!st) return null
+  return (
+    <span className={`xbl-status ${st.ok ? 'ok' : 'warn'}`}>
+      <span className={`dot ${st.ok ? 'ok' : 'warn'}`} />
+      {st.ok ? 'Xbox Live: all services running' : `Xbox Live: problems with ${st.issues.map((i) => i.service).join(', ')}`}
+    </span>
   )
 }

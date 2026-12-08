@@ -245,3 +245,20 @@ describe('friends who played a game', async () => {
     expect(friendsWhoPlayed([f('a'), f('b'), f('c')], games, '1', 'Forza Horizon 5').map((x) => x.friend.xuid)).toEqual(['b', 'a'])
   })
 })
+
+describe('Xbox Live status', async () => {
+  const { parseXboxStatus } = await import('../src/main/xboxStatus')
+  const svc = (Name: string, level = 'None', scen: [string, string][] = []) => ({ Name, Status: { Name: level }, Scenarios: scen.map(([n, l]) => ({ Name: n, Status: { Name: l } })) })
+  it('reads all-clear and problems (shape of servicestatusv6)', () => {
+    expect(parseXboxStatus({ CoreServices: [svc('Account & profile'), svc('Cloud gaming & remote play')] }).ok).toBe(true)
+    const bad = parseXboxStatus({ CoreServices: [svc('Account & profile'), svc('Cloud gaming & remote play', 'None', [['Launching cloud games', 'Limited'], ['Remote play', 'None']])] })
+    expect(bad.ok).toBe(false)
+    expect(bad.issues).toEqual([{ service: 'Cloud gaming & remote play', scenarios: ['Launching cloud games'], level: 'Limited' }])
+    expect(parseXboxStatus(null).ok).toBe(true)
+  })
+  it('alerts only for areas that stop Remote Play', async () => {
+    const { streamingIssues } = await import('../src/renderer/src/lib/xbl')
+    const st = { ok: false, checkedAt: 0, issues: [{ service: 'Store & subscriptions', scenarios: [], level: 'Limited' }, { service: 'Account & profile', scenarios: ['Sign-in'], level: 'Major' }] }
+    expect(streamingIssues(st).map((i) => i.service)).toEqual(['Account & profile'])
+  })
+})

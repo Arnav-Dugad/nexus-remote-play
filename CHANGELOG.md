@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.57.0 (2026-12-08)
+
+**Xbox Live status**
+- When Xbox Live itself has problems with sign-in, remote play, or devices and networking, Home says so at the top, with a link to Microsoft's status page, so you don't spend time troubleshooting your own network.
+- If a stream can't start during such a problem, the error screen mentions it.
+- Network Lab shows Xbox Live's status next to your connection test.
+
 ## 0.56.0 (2026-12-08)
 
 - **Friends who play this** (game pages): which friends have played the game, when, and how far they've got, next to your own progress.

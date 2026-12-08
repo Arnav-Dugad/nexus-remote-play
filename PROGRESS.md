@@ -39,6 +39,7 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.33.0: Game Network Mode (WlanSetInterface media-streaming + background-scan off, as Moonlight does; power overlay; priority) + Latency Lab (palette validated with the dataviz checker)
 - [x] v0.34.0: gliding focus + 3D tilt
 - [x] v0.36.0 (user: "only Gamerscore is correct"; "test every feature"): verified against the real account. titlehub's achievement decoration missing for 28/39 titles → achievements history (contract 2 + 1 for 360); rarity needs contract 4; MinutesPlayed via userstats batch; images-eds rejects w/h (400) → artUrl sizes Store images only; Store 9998 placeholder dates hidden; vpad 'down' class collision fixed. realcheck: 0 mismatches, 0 broken images
+- [x] v0.57.0: Xbox Live status (public xnotify servicestatusv6 JSON with Accept: application/json; all-clear verified live; outage simulated with NEXUS_DEMO_XBL_DOWN=1 in the `xblstatus` flow)
 - [x] v0.56.0: game page "Friends who play this" (realfriends: FH4 → 4 friends with dates/progress matching their lists); Home console tiles show running game
 - [x] v0.55.0: Friends "Popular with your friends" (friend title lists through the shared swr cache, 4 at a time); real account shows Fortnite/FC 26 matching friends' last-seen dates
 - [x] v0.54.0: per-console now playing on Consoles (shared `runningOn` with the family-ambiguity guard); real account: Xbox One S ↔ Minecraft mapped correctly. `realpages` flow screenshots Consoles/Network/Captures/Keyboard with real data

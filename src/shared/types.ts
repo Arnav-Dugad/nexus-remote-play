@@ -308,6 +308,13 @@ export interface AchievementSummary {
   list: AchievementInfo[]
 }
 
+/** Xbox Live service status (public status page). */
+export interface XboxStatusInfo {
+  ok: boolean
+  issues: { service: string; scenarios: string[]; level: string }[]
+  checkedAt: number
+}
+
 /** What a game supports on Xbox (from its Xbox Live title details), most notable first. */
 export interface GameFeature {
   /** Xbox Live attribute name, e.g. "Capability4k". */

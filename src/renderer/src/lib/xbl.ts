@@ -1,4 +1,4 @@
-import type { AchievementSummary, FriendInfo, NowPlaying, PlayerProfile, TitleInfo } from '../../../shared/types'
+import type { AchievementSummary, FriendInfo, NowPlaying, PlayerProfile, TitleInfo, XboxStatusInfo } from '../../../shared/types'
 import { nx } from './bridge'
 import { peek, revalidate, useSwr } from './swr'
 
@@ -38,3 +38,11 @@ export async function loadFriendGames(xuid: string): Promise<TitleInfo[] | undef
   return peek<TitleInfo[]>(`friend.${xuid}`)
 }
 export const cachedFriendGames = (xuid: string) => peek<TitleInfo[]>(`friend.${xuid}`)
+
+/** Xbox Live's own service status (public), refreshed every five minutes; never persisted. */
+export const useXboxStatus = (enabled = true) => useSwr<XboxStatusInfo>(enabled ? 'xboxStatus' : null, () => nx().app.xboxStatus(), { persist: false, refreshMs: 300_000 })
+
+/** Service areas that decide whether Remote Play can work (sign-in, remote play, devices and networking). */
+export const streamingIssues = (s: XboxStatusInfo | undefined) => (s?.issues ?? []).filter((i) => /sign-?in|account|remote play|cloud gaming|devices|networking/i.test(i.service))
+
+export const XBOX_STATUS_PAGE = 'https://support.xbox.com/xbox-live-status'

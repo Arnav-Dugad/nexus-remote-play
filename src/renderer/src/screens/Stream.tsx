@@ -11,7 +11,7 @@ import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components
 import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
 import { autoTransport, nx, uiLog } from '../lib/bridge'
-import { useRecentTitles } from '../lib/xbl'
+import { streamingIssues, useRecentTitles, useXboxStatus } from '../lib/xbl'
 import { useStore } from '../lib/store'
 import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
@@ -549,6 +549,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const connecting = !['streaming', 'failed', 'ended'].includes(state)
   const stepIndex = STEPS.findIndex((s) => s.state === state)
   const streaming = state === 'streaming'
+  // Xbox Live's own status, checked only when something went wrong.
+  const statusIssues = streamingIssues(useXboxStatus(!!error).data)
   // When the picture first arrived, for the toolbar's "playing for" time.
   const [since, setSince] = useState<number | null>(null)
   useEffect(() => {
@@ -605,6 +607,11 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             <Icon name="alert" size={28} style={{ color: 'var(--danger)' }} />
             <h2>{error.title}</h2>
             <p className="muted">{error.message}</p>
+            {statusIssues.length > 0 && (
+              <p className="callout warn" style={{ margin: 0 }}>
+                Xbox Live itself reports problems right now with {statusIssues.map((i) => i.service).join(' and ')}, which may be the cause.
+              </p>
+            )}
             {error.actions.length > 0 && (
               <ul className="muted" style={{ margin: 0, paddingLeft: 'var(--s5)', fontSize: 'var(--fs-13)' }}>
                 {error.actions.map((a) => (

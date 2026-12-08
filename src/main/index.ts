@@ -16,6 +16,7 @@ import { devProbe } from './devProbe'
 import { isMini, setMiniPlayer } from './miniPlayer'
 import { watchFriends } from './friendAlerts'
 import { Background, setStartWithWindows } from './background'
+import { xboxStatus } from './xboxStatus'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -281,6 +282,7 @@ function registerIpc(): void {
     if (mainWindow && isMini()) setMiniPlayer(mainWindow, false)
     mainWindow?.setFullScreen(!!on)
   })
+  handle(IPC.xboxStatus, (force: unknown) => xboxStatus(!!force))
   raw(IPC.imageData, (url: unknown, size: unknown) => (isStr(url, 2000) ? imageDataUrl(url, typeof size === 'number' && size > 0 && size <= 1920 ? Math.round(size) : undefined).catch(() => null) : null))
   raw(IPC.setMiniPlayer, (on: unknown) => (mainWindow ? setMiniPlayer(mainWindow, !!on) : false))
   raw(IPC.takeLaunchAction, () => {
@@ -606,7 +608,7 @@ app.whenReady().then(() => {
   })
   if (!app.isPackaged && process.env.NEXUS_PROBE_IN) return void devProbe(auth)
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, titlesFeatures: IPC.titlesFeatures, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, titlesFeatures: IPC.titlesFeatures, xboxStatus: IPC.xboxStatus, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
   createWindow()
   background.set(settings.get().keepRunning)
   setStartWithWindows(settings.get().startWithWindows)
