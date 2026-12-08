@@ -39,6 +39,7 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.33.0: Game Network Mode (WlanSetInterface media-streaming + background-scan off, as Moonlight does; power overlay; priority) + Latency Lab (palette validated with the dataviz checker)
 - [x] v0.34.0: gliding focus + 3D tilt
 - [x] v0.36.0 (user: "only Gamerscore is correct"; "test every feature"): verified against the real account. titlehub's achievement decoration missing for 28/39 titles → achievements history (contract 2 + 1 for 360); rarity needs contract 4; MinutesPlayed via userstats batch; images-eds rejects w/h (400) → artUrl sizes Store images only; Store 9998 placeholder dates hidden; vpad 'down' class collision fixed. realcheck: 0 mismatches, 0 broken images
+- [x] v0.62.0: Consoles setup check (pure `setupChecks`; real account: Xbox One S remote features off → a note since the Series X is ready)
 - [x] v0.61.0: in-stream achievements panel uses achievementView + rarity tiers + New badge from session baselines (`streamach` flow)
 - [x] v0.60.1: more quick settings in search (`palettesettings` flow)
 - [x] v0.60.0: What's new highlights mode (>3 versions; `noteHighlights`, every released version yields one, tested against CHANGELOG.md); FIX Modal effect re-ran every render (new onClose) and stole focus; a11y 26/0

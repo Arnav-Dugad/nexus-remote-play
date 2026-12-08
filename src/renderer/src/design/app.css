@@ -5244,3 +5244,86 @@ html[data-reduced-motion='true'] .osk-caret {
   background: var(--accent);
   color: #fff;
 }
+
+/* Consoles: setup check */
+.setup-check {
+  border-radius: 16px;
+  background: #161616;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.setup-check.has-problems {
+  border-color: rgba(224, 173, 58, 0.35);
+}
+.setup-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.setup-head:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.setup-icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-2);
+}
+.setup-icon.ok,
+.setup-list li.ok .setup-icon {
+  background: var(--accent-soft);
+  color: var(--ok);
+}
+.setup-icon.warn,
+.setup-list li.warn .setup-icon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.setup-icon.fail,
+.setup-list li.fail .setup-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.setup-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.setup-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.setup-list .txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.setup-list .txt strong {
+  font-size: 14px;
+}
+.setup-list .txt span {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.setup-list .spinner {
+  width: 12px;
+  height: 12px;
+}

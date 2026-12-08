@@ -6,7 +6,8 @@ import { SignInPanel } from '../components/SignIn'
 import { fmt, Modal } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { consoleTypeLabel, orderedConsoles, powerLabel, useStore } from '../lib/store'
-import { runningOn, useNowPlaying } from '../lib/xbl'
+import { runningOn, streamingIssues, useNowPlaying, useXboxStatus } from '../lib/xbl'
+import { setupChecks } from '../lib/setupCheck'
 
 export function ConsolesScreen() {
   const s = useStore()
@@ -47,6 +48,8 @@ export function ConsolesScreen() {
           {list.length === 0 && !s.consolesError && <p className="muted">No consoles on this account yet. Follow the steps below on your Xbox, then refresh.</p>}
         </>
       )}
+
+      {s.account.signedIn && <SetupCheck />}
 
       <section>
         <h2 className="rail-title">Can't connect?</h2>
@@ -179,6 +182,52 @@ function ConsoleCard({ c, i }: { c: ConsoleInfo; i: number }) {
         >
           <p>Anyone playing on it will be interrupted and unsaved progress may be lost.{confirm === 'TurnOff' ? ' In Sleep power mode you can wake it again from here.' : ''}</p>
         </Modal>
+      )}
+    </section>
+  )
+}
+
+/** Everything Remote Play needs, checked automatically; open when something needs fixing. */
+function SetupCheck() {
+  const s = useStore()
+  const status = useXboxStatus().data
+  const checks = setupChecks({ signedIn: s.account.signedIn, consoles: s.consoles, consolesLoading: s.consolesLoading, status, streamingIssues: streamingIssues(status).map((i) => i.service), probe: s.probe })
+  const problems = checks.filter((c) => c.state === 'fail' || c.state === 'warn')
+  const pending = checks.some((c) => c.state === 'pending')
+  const [open, setOpen] = useState<boolean | null>(null)
+  const blocking = problems.some((p) => p.state === 'fail')
+  const expanded = open ?? blocking
+  return (
+    <section className={`setup-check ${problems.length ? 'has-problems' : ''}`} aria-label="Setup check">
+      <button className="setup-head" onClick={() => setOpen(!expanded)} aria-expanded={expanded}>
+        <span className={`setup-icon ${problems.some((p) => p.state === 'fail') ? 'fail' : problems.length ? 'warn' : pending ? 'pending' : 'ok'}`} aria-hidden>
+          <Icon name={problems.length ? 'alert' : 'check'} size={16} />
+        </span>
+        <strong>
+          {pending && !problems.length
+            ? 'Checking your setup…'
+            : blocking
+              ? `${problems.length} thing${problems.length === 1 ? '' : 's'} to fix for Remote Play`
+              : problems.length
+                ? `Ready for Remote Play · ${problems.length} note${problems.length === 1 ? '' : 's'}`
+                : 'Everything is ready for Remote Play'}
+        </strong>
+        <Icon name="chevronDown" size={16} style={{ marginLeft: 'auto', transform: expanded ? 'rotate(180deg)' : undefined, transition: 'transform 160ms' }} />
+      </button>
+      {expanded && (
+        <ul className="setup-list">
+          {checks.map((c) => (
+            <li key={c.id} className={c.state}>
+              <span className="setup-icon" aria-hidden>
+                {c.state === 'pending' ? <span className="spinner" /> : <Icon name={c.state === 'ok' ? 'check' : 'alert'} size={14} />}
+              </span>
+              <span className="txt">
+                <strong>{c.label}</strong>
+                <span>{c.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

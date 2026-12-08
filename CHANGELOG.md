@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.62.0 (2026-12-08)
+
+- **Setup check** (Consoles): the app checks everything Remote Play needs (your sign-in, Xbox Live's status, each console's remote features and whether it can be woken, and this PC's network) and tells you exactly what to change on the Xbox when something isn't right. It stays folded away when everything is fine.
+
 ## 0.61.0 (2026-12-08)
 
 - The **Achievements** panel during a stream lists achievements the same way as game pages: the likeliest next unlocks first, with Rare and Ultra rare marked, and anything you unlock during the stream is labelled **New**.

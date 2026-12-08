@@ -270,3 +270,23 @@ describe('achievements unlocked this session', async () => {
     expect(newUnlocks(new Set(['1']), [a('1', true, 5), a('2', true, 10), a('3', true, 20), a('4', false)]).map((x) => x.id)).toEqual(['3', '2'])
   })
 })
+
+describe('setup check', async () => {
+  const { setupChecks } = await import('../src/renderer/src/lib/setupCheck')
+  const c = (o: object) => ({ serverId: 'S', name: 'Box', consoleType: 'XboxSeriesX', powerState: 'On', remotePlayEnabled: true, wakeSupported: true, ...o }) as never
+  const probe = (o: object) => ({ interfaces: [], connectionType: 'wifi', wifi: { band: '5 GHz' }, tcpRttSamplesMs: [], tcpRttMedianMs: 20, tcpRttJitterMs: 1, ipv6Reachable: null, errors: [], ...o }) as never
+  const base = { signedIn: true, consolesLoading: false, status: { ok: true, issues: [], checkedAt: 0 }, streamingIssues: [] as string[] }
+  it('passes a healthy setup and flags each problem with its fix', () => {
+    expect(setupChecks({ ...base, consoles: [c({})], probe: probe({}) }).every((x) => x.state === 'ok')).toBe(true)
+    const bad = setupChecks({ ...base, streamingIssues: ['Account & profile'], consoles: [c({ remotePlayEnabled: false, name: 'XBOXONE' })], probe: probe({ wifi: { band: '2.4 GHz' } }) })
+    expect(bad.map((x) => [x.id.split(':')[0], x.state])).toEqual([['signin', 'ok'], ['xbl', 'warn'], ['consoles', 'ok'], ['remote', 'fail'], ['net', 'warn']])
+    // With another console ready, a console with remote features off is a note, not a failure.
+    const mixed = setupChecks({ ...base, consoles: [c({}), c({ serverId: 'T', remotePlayEnabled: false })], probe: probe({}) })
+    expect(mixed.find((x) => x.id === 'remote:T')?.state).toBe('warn')
+    expect(bad[3].detail).toMatch(/Remote features/)
+  })
+  it('stops after sign-in when signed out, and waits while loading', () => {
+    expect(setupChecks({ ...base, signedIn: false, consoles: [], probe: null })).toHaveLength(1)
+    expect(setupChecks({ ...base, consolesLoading: true, consoles: [], probe: null }).filter((x) => x.state === 'pending').map((x) => x.id)).toEqual(['consoles', 'net'])
+  })
+})
