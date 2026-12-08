@@ -169,6 +169,18 @@ function GeneralSection() {
       <Field title="Game network mode" description="While you stream: Wi-Fi switches to Windows' streaming mode with background scanning paused (fewer lag spikes), Windows power mode goes to Best performance and the app gets priority. Everything is put back when the stream ends.">
         <Switch label="Game network mode" checked={settings.gameNetworkMode} onChange={(v) => void saveSettings((x) => ({ ...x, gameNetworkMode: v }))} />
       </Field>
+      <Field title="Friend notifications" description="A Windows notification when a friend comes online or starts a game, checked every two minutes. Never while you're streaming, and not while the app is in front. Select one to see that friend.">
+        <Segmented
+          label="Friend notifications"
+          value={settings.friendAlerts}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'favorites', label: 'Favorites' },
+            { value: 'all', label: 'All friends' }
+          ]}
+          onChange={(v) => void saveSettings((x) => ({ ...x, friendAlerts: v }))}
+        />
+      </Field>
       <Field title="Automatic reconnection" description="Reconnect automatically when the network drops">
         <Switch label="Automatic reconnection" checked={settings.autoReconnect} onChange={(v) => void saveSettings((x) => ({ ...x, autoReconnect: v }))} />
       </Field>

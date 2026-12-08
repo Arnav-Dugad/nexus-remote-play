@@ -1,6 +1,8 @@
 import { app, clipboard, nativeImage, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { watchFriends } from './friendAlerts'
+import { IPC } from '../shared/ipc'
 
 /**
  * Development-only visual check: walks the main screens and saves PNG screenshots.
@@ -455,6 +457,42 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     const game = await js(`document.querySelector('.game-hero-text h1')?.textContent ?? null`)
     const broken = await js(`[...document.querySelectorAll('.page img')].filter((i) => i.complete && i.naturalWidth === 0).length`)
     fs.writeFileSync(path.join(outDir, 'realfriends.json'), JSON.stringify({ page, per, onlineRows, game, brokenOnGame: broken }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'friendalert') {
+    // Needs NEXUS_DEMO=1. A friend starts a game between two checks: a real Windows notification
+    // is shown; selecting it opens Friends on that friend.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    const fr = (xuid: string, gamertag: string, online: boolean, playing?: string) => ({ xuid, gamertag, online, favorite: true, status: playing ?? (online ? 'Online' : 'Offline'), playing })
+    const snaps = [[fr('9002', 'QuietFalcon', true), fr('9004', 'Copperleaf', false)], [fr('9002', 'QuietFalcon', true, 'Test Arena'), fr('9004', 'Copperleaf', true)]]
+    let n = 0
+    const shown: string[] = []
+    const made: Electron.Notification[] = []
+    const stop = watchFriends({
+      load: async () => snaps[Math.min(n++, 1)],
+      mode: () => 'favorites',
+      signedIn: () => true,
+      streaming: () => false,
+      window: () => null,
+      intervalMs: 1500,
+      firstCheckMs: 200,
+      onOpen: (xuid) => win.webContents.send(IPC.friendsOpen, xuid),
+      onNotify: (note, a) => {
+        made.push(note)
+        note.on('show', () => shown.push(a.title))
+      }
+    })
+    await wait(3500)
+    stop()
+    made[0]?.emit('click')
+    await wait(2500)
+    await shot('fa-friends')
+    const page = await js(`({ route: !!document.querySelector('.friends-page'), selected: document.querySelector('.friend-row.on strong')?.textContent ?? null })`)
+    fs.writeFileSync(path.join(outDir, 'friendalert.json'), JSON.stringify({ created: made.map((m) => m.title), shown, page }, null, 1))
+    made.forEach((m) => m.close())
     app.quit()
     return
   }

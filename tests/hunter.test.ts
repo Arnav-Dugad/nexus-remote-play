@@ -147,3 +147,22 @@ describe('recent unlocks', () => {
     expect(r.month).toEqual({ count: 2, gamerscore: 30 })
   })
 })
+
+describe('friend notifications', async () => {
+  const { friendChanges } = await import('../src/main/friendAlerts')
+  const f = (xuid: string, online: boolean, playing?: string, favorite = true) => ({ xuid, gamertag: `G${xuid}`, online, favorite, status: playing ?? (online ? 'Online' : 'Last seen 2h ago'), playing })
+  it('reports coming online and starting or switching games, nothing else', () => {
+    const before = [f('1', false), f('2', true), f('3', true, 'Game A'), f('4', true, 'Game A'), f('5', true)]
+    const after = [f('1', true), f('2', true, 'Game B'), f('3', true, 'Game C'), f('4', true, 'Game A'), f('5', false), f('6', true)]
+    expect(friendChanges(before, after, 'all')).toEqual([
+      { xuid: '1', title: 'G1 is online', body: 'Say hi on Xbox.' },
+      { xuid: '2', title: 'G2 is playing', body: 'Game B' },
+      { xuid: '3', title: 'G3 is playing', body: 'Game C' }
+    ])
+  })
+  it('limits favourites mode to favourites', () => {
+    const before = [f('1', false, undefined, false), f('2', false)]
+    const after = [f('1', true, undefined, false), f('2', true, 'Game')]
+    expect(friendChanges(before, after, 'favorites').map((a) => a.xuid)).toEqual(['2'])
+  })
+})

@@ -108,6 +108,8 @@ export interface NexusApi {
     list(force?: boolean): Promise<IpcResult<FriendInfo[]>>
     /** A friend's recently played games with their achievement progress. */
     games(xuid: string): Promise<IpcResult<TitleInfo[]>>
+    /** A friend notification was clicked: show that friend. */
+    onOpen(cb: (xuid: string) => void): () => void
   }
   titles: {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
@@ -196,6 +198,7 @@ export const IPC = {
   titlesNowPlaying: 'titles:nowPlaying',
   friendsList: 'friends:list',
   friendsGames: 'friends:games',
+  friendsOpen: 'friends:open',
   profileGet: 'profile:get',
   batteriesGet: 'controllers:batteries',
   backupExport: 'backup:export',

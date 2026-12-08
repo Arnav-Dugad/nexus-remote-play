@@ -14,6 +14,7 @@ import { Updater } from './updater'
 import { devCapture, installDemoData } from './devCapture'
 import { devProbe } from './devProbe'
 import { isMini, setMiniPlayer } from './miniPlayer'
+import { watchFriends } from './friendAlerts'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -585,6 +586,23 @@ app.whenReady().then(() => {
   app.on('child-process-gone', (_e, d) => mlog.warn(`Child process gone: ${d.type} (${d.reason})`))
 
   if (settings.get().autoCheckUpdates) setTimeout(() => void updater.check(), 8000)
+
+  // Friend notifications (Settings › General); never while streaming or when the app is in front.
+  if (process.env.NEXUS_DEMO !== '1')
+    watchFriends({
+      load: () => xhome.friends(true),
+      mode: () => settings.get().friendAlerts,
+      signedIn: () => auth.account().signedIn,
+      streaming: () => xhome.hasActiveSession(),
+      window: () => mainWindow,
+      onOpen: (xuid) => {
+        if (!mainWindow) return
+        if (mainWindow.isMinimized()) mainWindow.restore()
+        mainWindow.show()
+        mainWindow.focus()
+        mainWindow.webContents.send(IPC.friendsOpen, xuid)
+      }
+    })
 })
 
 let quitting = false

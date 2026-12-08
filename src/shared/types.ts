@@ -153,6 +153,8 @@ export interface Settings {
   uiScale: number
   /** Soft navigation sounds when moving around with a controller. */
   uiSounds: boolean
+  /** Windows notifications when friends come online or start a game (never during a stream). */
+  friendAlerts: 'off' | 'favorites' | 'all'
   /** "Record that": keep the last 30–60 s of a stream ready to save with F6 (uses the video encoder continuously). */
   replayBuffer: boolean
   /** Game Network Mode: Wi-Fi streaming mode, Best performance power and priority while streaming. */

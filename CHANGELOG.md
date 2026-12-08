@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.41.0 (2026-12-08)
+
+**Friend notifications**
+- Get a Windows notification when a friend comes online or starts a game, so you know when to jump in. Select it to see that friend in the app.
+- Choose Favorites (the default), All friends or Off in Settings › General.
+- Never while you're streaming, and not while the app is in front (Home already shows who's online). Friends are checked every two minutes.
+
 ## 0.40.0 (2026-12-08)
 
 **Recent unlocks** (Profile)

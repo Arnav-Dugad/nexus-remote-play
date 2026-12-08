@@ -545,6 +545,11 @@ export class XHomeClient {
     }
   }
 
+  /** Whether a streaming session is running (or being set up). */
+  hasActiveSession(): boolean {
+    return this.sessions.size > 0
+  }
+
   async stopAll(): Promise<void> {
     await Promise.allSettled([...this.sessions.keys()].map((id) => this.stop(id)))
   }

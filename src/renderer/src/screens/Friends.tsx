@@ -21,6 +21,20 @@ export function FriendsScreen() {
   const shown = useMemo(() => (friends ? filterFriends(friends, filter, query) : []), [friends, filter, query])
   const current = friends?.find((f) => f.xuid === selected) ?? null
 
+  // Asked to show a friend while this page is already open (a notification was selected).
+  useEffect(() => {
+    const on = () => {
+      const x = takeFriendFocus()
+      if (x) {
+        setFilter('all')
+        setQuery('')
+        setSelected(x)
+      }
+    }
+    window.addEventListener('nx-friend-focus', on)
+    return () => window.removeEventListener('nx-friend-focus', on)
+  }, [])
+
   // Pick someone to show: the friend asked for, else the first one listed.
   useEffect(() => {
     if (friends && !current && shown.length) setSelected(shown[0].xuid)

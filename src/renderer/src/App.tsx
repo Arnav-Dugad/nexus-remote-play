@@ -21,6 +21,7 @@ import { ProfileScreen } from './screens/Profile'
 import { LibraryScreen } from './screens/Library'
 import { GameScreen } from './screens/Game'
 import { FriendsScreen } from './screens/Friends'
+import { focusFriend } from './lib/friends'
 import { HomeScreen } from './screens/Home'
 import { NetworkLab } from './screens/NetworkLab'
 import { Onboarding } from './screens/Onboarding'
@@ -128,6 +129,18 @@ export function App() {
     void nx().app.setJumpList(ordered.filter((c) => c.remotePlayEnabled).map((c) => ({ serverId: c.serverId, name: c.name })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpKey])
+
+  // A friend notification was selected: show that friend (never interrupts a stream).
+  useEffect(
+    () =>
+      nx().friends.onOpen((xuid) => {
+        if (route === 'stream') return
+        focusFriend(xuid)
+        window.dispatchEvent(new CustomEvent('nx-friend-focus'))
+        navigate('friends')
+      }),
+    [route, navigate]
+  )
 
   // Actions from the jump list, at launch or while running. "play:" waits until consoles have loaded.
   const [launchAction, setLaunchAction] = useState<string | null>(null)
