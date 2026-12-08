@@ -169,6 +169,26 @@ export interface ConsoleInfo {
 
 export type PowerCommand = 'WakeUp' | 'TurnOff' | 'Reboot'
 
+/** A game from the user's Xbox title history. */
+export interface TitleInfo {
+  titleId: string
+  name: string
+  /** HTTPS box-art URL, when Xbox Live provides one. */
+  image?: string
+  lastPlayed?: number
+  devices: string[]
+}
+
+/** A screenshot or clip saved by the app. */
+export interface CaptureFile {
+  name: string
+  kind: 'screenshot' | 'clip'
+  size: number
+  modified: number
+  /** Served URL (nexus-capture://) for previews. */
+  url: string
+}
+
 // ----- Streaming session signaling (main <-> engine) -----
 
 export interface StartSessionOptions {
@@ -285,6 +305,8 @@ export interface SessionRecord {
     resolutionsSeen?: { resolution: string; seconds: number }[]
     /** Video size the console reported on the input channel, if any. */
     serverResolution?: string
+    /** Game being played, when the console reported it. */
+    title?: string
     /** H.264 negotiation details for diagnosing resolution caps. */
     negotiation?: { offeredLevels: string[]; answerFmtp: string; levelOverride: boolean }
   }

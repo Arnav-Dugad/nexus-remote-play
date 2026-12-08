@@ -8,6 +8,7 @@ import { nx } from './lib/bridge'
 import { useStore, type Route } from './lib/store'
 import { ConsolesScreen } from './screens/Consoles'
 import { ControlsScreen } from './screens/Controls'
+import { CapturesScreen } from './screens/Captures'
 import { HomeScreen } from './screens/Home'
 import { NetworkLab } from './screens/NetworkLab'
 import { Onboarding } from './screens/Onboarding'
@@ -21,6 +22,7 @@ const NAV: { route: Route; label: string }[] = [
   { route: 'home', label: 'Home' },
   { route: 'consoles', label: 'Consoles' },
   { route: 'controls', label: 'Keyboard & mouse' },
+  { route: 'captures', label: 'Captures' },
   { route: 'studio', label: 'Picture' },
   { route: 'network', label: 'Network' },
   { route: 'settings', label: 'Settings' }
@@ -100,6 +102,7 @@ export function App() {
         {route === 'home' && <HomeScreen />}
         {route === 'consoles' && <ConsolesScreen />}
         {route === 'controls' && <ControlsScreen />}
+        {route === 'captures' && <CapturesScreen />}
         {route === 'studio' && <QualityStudio />}
         {route === 'network' && <NetworkLab />}
         {route === 'settings' && <SettingsScreen />}

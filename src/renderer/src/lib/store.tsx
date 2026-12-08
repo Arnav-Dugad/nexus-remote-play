@@ -4,7 +4,7 @@ import type { AccountInfo, ConsoleInfo, HardwareInfo, NetworkProbeResult, Sessio
 import type { DeviceCodePrompt } from '../../../shared/ipc'
 import { nx } from './bridge'
 
-export type Route = 'home' | 'consoles' | 'controls' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
+export type Route = 'home' | 'consoles' | 'controls' | 'captures' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
 
 export interface Toast {
   id: number

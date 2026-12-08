@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 (2026-12-08)
+
+**Your games**
+- **Recently played** on Home: the games you last played on Xbox, with box art. Select one to connect to your console, then open the game from Home on the Xbox.
+- While you play, the top bar shows **what you're playing**, and the game name is saved with the session.
+
+**Captures**
+- **Record clips** with F7 (or the Record button). Clips are saved as MP4 with game audio to Videos › Arnav Xbox Streaming.
+- Screenshots (F8) now go to Pictures › Arnav Xbox Streaming.
+- A new **Captures** page shows every screenshot and clip: filter, view full size, play clips, show in folder or move to the Recycle Bin.
+
 ## 0.5.0 (2026-12-08)
 
 **Finishing the redesign**

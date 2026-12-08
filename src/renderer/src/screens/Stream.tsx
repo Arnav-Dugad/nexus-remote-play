@@ -50,6 +50,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [mic, setMic] = useState(false)
   const [compare, setCompare] = useState(false)
   const [title, setTitle] = useState<string | null>(null)
+  const [titleArt, setTitleArt] = useState<string | null>(null)
+  const titleRef = useRef<string | null>(null)
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
   const [layout, setLayout] = useState(settings.controller.kbmLayout)
@@ -92,7 +94,19 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       s.on('pads', setPads),
       s.on('dialog', setDialog),
       s.on('warning', (m) => toast({ title: m, tone: 'warn' })),
-      s.on('title', (t) => setTitle(t.name ?? null)),
+      s.on('title', (t) => {
+        if (t.name) setTitle(t.name)
+        if (t.titleId)
+          void nx()
+            .titles.lookup(t.titleId)
+            .then((r) => {
+              if (r.ok && r.value) {
+                setTitle(r.value.name)
+                setTitleArt(r.value.image ?? null)
+                titleRef.current = r.value.name
+              }
+            })
+      }),
       s.on('kbm', setKbm),
       s.on('kbmLayout', (l) => {
         setLayout(l)
@@ -111,9 +125,11 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       offs.forEach((o) => o())
       offPower()
       void (async () => {
+        await stopRecordingRef.current?.()
         if (s.state !== 'ended' && s.state !== 'failed') await s.stop('user')
         if (s.hasData()) {
           const rec = s.buildRecord()
+          if (titleRef.current) rec.summary.title = titleRef.current
           await nx().session.record(rec)
           store.setLastSession(rec)
           void refreshHistory()
@@ -166,6 +182,64 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     navigate('home')
   }, [navigate])
 
+  // ----- clip recording -----
+  const recorder = useRef<{ rec: MediaRecorder; id: string; queue: Promise<void> } | null>(null)
+  const [recordingSince, setRecordingSince] = useState<number | null>(null)
+  const [, forceTick] = useState(0)
+  useEffect(() => {
+    if (recordingSince === null) return
+    const t = setInterval(() => forceTick((x) => x + 1), 1000)
+    return () => clearInterval(t)
+  }, [recordingSince])
+
+  const stopRecording = useCallback(async () => {
+    const r = recorder.current
+    if (!r) return
+    recorder.current = null
+    setRecordingSince(null)
+    await new Promise<void>((res) => {
+      r.rec.onstop = () => res()
+      try {
+        r.rec.stop()
+      } catch {
+        res()
+      }
+    })
+    await r.queue
+    const file = await nx().captures.clipEnd(r.id)
+    if (file) toast({ title: 'Clip saved', body: 'Find it in Captures.', tone: 'ok' })
+  }, [toast])
+  const stopRecordingRef = useRef(stopRecording)
+  stopRecordingRef.current = stopRecording
+
+  const toggleRecording = useCallback(async () => {
+    if (recorder.current) return stopRecording()
+    const sess = sessionRef.current
+    const v = sess?.renderer.video.srcObject as MediaStream | null
+    const a = sess?.audio.element.srcObject as MediaStream | null
+    if (!v || !v.getVideoTracks().length) return toast({ title: 'Nothing to record yet', tone: 'warn' })
+    const stream = new MediaStream([...v.getVideoTracks(), ...(a?.getAudioTracks() ?? [])])
+    const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+    const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
+    const ext: 'mp4' | 'webm' = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm'
+    let rec: MediaRecorder
+    try {
+      rec = new MediaRecorder(stream, { mimeType: mimeType || undefined, videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 160_000 })
+    } catch (e) {
+      return toast({ title: 'Recording is not available', body: (e as Error).message, tone: 'danger' })
+    }
+    const id = await nx().captures.clipBegin(ext)
+    const state = { rec, id, queue: Promise.resolve() }
+    // Chunks are forwarded strictly in order so the file is never corrupted.
+    rec.ondataavailable = (e) => {
+      if (!e.data.size) return
+      state.queue = state.queue.then(async () => nx().captures.clipChunk(id, new Uint8Array(await e.data.arrayBuffer())))
+    }
+    rec.start(1000)
+    recorder.current = state
+    setRecordingSince(Date.now())
+  }, [stopRecording, toast])
+
   const screenshot = useCallback(async () => {
     const s = sessionRef.current
     if (!s) return
@@ -198,6 +272,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       } else if (e.code === 'F2') cycleOverlay()
       else if (e.ctrlKey && e.altKey && e.code === 'KeyQ') disconnect()
       else if (e.code === 'F8') void screenshot()
+      else if (e.code === 'F7') void toggleRecording()
       else if (e.code === 'F10') sessionRef.current?.requestKeyframe()
       else if (e.code === 'F9') void saveSettings((x) => ({ ...x, audio: { ...x.audio, muted: !x.audio.muted } }))
       else return
@@ -205,7 +280,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggleFullscreen, cycleOverlay, disconnect, screenshot, saveSettings])
+  }, [toggleFullscreen, cycleOverlay, disconnect, screenshot, saveSettings, toggleRecording])
 
   const connecting = !['streaming', 'failed', 'ended'].includes(state)
   const stepIndex = STEPS.findIndex((s) => s.state === state)
@@ -384,7 +459,10 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         >
           <span style={{ padding: '0 10px', fontSize: 'var(--fs-12)', color: 'var(--text-2)', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             <span className="dot ok" style={{ display: 'inline-block', marginRight: 8, verticalAlign: 'middle' }} />
-            {title ?? consoleName}
+            <span className="now-playing">
+              {titleArt && <img src={titleArt} alt="" />}
+              {title ?? consoleName}
+            </span>
           </span>
           <TB icon={store.fullscreen ? 'exitFullscreen' : 'fullscreen'} label={store.fullscreen ? 'Exit fullscreen' : 'Fullscreen'} shortcut="F11" onClick={toggleFullscreen} />
           <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
@@ -393,6 +471,10 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
           <TB icon="chart" label={`Statistics: ${settings.display.overlayLevel}`} shortcut="F2" active={settings.display.overlayLevel !== 'off'} onClick={cycleOverlay} />
           <TB icon="camera" label="Screenshot" shortcut="F8" onClick={() => void screenshot()} />
+          <button className="btn sm ghost" style={{ height: 36, color: recordingSince ? '#fff' : undefined }} title="Record a clip (F7)" onClick={() => void toggleRecording()}>
+            {recordingSince ? <span className="rec-dot" /> : <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid currentColor', display: 'inline-block' }} />}
+            {recordingSince ? new Date(Date.now() - recordingSince).toISOString().slice(14, 19) : 'Record'}
+          </button>
           <div style={{ width: 1, height: 22, background: 'rgba(255,255,255,0.1)', margin: '0 4px' }} />
           <button className="btn sm danger" onClick={disconnect} title="Disconnect (Ctrl+Alt+Q)" style={{ height: 36 }}>
             <Icon name="disconnect" size={16} /> Disconnect

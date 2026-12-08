@@ -1,4 +1,4 @@
-import { app, type BrowserWindow } from 'electron'
+import { app, nativeImage, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -61,6 +61,12 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await shot('demo-05-controls')
     await js('document.querySelector(".content").scrollTo(0, 2000)')
     await shot('demo-05b-controls-scrolled')
+    seedDemoScreenshots()
+    await clickText('.tab', 'Captures')
+    await shot('demo-09-captures')
+    await clickText('button.capture', '')
+    await shot('demo-10-lightbox')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
     await clickText('.tab', 'Network')
     await shot('demo-03-network')
     await clickText('.tab', 'Settings')
@@ -92,6 +98,32 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await shot('kbm-02-settings')
     await js(`[...document.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Mouse buttons')?.scrollIntoView({ block: 'start' })`)
     await shot('kbm-03-buttons')
+    app.quit()
+    return
+  }
+  if (only === 'clip') {
+    // Records 2 s of an animated canvas through the real clip pipeline and reports the result.
+    const result = await js(`(async () => {
+      const c = document.createElement('canvas'); c.width = 1280; c.height = 720
+      const g = c.getContext('2d'); let f = 0
+      const t = setInterval(() => { g.fillStyle = 'hsl(' + (f++ * 7 % 360) + ',60%,40%)'; g.fillRect(0, 0, 1280, 720) }, 16)
+      const stream = c.captureStream(60)
+      const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      const mime = types.find((x) => MediaRecorder.isTypeSupported(x)) || ''
+      const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm'
+      const id = await window.nexus.captures.clipBegin(ext)
+      const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 8000000 })
+      let q = Promise.resolve()
+      rec.ondataavailable = (e) => { if (e.data.size) q = q.then(async () => window.nexus.captures.clipChunk(id, new Uint8Array(await e.data.arrayBuffer()))) }
+      rec.start(500)
+      await new Promise((r) => setTimeout(r, 2200))
+      await new Promise((r) => { rec.onstop = r; rec.stop() })
+      await q; clearInterval(t)
+      const file = await window.nexus.captures.clipEnd(id)
+      const list = await window.nexus.captures.list()
+      return { mime, file, list: list.map((x) => ({ name: x.name, size: x.size, kind: x.kind })) }
+    })()`)
+    fs.writeFileSync(path.join(outDir, 'clip.json'), JSON.stringify(result, null, 1))
     app.quit()
     return
   }
@@ -150,7 +182,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -176,6 +208,11 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
       { serverId: 'DEMO-3', name: 'Demo One X', consoleType: 'XboxOneX', powerState: 'Off', remotePlayEnabled: false, wakeSupported: false }
     ]
   }))
+  if (channels.titlesRecent) {
+    ipcMain.removeHandler(channels.titlesRecent)
+    const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
+    ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'] })) }))
+  }
   if (channels.sessionStart) {
     // Demo sessions stay in "connecting" so the connecting screen can be reviewed.
     ipcMain.removeHandler(channels.sessionStart)
@@ -183,4 +220,31 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
   }
   ipcMain.removeHandler(channels.sessionHistory)
   ipcMain.handle(channels.sessionHistory, () => [rec('d1', 3_600_000, 94, 88, '1920x1080'), rec('d2', 86_400_000, 101, 74, '1280x720'), rec('d3', 172_800_000, 2, 97, '1920x1080')])
+}
+
+/** Writes a few gradient PNGs into the (dev-redirected) Pictures folder so the Captures screen has content. */
+function seedDemoScreenshots(): void {
+  const dir = path.join(app.getPath('pictures'), 'Arnav Xbox Streaming')
+  fs.mkdirSync(dir, { recursive: true })
+  const w = 640
+  const h = 360
+  const palettes = [[16, 124, 16], [40, 60, 140], [150, 70, 20], [90, 30, 110], [20, 110, 120], [60, 60, 60]]
+  palettes.forEach(([r, g, b], i) => {
+    const buf = Buffer.alloc(w * h * 4)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const t = (x / w + y / h) / 2
+        const o = (y * w + x) * 4
+        buf[o] = Math.round(b * (1 - t) + 10 * t) // BGRA
+        buf[o + 1] = Math.round(g * (1 - t) + 10 * t)
+        buf[o + 2] = Math.round(r * (1 - t) + 10 * t)
+        buf[o + 3] = 255
+      }
+    }
+    const png = nativeImage.createFromBitmap(buf, { width: w, height: h }).toPNG()
+    const file = path.join(dir, `Arnav-Xbox-Streaming-2026-12-0${i + 1}-20-00-00.png`)
+    fs.writeFileSync(file, png)
+    const when = new Date(Date.now() - i * 86_400_000)
+    fs.utimesSync(file, when, when)
+  })
 }

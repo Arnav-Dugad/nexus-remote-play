@@ -37,6 +37,18 @@ const api: NexusApi = {
     list: (force) => invoke(IPC.consolesList, force),
     power: (id, cmd) => invoke(IPC.consolesPower, id, cmd)
   },
+  titles: {
+    recent: (force) => invoke(IPC.titlesRecent, force),
+    lookup: (id) => invoke(IPC.titlesLookup, id)
+  },
+  captures: {
+    list: () => invoke(IPC.capList),
+    remove: (name) => invoke(IPC.capRemove, name),
+    reveal: (name) => invoke(IPC.capReveal, name),
+    clipBegin: (ext) => invoke(IPC.clipBegin, ext),
+    clipChunk: (id, chunk) => ipcRenderer.send(IPC.clipChunk, id, chunk),
+    clipEnd: (id) => invoke(IPC.clipEnd, id)
+  },
   session: {
     start: (opts) => invoke(IPC.sessionStart, opts),
     waitProvisioned: (id) => invoke(IPC.sessionWait, id),

@@ -13,6 +13,7 @@ import { HistoryStore, SecureStore, SettingsStore } from './stores'
 import { Updater } from './updater'
 import { devCapture, installDemoData } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
+import { clipBegin, clipChunk, clipEnd, closeAllClips, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 
 const mlog = logger('main')
 
@@ -24,7 +25,12 @@ app.setAppUserModelId('com.arnavdugad.nexus')
 // product name, so pin it to the original folder: sign-in, settings, history and brand images survive.
 if (!process.env.NEXUS_USERDATA) app.setPath('userData', path.join(app.getPath('appData'), 'NEXUS'))
 // Development only: isolated profile directory for automated visual checks.
-if (!app.isPackaged && process.env.NEXUS_USERDATA) app.setPath('userData', process.env.NEXUS_USERDATA)
+if (!app.isPackaged && process.env.NEXUS_USERDATA) {
+  app.setPath('userData', process.env.NEXUS_USERDATA)
+  // Dev capture runs never write into the developer's real Pictures/Videos folders.
+  app.setPath('pictures', path.join(process.env.NEXUS_USERDATA, 'pictures'))
+  app.setPath('videos', path.join(process.env.NEXUS_USERDATA, 'videos'))
+}
 crashReporter.start({ uploadToServer: false }) // local minidumps only, never uploaded
 
 if (!app.requestSingleInstanceLock()) {
@@ -34,7 +40,10 @@ if (!app.requestSingleInstanceLock()) {
 
 // Brand images the user is licensed to use live in <userData>/brand and survive updates.
 // They are served read-only through nexus-brand://asset/<slot>.<ext>.
-protocol.registerSchemesAsPrivileged([{ scheme: 'nexus-brand', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'nexus-brand', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'nexus-capture', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+])
 const brandDir = () => path.join(app.getPath('userData'), 'brand')
 
 const settings = new SettingsStore()
@@ -214,7 +223,7 @@ function registerIpc(): void {
 
   handle(IPC.saveScreenshot, async (b64: unknown) => {
     if (!isStr(b64, 64 * 1024 * 1024)) throw new Error('Invalid screenshot data')
-    const dir = path.join(app.getPath('pictures'), 'Arnav Xbox Streaming')
+    const dir = screenshotDir()
     fs.mkdirSync(dir, { recursive: true })
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
     const file = path.join(dir, `Arnav-Xbox-Streaming-${stamp}.png`)
@@ -255,6 +264,28 @@ function registerIpc(): void {
     if (!isStr(id, 64) || !['WakeUp', 'TurnOff', 'Reboot'].includes(String(cmd))) throw new Error('Invalid power command')
     return xhome.power(id, cmd as PowerCommand)
   })
+
+  // Titles (the user's own title history)
+  handle(IPC.titlesRecent, (force: unknown) => {
+    const xuid = auth.account().xuid
+    if (!xuid) throw new AuthError('signed-out', 'Sign in to see your games.')
+    return xhome.recentTitles(xuid, !!force)
+  })
+  handle(IPC.titlesLookup, (id: unknown) => {
+    const xuid = auth.account().xuid
+    if (!xuid || !isStr(id, 24)) return null
+    return xhome.lookupTitle(xuid, id)
+  })
+
+  // Captures
+  raw(IPC.capList, () => listCaptures())
+  handle(IPC.capRemove, (name: unknown) => deleteCapture(String(name)))
+  raw(IPC.capReveal, (name: unknown) => revealCapture(typeof name === 'string' ? name : null))
+  raw(IPC.clipBegin, (ext: unknown) => clipBegin(ext === 'mp4' ? 'mp4' : 'webm'))
+  ipcMain.on(IPC.clipChunk, (_e, id: unknown, chunk: unknown) => {
+    if (typeof id === 'string' && chunk instanceof Uint8Array) clipChunk(id, chunk)
+  })
+  raw(IPC.clipEnd, (id: unknown) => clipEnd(String(id)))
 
   // Sessions
   handle(IPC.sessionStart, (opts: unknown) => {
@@ -359,6 +390,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write'].includes(permission)))
   session.fromPartition('nexus-auth').setPermissionRequestHandler((_wc, _p, cb) => cb(false))
 
+  protocol.handle('nexus-capture', serveCapture)
   protocol.handle('nexus-brand', async (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''))
     // Only known slot names and image types; no paths, no traversal.
@@ -368,7 +400,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString())
   })
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {
@@ -389,6 +421,7 @@ app.on('before-quit', (e) => {
   quitting = true
   e.preventDefault()
   // End any live session so the console is released immediately, but never hang on exit.
+  closeAllClips()
   void Promise.race([xhome.stopAll(), new Promise((r) => setTimeout(r, 2500))]).finally(() => {
     closeLog()
     app.quit()

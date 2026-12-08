@@ -1,5 +1,7 @@
 import type {
   AccountInfo,
+  CaptureFile,
+  TitleInfo,
   ConsoleInfo,
   HardwareInfo,
   LogEntryForUi,
@@ -60,6 +62,18 @@ export interface NexusApi {
     list(force?: boolean): Promise<IpcResult<ConsoleInfo[]>>
     power(serverId: string, command: PowerCommand): Promise<IpcResult<void>>
   }
+  titles: {
+    recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
+    lookup(titleId: string): Promise<IpcResult<TitleInfo | null>>
+  }
+  captures: {
+    list(): Promise<CaptureFile[]>
+    remove(name: string): Promise<IpcResult<void>>
+    reveal(name: string | null): Promise<void>
+    clipBegin(ext: 'mp4' | 'webm'): Promise<string>
+    clipChunk(id: string, chunk: Uint8Array): void
+    clipEnd(id: string): Promise<string | null>
+  }
   session: {
     start(opts: StartSessionOptions): Promise<IpcResult<SessionHandle>>
     waitProvisioned(sessionId: string): Promise<IpcResult<ProvisionState>>
@@ -115,6 +129,14 @@ export const IPC = {
   authEvent: 'auth:event',
   consolesList: 'consoles:list',
   consolesPower: 'consoles:power',
+  titlesRecent: 'titles:recent',
+  titlesLookup: 'titles:lookup',
+  capList: 'captures:list',
+  capRemove: 'captures:remove',
+  capReveal: 'captures:reveal',
+  clipBegin: 'captures:clipBegin',
+  clipChunk: 'captures:clipChunk',
+  clipEnd: 'captures:clipEnd',
   sessionStart: 'session:start',
   sessionWait: 'session:wait',
   sessionSdp: 'session:sdp',

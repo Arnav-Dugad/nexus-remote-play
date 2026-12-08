@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import type { ConsoleInfo } from '../../../shared/types'
+import { useEffect, useState } from 'react'
+import type { ConsoleInfo, TitleInfo } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { SignInPanel } from '../components/SignIn'
@@ -79,6 +79,8 @@ export function HomeScreen() {
       )}
 
       {s.lastSession && <SummarySheet />}
+
+      {account.signedIn && <RecentGames primary={primary} />}
 
       <section>
         <h2 className="rail-title">
@@ -266,6 +268,52 @@ function SummarySheet() {
       <div>
         <div className="big" style={{ color: score === null ? undefined : score >= 85 ? 'var(--ok)' : score >= 60 ? 'var(--warn)' : 'var(--danger)' }}>{score ?? '—'}</div>
         <div className="lbl">stability · {fmt.pct(sum.lossPct, 2)} loss</div>
+      </div>
+    </section>
+  )
+}
+
+/** The user's recently played console games (Xbox title history). Hidden when unavailable. */
+function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
+  const s = useStore()
+  const [games, setGames] = useState<TitleInfo[] | null>(null)
+  useEffect(() => {
+    let live = true
+    void nx()
+      .titles.recent()
+      .then((r) => live && setGames(r.ok ? r.value : []))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (games === null)
+    return (
+      <section>
+        <h2 className="rail-title">Recently played</h2>
+        <div className="game-rail">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="skeleton" style={{ aspectRatio: '1' }} />
+          ))}
+        </div>
+      </section>
+    )
+  if (!games.length) return null
+  const play = (g: TitleInfo) => {
+    if (!primary || !primary.remotePlayEnabled || primary.powerState === 'Off') return s.navigate('consoles')
+    s.toast({ title: `Starting Remote Play`, body: `Open ${g.name} from your console once the stream starts.`, tone: 'info' })
+    s.startStream(primary)
+  }
+  return (
+    <section>
+      <h2 className="rail-title">Recently played</h2>
+      <div className="game-rail stagger">
+        {games.slice(0, 18).map((g, i) => (
+          <button key={g.titleId} className="game" style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => play(g)} title={`Play ${g.name}`}>
+            <div className="art">{g.image ? <img src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" loading="lazy" /> : g.name.slice(0, 1)}</div>
+            <strong>{g.name}</strong>
+            {g.lastPlayed && <span>{fmt.ago(g.lastPlayed)}</span>}
+          </button>
+        ))}
       </div>
     </section>
   )

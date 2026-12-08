@@ -6,11 +6,14 @@ vi.mock('electron', () => ({
   app: { getPath: () => os.tmpdir(), isPackaged: true },
   BrowserWindow: class {},
   session: { fromPartition: () => ({ clearStorageData: async () => undefined }) },
-  safeStorage: { isEncryptionAvailable: () => false }
+  safeStorage: { isEncryptionAvailable: () => false },
+  net: { fetch: async () => new Response(null) },
+  shell: { trashItem: async () => undefined, showItemInFolder: () => undefined }
 }))
 
 const { XboxAuth } = await import('../src/main/auth/xboxAuth')
-const { XHomeClient, deviceInfoHeader } = await import('../src/main/xbox/xhome')
+const { XHomeClient, deviceInfoHeader, parseTitles } = await import('../src/main/xbox/xhome')
+const { isSafeCaptureName } = await import('../src/main/captures')
 const { buildSigningPayload, generateSigningKey, signRequest, verifySignatureForTest, windowsTimestamp } = await import('../src/main/auth/signer')
 const { parseNetshWlan } = await import('../src/main/diagnostics')
 
@@ -245,5 +248,33 @@ describe('network diagnostics parsing', () => {
     const w = parseNetshWlan(out)
     expect(w).toMatchObject({ connected: true, ssid: 'HomeNet', band: '5 GHz', signalPct: 92, receiveRateMbps: 1201, transmitRateMbps: 960.5 })
     expect(parseNetshWlan('There is no wireless interface on the system.').connected).toBe(false)
+  })
+})
+
+describe('title history parsing', () => {
+  it('forces https, prefers box art, sorts newest first and drops malformed rows', () => {
+    const out = parseTitles([
+      { titleId: 1, name: 'Older', displayImage: 'http://img.example/older.png', titleHistory: { lastTimePlayed: '2026-01-01T00:00:00Z' }, devices: ['XboxSeries'] },
+      { titleId: '2', name: 'Newer', displayImage: 'https://img.example/d.png', images: [{ type: 'BoxArt', url: 'http://img.example/box.png' }], titleHistory: { lastTimePlayed: '2026-06-01T00:00:00Z' } },
+      { titleId: 3 } as never,
+      { titleId: 4, name: 'Bad image', displayImage: 'javascript:alert(1)' }
+    ])
+    expect(out.map((t) => t.name)).toEqual(['Newer', 'Older', 'Bad image'])
+    expect(out[0].image).toBe('https://img.example/box.png')
+    expect(out[1].image).toBe('https://img.example/older.png')
+    expect(out[2].image).toBeUndefined()
+    expect(out[0].titleId).toBe('2')
+    expect(out[1].devices).toEqual(['XboxSeries'])
+  })
+})
+
+describe('capture file names', () => {
+  it('accepts names the app writes and rejects traversal or odd extensions', () => {
+    expect(isSafeCaptureName('Arnav-Xbox-Streaming-2026-12-08-08-51-59.mp4')).toBe(true)
+    expect(isSafeCaptureName('Screenshot 2026-12-08.png')).toBe(true)
+    expect(isSafeCaptureName('clip.webm')).toBe(true)
+    for (const bad of ['../secret.png', '..\\x.png', 'a/b.png', '.hidden.png', 'x.exe', 'x.png.lnk', '', 'C:x.png']) {
+      expect(isSafeCaptureName(bad)).toBe(false)
+    }
   })
 })

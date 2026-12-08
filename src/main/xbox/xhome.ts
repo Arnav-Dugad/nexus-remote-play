@@ -4,6 +4,7 @@ import { logger } from '../log'
 import type { XboxAuth } from '../auth/xboxAuth'
 import type {
   ConsoleInfo,
+  TitleInfo,
   PowerCommand,
   ProvisionState,
   RemoteIceCandidate,
@@ -186,6 +187,37 @@ export class XHomeClient {
     })
   }
 
+  // ------------------------------------------------------------------------------------------
+  // Title history (title hub): the user's own recently played games
+  // ------------------------------------------------------------------------------------------
+
+  private titleCache: { at: number; list: TitleInfo[] } | null = null
+
+  async recentTitles(xuid: string, force = false): Promise<TitleInfo[]> {
+    if (!force && this.titleCache && Date.now() - this.titleCache.at < 5 * 60_000) return this.titleCache.list
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{ titles?: RawTitle[] }>(
+      `https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titlehistory/decoration/image?maxItems=40`,
+      { headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' } }
+    )
+    const list = parseTitles(res.json?.titles ?? []).filter((t) => t.devices.some((d) => /xbox/i.test(d)))
+    this.titleCache = { at: Date.now(), list }
+    log.info(`Title history: ${list.length} console title(s)`)
+    return list
+  }
+
+  async lookupTitle(xuid: string, titleId: string): Promise<TitleInfo | null> {
+    if (!/^[0-9A-Fa-fx]{1,20}$/.test(titleId)) return null
+    const id = /^0x/i.test(titleId) || /[A-Fa-f]/.test(titleId) ? String(parseInt(titleId.replace(/^0x/i, ''), 16)) : titleId
+    const cached = this.titleCache?.list.find((t) => t.titleId === id)
+    if (cached) return cached
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titleid(${id})/decoration/image`, {
+      headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' }
+    })
+    return parseTitles(res.json?.titles ?? [])[0] ?? null
+  }
+
   async power(serverId: string, command: PowerCommand): Promise<void> {
     const auth = await this.auth.webAuthorizationHeader()
     await request('https://xccs.xboxlive.com/commands', {
@@ -343,6 +375,34 @@ export class XHomeClient {
   async stopAll(): Promise<void> {
     await Promise.allSettled([...this.sessions.keys()].map((id) => this.stop(id)))
   }
+}
+
+interface RawTitle {
+  titleId?: string | number
+  name?: string
+  displayImage?: string
+  devices?: string[]
+  titleHistory?: { lastTimePlayed?: string }
+  images?: { url?: string; type?: string }[]
+}
+
+/** Normalises title hub entries; box art is forced to HTTPS. Exported for tests. */
+export function parseTitles(raw: RawTitle[]): TitleInfo[] {
+  const https = (u?: string) => (u && /^https?:\/\//i.test(u) ? u.replace(/^http:/i, 'https:') : undefined)
+  return raw
+    .filter((t) => t && t.titleId !== undefined && typeof t.name === 'string')
+    .map((t) => {
+      const box = t.images?.find((i) => /boxart|poster|tile/i.test(i.type ?? ''))?.url
+      const last = t.titleHistory?.lastTimePlayed ? Date.parse(t.titleHistory.lastTimePlayed) : NaN
+      return {
+        titleId: String(t.titleId),
+        name: t.name as string,
+        image: https(box ?? t.displayImage),
+        lastPlayed: Number.isFinite(last) ? last : undefined,
+        devices: Array.isArray(t.devices) ? t.devices.map(String) : []
+      }
+    })
+    .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
 }
 
 export class SessionFailedError extends Error {
