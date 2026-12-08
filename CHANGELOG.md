@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.59.1 (2026-12-08)
+
+- The session share card includes the achievements you unlocked while playing.
+
 ## 0.59.0 (2026-12-08)
 
 **Uses less memory**

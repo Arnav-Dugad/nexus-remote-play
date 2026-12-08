@@ -311,7 +311,8 @@ function SummarySheet() {
         rttMs: sum.medianRttMs,
         stability: score,
         accent: css.getPropertyValue('--accent').trim() || '#13873b',
-        accentText: css.getPropertyValue('--accent-text').trim() || '#45d27a'
+        accentText: css.getPropertyValue('--accent-text').trim() || '#45d27a',
+        unlocks: unlocks.length ? { count: unlocks.length, gamerscore: unlockedG } : undefined
       })
       const copied = await saveCard(b64, game ? `${game} session` : 'Session')
       s.toast({ title: 'Session card ready', body: copied ? 'Saved to Captures and copied: paste it anywhere with Ctrl+V.' : 'Saved to Captures.', tone: 'ok' })

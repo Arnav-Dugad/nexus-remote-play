@@ -207,6 +207,8 @@ export interface SessionCardData {
   stability: number | null
   accent: string
   accentText: string
+  /** Achievements unlocked during the session. */
+  unlocks?: { count: number; gamerscore: number }
 }
 
 /** A 1200×630 card for one stream: the game, how long, and how well it streamed. PNG base64. */
@@ -277,7 +279,8 @@ export async function renderSessionCard(d: SessionCardData): Promise<string> {
   const after = 186 + (lines.length - 1) * 56
   ctx.font = `700 26px ${display}`
   ctx.fillStyle = d.accentText
-  ctx.fillText(d.verdict, tx, after + 50)
+  const verdictLine = d.unlocks?.count ? `${d.verdict} · ${d.unlocks.count} achievement${d.unlocks.count === 1 ? '' : 's'} (+${d.unlocks.gamerscore} G)` : d.verdict
+  ctx.fillText(fit(ctx, verdictLine, tw), tx, after + 50)
 
   const stats: [string, string][] = [
     [formatDuration(d.durationMs), 'played'],
