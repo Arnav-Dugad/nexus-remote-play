@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.29.0 (2026-12-08)
+
+**Connection advisor**
+- After each session, Home tells you in plain words how it went and what would make it better, for example "Most of this session came through at 720p" or "Wi-Fi delivered the stream unevenly", with a one-click fix when there is one (like switching to the 1080p HQ or Long Distance profile).
+
+**A profile for each network**
+- In Network › This PC, choose a **Profile on this network**. Whenever this PC is on that Wi-Fi (or wired), streams start with that profile, for example Competitive at home and Long Distance when you're away. Your Wi-Fi name is never stored, only a private fingerprint of it.
+
+**Controller battery**
+- Wireless Xbox controllers show their battery level in the top bar, and you get one heads-up when a battery runs low.
+
+**Fixes**
+- The selected tab in the top bar was invisible after leaving a full-screen stream.
+
 ## 0.28.0 (2026-12-08)
 
 **Your profile and stats** (select your picture in the top bar)

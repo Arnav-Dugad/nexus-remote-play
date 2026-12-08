@@ -164,3 +164,17 @@ describe('per-game setups', async () => {
     expect(sanitizePerGame('nope')).toEqual({})
   })
 })
+
+describe('profiles per network', async () => {
+  const { sanitizeNetworkProfiles } = await import('../src/shared/settings')
+  const { networkKey } = await import('../src/renderer/src/lib/network')
+  it('stores only ethernet or hashed Wi-Fi keys, never a network name', async () => {
+    const k = await networkKey({ connectionType: 'wifi', wifi: { ssid: 'My Home WiFi' } })
+    expect(k).toMatch(/^wifi:[0-9a-f]{16}$/)
+    expect(k).not.toContain('Home')
+    expect(await networkKey({ connectionType: 'wifi', wifi: { ssid: 'My Home WiFi' } })).toBe(k)
+    expect(await networkKey({ connectionType: 'ethernet' })).toBe('ethernet')
+    expect(await networkKey({ connectionType: 'unknown' })).toBeNull()
+    expect(sanitizeNetworkProfiles({ ethernet: 'competitive', [k!]: 'balanced', 'wifi:My Home WiFi': 'x', bad: 'y' })).toEqual({ ethernet: 'competitive', [k!]: 'balanced' })
+  })
+})

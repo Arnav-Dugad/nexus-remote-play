@@ -7,6 +7,8 @@ import { GameAmbience } from '../components/GameAmbience'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
+import { adviseSession } from '../lib/advisor'
+import { allProfiles } from '../../../shared/profiles'
 import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
@@ -238,6 +240,11 @@ function SummarySheet() {
   const score = sum.stabilityScore ?? null
   const verdict = score === null ? 'Session ended' : score >= 85 ? 'Smooth session' : score >= 60 ? 'Mostly smooth' : 'Rough connection'
   const c = s.consoles.find((x) => x.serverId === r.consoleId)
+  const advice = adviseSession(r, {
+    connection: s.probe?.connectionType ?? 'unknown',
+    band: s.probe?.wifi?.band,
+    profiles: allProfiles(s.settings.customProfiles).map((p) => ({ id: p.id, name: p.name, resolution: p.settings.resolution }))
+  })
   return (
     <section className="summary-sheet" aria-label="Last session summary">
       <div>
@@ -276,6 +283,24 @@ function SummarySheet() {
       <div>
         <div className="big" style={{ color: score === null ? undefined : score >= 85 ? 'var(--ok)' : score >= 60 ? 'var(--warn)' : 'var(--danger)' }}>{score ?? '—'}</div>
         <div className="lbl">stability · {fmt.pct(sum.lossPct, 2)} loss</div>
+      </div>
+      <div className="advice">
+        {advice.map((a, i) => (
+          <div key={i} className={`advice-line ${a.tone}`}>
+            <Icon name={a.tone === 'good' ? 'check' : a.tone === 'warn' ? 'alert' : 'info'} size={15} />
+            <span>{a.text}</span>
+            {a.action && (
+              <button
+                className="btn sm secondary"
+                onClick={() =>
+                  void s.saveSettings((x) => ({ ...x, activeProfileId: a.action!.profileId })).then(() => s.toast({ title: `${a.action!.label.replace(/^Use /, '')} profile on`, body: 'It applies from your next stream.', tone: 'ok' }))
+                }
+              >
+                {a.action.label}
+              </button>
+            )}
+          </div>
+        ))}
       </div>
     </section>
   )

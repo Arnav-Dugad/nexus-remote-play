@@ -9,6 +9,9 @@ files:
   - resources/**
   - package.json
   - "!**/*.map"
+# Native helper used for controller battery levels (XInput) must load from disk, not from the archive.
+asarUnpack:
+  - "**/node_modules/@koromix/**"
 extraMetadata:
   main: ./out/main/index.js
 win:

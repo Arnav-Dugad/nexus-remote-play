@@ -50,6 +50,7 @@ AMD, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. Arnav Xbo
 | Electron (includes Chromium, Node.js, libwebrtc, FFmpeg components) | MIT; Chromium and bundled components under their own licenses, shipped as `LICENSES.chromium.html` inside the installed app |
 | electron-updater, electron-builder | MIT |
 | React, React DOM | MIT |
+| koffi (calls Windows XInput for controller battery levels) | MIT |
 | Vite, electron-vite, Vitest, TypeScript | MIT / Apache-2.0 (TypeScript) |
 
 ## Reviewed but not used

@@ -3,6 +3,8 @@ import { getProfile } from '../../../shared/profiles'
 import type { AccountInfo, ConsoleInfo, HardwareInfo, NetworkProbeResult, SessionRecord, Settings, StreamProfile, TitleInfo, UpdateStatus } from '../../../shared/types'
 import type { DeviceCodePrompt } from '../../../shared/ipc'
 import { nx } from './bridge'
+import { allProfiles } from '../../../shared/profiles'
+import { networkKey } from './network'
 
 export type Route = 'home' | 'consoles' | 'controls' | 'captures' | 'profile' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
 
@@ -33,6 +35,8 @@ interface Store {
   streamTarget: ConsoleInfo | null
   /** The game the stream was started for (from a game tile or search), shown while connecting. */
   streamGame: TitleInfo | null
+  /** Private key of the current network ('ethernet' or a hashed Wi-Fi name), null when unknown. */
+  netKey: string | null
   deviceCode: DeviceCodePrompt | null
   fullscreen: boolean
   toasts: Toast[]
@@ -174,14 +178,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRoute(r)
   }, [])
 
+  // The private key of the network this PC is on, for automatic per-network profiles.
+  const [netKey, setNetKey] = useState<string | null>(null)
+  useEffect(() => {
+    void networkKey(probe).then(setNetKey)
+  }, [probe])
+
   const startStream = useCallback(
     (c: ConsoleInfo, game: TitleInfo | null = null) => {
-      setStreamTarget(c)
-      setStreamGame(game)
-      setRoute('stream')
-      void saveSettings((s) => ({ ...s, lastConsoleId: c.serverId }))
+      void (async () => {
+        // A profile chosen for this network is switched in before the stream starts.
+        const cur = await nx().settings.get()
+        const auto = netKey ? cur.networkProfiles[netKey] : undefined
+        if (auto && auto !== cur.activeProfileId && allProfiles(cur.customProfiles).some((p) => p.id === auto)) {
+          await saveSettings((s) => ({ ...s, activeProfileId: auto }))
+          toast({ title: `${allProfiles(cur.customProfiles).find((p) => p.id === auto)?.name} profile`, body: 'Chosen for this network.', key: 'net-profile' })
+        }
+        setStreamTarget(c)
+        setStreamGame(game)
+        setRoute('stream')
+        void saveSettings((s) => ({ ...s, lastConsoleId: c.serverId }))
+      })()
     },
-    [saveSettings]
+    [saveSettings, netKey, toast]
   )
 
   const value = useMemo<Store | null>(() => {
@@ -203,6 +222,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settingsSection,
       streamTarget,
       streamGame,
+      netKey,
       deviceCode,
       fullscreen,
       toasts,
@@ -220,7 +240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dismissToast,
       setDeviceCode
     }
-  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, streamGame, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
+  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, streamGame, netKey, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
 
   if (!value) return <div style={{ height: '100%', background: 'var(--bg-1)' }} />
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

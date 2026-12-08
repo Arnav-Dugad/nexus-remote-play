@@ -154,6 +154,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiSounds: true,
   replayBuffer: false,
   perGame: {},
+  networkProfiles: {},
   autoReconnect: true,
   maxReconnectAttempts: 5,
   autoCheckUpdates: true,
@@ -290,6 +291,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     uiSounds: bool(r.uiSounds, d.uiSounds),
     replayBuffer: bool(r.replayBuffer, false),
     perGame: sanitizePerGame(r.perGame),
+    networkProfiles: sanitizeNetworkProfiles(r.networkProfiles),
     autoReconnect: bool(r.autoReconnect, d.autoReconnect),
     maxReconnectAttempts: Math.round(num(r.maxReconnectAttempts, 0, 20, d.maxReconnectAttempts)),
     autoCheckUpdates: bool(r.autoCheckUpdates, d.autoCheckUpdates),
@@ -308,6 +310,16 @@ export function sanitizePerGame(v: unknown): Record<string, GameSetup> {
     if (typeof raw.profileId === 'string' && raw.profileId.length <= 64) setup.profileId = raw.profileId
     if (raw.kbmLayout === 'foot' || raw.kbmLayout === 'driving' || raw.kbmLayout === 'menus') setup.kbmLayout = raw.kbmLayout
     out[id] = setup
+  }
+  return out
+}
+
+/** Network → profile map: keys are 'ethernet' or a hashed Wi-Fi name (never the name itself). */
+export function sanitizeNetworkProfiles(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!isObj(v)) return out
+  for (const [k, id] of Object.entries(v).slice(0, 50)) {
+    if (/^(ethernet|wifi:[0-9a-f]{16})$/.test(k) && typeof id === 'string' && id.length > 0 && id.length <= 64) out[k] = id
   }
   return out
 }

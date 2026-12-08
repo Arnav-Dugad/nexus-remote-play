@@ -157,6 +157,8 @@ export interface Settings {
   replayBuffer: boolean
   /** Per-game setups, keyed by decimal Xbox title ID: applied when that game is in front. */
   perGame: Record<string, GameSetup>
+  /** Profile to use automatically per network: 'ethernet' or 'wifi:<sha-256 of the network name, 16 hex>'. */
+  networkProfiles: Record<string, string>
   autoReconnect: boolean
   maxReconnectAttempts: number
   autoCheckUpdates: boolean
@@ -204,6 +206,13 @@ export interface TitleInfo {
   progress?: number
   /** Achievement counts and Gamerscore for this game, when it has achievements. */
   achievements?: { earned: number; total: number; gamerscore: number; maxGamerscore: number }
+}
+
+/** A wireless or wired Xbox controller's battery as Windows reports it. */
+export interface PadBattery {
+  slot: number
+  wired: boolean
+  level: 0 | 1 | 2 | 3 | null
 }
 
 /** The signed-in player's Xbox profile. */

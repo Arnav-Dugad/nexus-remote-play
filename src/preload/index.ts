@@ -48,6 +48,10 @@ const api: NexusApi = {
   profile: {
     get: (force) => invoke(IPC.profileGet, force)
   },
+  controllers: {
+    batteries: () => invoke(IPC.batteriesGet),
+    onBatteries: (cb) => subscribe(IPC.batteriesChanged, cb)
+  },
   titles: {
     recent: (force) => invoke(IPC.titlesRecent, force),
     lookup: (id) => invoke(IPC.titlesLookup, id),

@@ -3247,3 +3247,72 @@ html[data-reduced-motion='true'] .ambience img {
   object-fit: cover;
   flex: none;
 }
+
+/* Controller batteries in the top bar */
+.batteries {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 4px;
+}
+.batteries span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.batteries small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+/* Connection advisor lines under the session summary */
+.summary-sheet .advice {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -4px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.advice-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.advice-line > span {
+  flex: 1;
+}
+.advice-line svg {
+  flex: none;
+}
+.advice-line.good svg {
+  color: var(--accent-text);
+}
+.advice-line.tip svg {
+  color: #7fb6ff;
+}
+.advice-line.warn svg {
+  color: #f5c518;
+}
+.net-profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+.net-profile > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.net-profile .faint {
+  font-size: 12px;
+}

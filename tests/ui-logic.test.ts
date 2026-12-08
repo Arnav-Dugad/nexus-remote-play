@@ -225,3 +225,31 @@ describe('play statistics', async () => {
     expect(formatDuration(120 * 60_000)).toBe('2 h')
   })
 })
+
+describe('connection advisor', async () => {
+  const { adviseSession } = await import('../src/renderer/src/lib/advisor')
+  const profiles = [
+    { id: 'balanced', name: 'Balanced', resolution: '1080p' },
+    { id: 'cinematic', name: 'Cinematic', resolution: '1080p-hq' },
+    { id: 'long-distance', name: 'Long Distance', resolution: '1080p' }
+  ]
+  const rec = (summary: Record<string, unknown>, profileId = 'balanced') => ({ profileId, summary: { medianRttMs: 2, lossPct: 0, stabilityScore: 98, ...summary } })
+  it('praises a clean 1080p session', () => {
+    const a = adviseSession(rec({ resolutionsSeen: [{ resolution: '1920x1080', seconds: 200 }] }), { connection: 'wifi', profiles })
+    expect(a).toEqual([{ tone: 'good', text: 'Great session: 1080p, 2 ms round trip and no stutter on Wi-Fi.' }])
+  })
+  it('suggests the HQ tier for a 720p session and Ethernet when already on HQ', () => {
+    const low = adviseSession(rec({ requestedTier: '1080p', resolutionsSeen: [{ resolution: '1280x720', seconds: 120 }] }), { connection: 'wifi', profiles })
+    expect(low[0]).toMatchObject({ tone: 'warn', action: { profileId: 'cinematic' } })
+    const hq = adviseSession(rec({ requestedTier: '1080p-hq', resolutionsSeen: [{ resolution: '1280x720', seconds: 120 }] }, 'cinematic'), { connection: 'wifi', profiles })
+    expect(hq[0].text).toContain('wired connection')
+    expect(hq[0].action).toBeUndefined()
+  })
+  it('explains loss, 2.4 GHz stutter, relays and distance, at most two at a time', () => {
+    expect(adviseSession(rec({ lossPct: 3.2 }), { connection: 'wifi', profiles })[0].text).toContain('3.2%')
+    expect(adviseSession(rec({ stabilityScore: 60 }), { connection: 'wifi', band: '2.4 GHz', profiles })[0].text).toContain('5 GHz')
+    const far = adviseSession(rec({ medianRttMs: 120, candidateType: 'relay', stabilityScore: 70 }), { connection: 'ethernet', profiles })
+    expect(far).toHaveLength(2)
+    expect(adviseSession(rec({ medianRttMs: 120 }), { connection: 'ethernet', profiles })[0].action).toEqual({ label: 'Use Long Distance', profileId: 'long-distance' })
+  })
+})

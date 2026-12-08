@@ -1,9 +1,10 @@
+import { allProfiles } from '../../../shared/profiles'
 import { useMemo, useState } from 'react'
 import { percentile } from '../../../engine/stats/rolling'
 import type { NetworkProbeResult, SessionRecord } from '../../../shared/types'
 import { TimeChart } from '../components/Charts'
 import { Icon } from '../components/Icon'
-import { Callout, Card, InfoTip, StatTile, fmt } from '../components/ui'
+import { Callout, Card, InfoTip, StatTile, fmt, Select } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
 
@@ -47,7 +48,7 @@ export function diagnose(probe: NetworkProbeResult | null, rec: SessionRecord | 
 }
 
 export function NetworkLab() {
-  const { probe, probing, runProbe, history, account, navigate, toast, refreshHistory } = useStore()
+  const { probe, probing, runProbe, history, account, navigate, toast, refreshHistory, netKey, settings, saveSettings } = useStore()
   const [selected, setSelected] = useState<string | null>(null)
   const rec = history.find((h) => h.id === selected) ?? history[0] ?? null
   const findings = diagnose(probe, rec)
@@ -122,6 +123,27 @@ export function NetworkLab() {
                 <span className="muted">IPv6 to Xbox region</span>
                 <strong>{probe.ipv6Reachable === null ? '—' : probe.ipv6Reachable ? 'Reachable' : 'Not available'}</strong>
               </div>
+              {netKey && (
+                <div className="net-profile">
+                  <span>
+                    Profile on this network
+                    <span className="faint">{netKey === 'ethernet' ? 'Used whenever this PC is wired' : 'Used whenever this PC is on this Wi-Fi'}</span>
+                  </span>
+                  <Select
+                    label="Profile on this network"
+                    value={settings.networkProfiles[netKey] ?? ''}
+                    options={[{ value: '', label: 'No automatic profile' }, ...allProfiles(settings.customProfiles).map((p) => ({ value: p.id, label: p.name }))]}
+                    onChange={(v) =>
+                      void saveSettings((x) => {
+                        const networkProfiles = { ...x.networkProfiles }
+                        if (v) networkProfiles[netKey] = v
+                        else delete networkProfiles[netKey]
+                        return { ...x, networkProfiles }
+                      })
+                    }
+                  />
+                </div>
+              )}
             </div>
           )}
         </Card>

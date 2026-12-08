@@ -18,6 +18,7 @@ import { loadWindowState, trackWindowState } from './windowState'
 import { parseLaunchAction } from './launchAction'
 import { applyWindowsGpuPreference } from './gpuPreference'
 import { artColor } from './artColor'
+import { watchBatteries, type PadBattery } from './battery'
 
 const mlog = logger('main')
 
@@ -317,6 +318,12 @@ function registerIpc(): void {
   // Friends (presence of the user's own friends; never logged or stored)
   handle(IPC.friendsList, (force: unknown) => xhome.friends(!!force))
   handle(IPC.profileGet, (force: unknown) => xhome.profile(!!force))
+  let batteries: PadBattery[] = []
+  raw(IPC.batteriesGet, () => batteries)
+  watchBatteries((list) => {
+    batteries = list
+    mainWindow?.webContents.send(IPC.batteriesChanged, list)
+  })
 
   // Titles (the user's own title history)
   handle(IPC.titlesRecent, (force: unknown) => {

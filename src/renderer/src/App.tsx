@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ButtonHints } from './components/ButtonHints'
 import { ShortcutsDialog } from './components/Shortcuts'
+import { BatteryIndicator } from './components/Batteries'
 import { restoreGameAccent } from './components/GameAmbience'
 
 restoreGameAccent()
@@ -39,11 +40,18 @@ export function App() {
   const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, paletteOpen, setPaletteOpen, settings, saveSettings, toast, refreshConsoles } = useStore()
   const navRef = useRef<HTMLElement>(null)
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
-  useLayoutEffect(() => {
+  const immersive = route === 'stream' || route === 'onboarding'
+  // Re-measure the tab pill whenever the tabs come back (after a stream), the size changes or fonts load.
+  const measurePill = useCallback(() => {
     const el = navRef.current?.querySelector<HTMLElement>('.tab[aria-current="page"]')
     setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null)
-  }, [route])
-  const immersive = route === 'stream' || route === 'onboarding'
+  }, [])
+  useLayoutEffect(measurePill, [route, immersive, fullscreen, settings?.uiScale, measurePill])
+  useEffect(() => {
+    window.addEventListener('resize', measurePill)
+    void document.fonts?.ready.then(measurePill)
+    return () => window.removeEventListener('resize', measurePill)
+  }, [measurePill])
   // Every page opens at its top.
   useLayoutEffect(() => {
     document.querySelector('.content')?.scrollTo(0, 0)
@@ -196,6 +204,7 @@ export function App() {
           </nav>
         )}
         <div className="right">
+          <BatteryIndicator />
           {!immersive && (
             <button className="btn sm ghost" onClick={() => setPaletteOpen(true)} title="Search actions (Ctrl+K)">
               <Icon name="search" size={15} /> <span className="kbd hide-narrow">Ctrl K</span>
