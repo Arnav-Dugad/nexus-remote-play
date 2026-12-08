@@ -3,7 +3,7 @@ import { Icon, NexusMark, type IconName } from './components/Icon'
 import { Modal } from './components/ui'
 import { useGamepadNav } from './hooks/useGamepadNav'
 import { nx } from './lib/bridge'
-import { useStore, type Route } from './lib/store'
+import { consoleTypeLabel, powerLabel, primaryConsole, useStore, type Route } from './lib/store'
 import { ConsolesScreen } from './screens/Consoles'
 import { HomeScreen } from './screens/Home'
 import { NetworkLab } from './screens/NetworkLab'
@@ -31,7 +31,8 @@ const TITLES: Record<Route, string> = {
 }
 
 export function App() {
-  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, streamTarget } = useStore()
+  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, streamTarget, consoles, settings, startStream } = useStore()
+  const primary = primaryConsole(consoles, settings)
   const immersive = route === 'stream' || route === 'onboarding'
 
   const handlers = useMemo(
@@ -79,13 +80,33 @@ export function App() {
 
       {!immersive && (
         <nav className="sidebar" aria-label="Main">
-          {NAV.map((n) => (
+          <div className="nav-group" style={{ paddingTop: 0 }}>Play</div>
+          {NAV.slice(0, 2).map((n) => (
+            <button key={n.route} className="nav-item" aria-current={route === n.route ? 'page' : undefined} onClick={() => navigate(n.route)}>
+              <Icon name={n.icon} />
+              {n.label}
+            </button>
+          ))}
+          <div className="nav-group">Tune</div>
+          {NAV.slice(2).map((n) => (
             <button key={n.route} className="nav-item" aria-current={route === n.route ? 'page' : undefined} onClick={() => navigate(n.route)}>
               <Icon name={n.icon} />
               {n.label}
             </button>
           ))}
           <div className="grow" />
+          {primary && (
+            <button className="console-status" onClick={() => (primary.remotePlayEnabled && primary.powerState !== 'Off' ? startStream(primary) : navigate('consoles'))} title="Start Remote Play">
+              <span className={`dot ${powerLabel(primary.powerState).tone}`} />
+              <span className="col" style={{ gap: 0, minWidth: 0, flex: 1 }}>
+                <strong style={{ fontSize: 'var(--fs-13)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{primary.name}</strong>
+                <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
+                  {powerLabel(primary.powerState).label} · {consoleTypeLabel(primary.consoleType)}
+                </span>
+              </span>
+              <Icon name="play" size={14} style={{ color: 'var(--accent)' }} />
+            </button>
+          )}
           <button className="account-chip" style={{ cursor: 'pointer', textAlign: 'left', color: 'inherit' }} onClick={() => navigate('settings', { section: 'account' })}>
             <span className="avatar">{account.gamertag ? account.gamertag.slice(0, 1).toUpperCase() : <Icon name="user" size={16} />}</span>
             <span className="col" style={{ gap: 0, minWidth: 0 }}>

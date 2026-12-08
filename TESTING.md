@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **72 tests, 5 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **75 tests, 5 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -35,9 +35,9 @@ $t0=CpuMs; Start-Sleep 30; $t1=CpuMs; ($t1-$t0)/(30000*[Environment]::ProcessorC
 
 These could **not** be executed during development and must be checked on hardware before calling a release verified:
 
-- [ ] Sign in with "Sign in with Microsoft"; sign in with a code; restart NEXUS and confirm you stay signed in; sign out.
-- [ ] Console appears with the correct name, type and power state; Wake from Sleep; Restart; Turn off.
-- [ ] Start Remote Play on LAN: video appears, audio plays, controller drives the console, rumble works.
+- [x] Sign in with "Sign in with Microsoft" (verified 2026-12-08). Still to check: sign in with a code; restart and stay signed in (fixed in 0.2.0); sign out.
+- [x] Console appears (verified 2026-12-08). Still to check: Wake from Sleep; Restart; Turn off.
+- [x] Start Remote Play on LAN: video appears (verified 2026-12-08: H.264 Main L4.2, host candidate, 2 ms RTT, 0 % loss, 1280×720 received for a 1080p request). Still to check: audio, controller, rumble.
 - [ ] Overlay shows 1920×1080 (or 1280×720) at ~60 fps, H264, hardware decoder (`D3D11VideoDecoder`/`(HW)`), sensible RTT.
 - [ ] Remote session over the internet (Saudi Arabia → India); note candidate types and RTT in Network Lab.
 - [ ] Each profile (Competitive, Balanced, Cinematic, Long Distance) connects; Cinematic requests 1080p HQ.
@@ -46,7 +46,7 @@ These could **not** be executed during development and must be checked on hardwa
 - [ ] Disconnect the controller mid-game → no stuck input on the console.
 - [ ] Switch audio output (e.g. Bluetooth headphones) mid-session; unplug the selected device → falls back to default.
 - [ ] Console message dialog (e.g. a system prompt) appears in NEXUS and the chosen button is honoured.
-- [ ] Keyboard & mouse mapping in a game; pointer lock and Esc release.
+- [ ] Keyboard & mouse mapping in a game; pointer lock and Esc release (pointer lock was blocked in 0.1.0; fixed in 0.2.0).
 - [ ] Experimental microphone: party chat audio reaches the other side.
 - [ ] Screenshot saved to Pictures\NEXUS.
 - [ ] Two-hour session: no memory growth beyond a few hundred MB, stability score recorded.

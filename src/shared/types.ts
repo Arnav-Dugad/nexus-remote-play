@@ -252,6 +252,12 @@ export interface SessionRecord {
     codec: string
     candidateType: string
     stabilityScore: number | null
+    /** Tier requested from the console for this session. */
+    requestedTier?: string
+    /** Every decoded resolution observed, with the seconds spent at each (Xbox changes it dynamically). */
+    resolutionsSeen?: { resolution: string; seconds: number }[]
+    /** Video size the console reported on the input channel, if any. */
+    serverResolution?: string
   }
   /** Down-sampled timeline (one point per 5s) for Network Lab charts. */
   timeline: { t: number; rtt: number | null; jitter: number | null; loss: number; kbps: number }[]

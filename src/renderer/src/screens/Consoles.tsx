@@ -5,7 +5,7 @@ import { SignInPanel } from '../components/SignIn'
 import { Callout, Card, fmt, Modal } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { consoleTypeLabel, orderedConsoles, powerLabel, useStore } from '../lib/store'
-import { ConsoleArt } from './Home'
+import { ConsoleVisual } from '../components/Artwork'
 
 export function ConsolesScreen() {
   const s = useStore()
@@ -87,12 +87,10 @@ function ConsoleCard({ c }: { c: ConsoleInfo }) {
   }
 
   return (
-    <section className="card" style={{ display: 'flex', gap: 'var(--s5)' }}>
-      <div style={{ flex: 'none', marginLeft: -12 }}>
-        <ConsoleArt type={c.consoleType} on={c.powerState === 'On'} />
-      </div>
-      <div className="col" style={{ flex: 1, minWidth: 0, gap: 'var(--s3)' }}>
-        <div className="row between">
+    <section className="card media-card">
+      <div className="media">
+        <ConsoleVisual consoleType={c.consoleType} on={c.powerState === 'On'} size={200} />
+        <div className="overlay-badges">
           <span className={`badge ${p.tone}`}>
             <span className={`dot ${p.tone}`} />
             {p.label}
@@ -107,6 +105,8 @@ function ConsoleCard({ c }: { c: ConsoleInfo }) {
             <Icon name="star" size={16} />
           </button>
         </div>
+      </div>
+      <div className="body">
         <div>
           <h2 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</h2>
           <span className="muted" style={{ fontSize: 'var(--fs-13)' }}>
@@ -114,6 +114,11 @@ function ConsoleCard({ c }: { c: ConsoleInfo }) {
             {c.storage?.total ? ` · ${fmt.bytes(c.storage.free)} free of ${fmt.bytes(c.storage.total)}` : ''}
           </span>
         </div>
+        {c.storage?.total ? (
+          <div className="progress" title="Storage used" aria-label="Storage used">
+            <div style={{ width: `${Math.round(((c.storage.total - (c.storage.free ?? 0)) / c.storage.total) * 100)}%`, background: 'var(--viz-2)' }} />
+          </div>
+        ) : null}
         <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
           {last ? `Last streamed ${fmt.ago(last.startedAt)} · ${fmt.ms(last.summary.medianRttMs)} ms median RTT` : 'Not streamed from this PC yet'}
         </span>

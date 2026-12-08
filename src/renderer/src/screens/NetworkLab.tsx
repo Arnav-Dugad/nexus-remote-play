@@ -30,6 +30,16 @@ export function diagnose(probe: NetworkProbeResult | null, rec: SessionRecord | 
     else if ((s.lossPct ?? 0) > 0.2) f.push({ tone: 'warn', title: 'Light packet loss', detail: `${s.lossPct!.toFixed(2)}% loss was recovered by retransmission. Usually invisible, but watch for spikes in the chart.` })
     if ((s.p95RttMs ?? 0) > (s.medianRttMs ?? 0) * 1.6 && (s.p95RttMs ?? 0) > 40) f.push({ tone: 'warn', title: 'Latency spikes', detail: `Median RTT was ${fmt.ms(s.medianRttMs)} ms but the 95th percentile reached ${fmt.ms(s.p95RttMs)} ms. Spikes like this are usually congestion on a shared link or a route change.` })
     if ((s.droppedPct ?? 0) > 0.5) f.push({ tone: 'warn', title: 'Dropped frames on this PC', detail: `${s.droppedPct!.toFixed(2)}% of frames were dropped after arriving. Check the decoder in the Engineering overlay and use the Competitive profile to rule out enhancement cost.` })
+    const reqH = s.requestedTier === '720p' ? 720 : s.requestedTier ? 1080 : 0
+    const mostH = parseInt((s.resolutionsSeen?.[0]?.resolution ?? s.resolution).split('x')[1] ?? '0', 10)
+    if (reqH && mostH && mostH < reqH) {
+      const seen = (s.resolutionsSeen ?? []).map((r) => `${r.resolution} for ${r.seconds} s`).join(', ')
+      f.push({
+        tone: 'info',
+        title: `Console sent ${mostH}p although ${s.requestedTier} was requested`,
+        detail: `Observed: ${seen || s.resolution}${s.serverResolution ? `; console reported ${s.serverResolution}` : ''}. The Xbox encoder picks the resolution from its own bandwidth estimate and can lower it at any time. On Wi-Fi it often starts lower; try the 1080p HQ tier or Ethernet, and compare in the next session.`
+      })
+    }
     if (s.candidateType === 'relay') f.push({ tone: 'info', title: 'Relayed connection', detail: 'This session went through a TURN relay. Compare its RTT with direct sessions below to see if the relay helps.' })
     if (!f.some((x) => x.tone !== 'info') && (s.stabilityScore ?? 0) >= 80) f.push({ tone: 'ok', title: 'Healthy session', detail: `Stability ${s.stabilityScore}/100 with ${fmt.ms(s.medianRttMs)} ms median RTT.` })
   }
@@ -190,7 +200,7 @@ export function NetworkLab() {
               </div>
             </div>
             <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
-              {rec.summary.resolution} · {rec.summary.codec} · path {rec.summary.candidateType} · ended: {rec.endReason}
+              {rec.summary.requestedTier ? `Requested ${rec.summary.requestedTier} · ` : ''}received {(rec.summary.resolutionsSeen ?? []).map((r) => `${r.resolution} (${r.seconds} s)`).join(', ') || rec.summary.resolution} · {rec.summary.codec} · path {rec.summary.candidateType} · ended: {rec.endReason}
             </span>
           </div>
         )}

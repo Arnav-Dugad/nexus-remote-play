@@ -112,6 +112,7 @@ export class StreamSession {
   private agg = { rtt: new Rolling(7200), jitter: new Rolling(7200), kbps: new Rolling(7200), dropped: 0, decoded: 0, lost: 0, recv: 0, freezes: 0, timeline: [] as SessionRecord['timeline'] }
   private lossAcc = { lost: 0, recv: 0 }
   private serverDims = { width: 0, height: 0 }
+  private resolutionSeconds = new Map<string, number>()
   private suspendedWhileStreaming = false
 
   constructor(
@@ -126,6 +127,7 @@ export class StreamSession {
       onStates: (s) => this.sendInput(s),
       onPadsChanged: (pads) => this.onPadsChanged(pads)
     })
+    this.input.onPointerLockError = (m) => this.emit('warning', `Mouse capture was blocked by the system (${m}). Click the stream again to retry.`)
     this.enhancementLevel = opts.profile.renderMode === 'enhanced' ? 2 : 0
     this.adaptive = new AdaptiveEngine({
       adaptiveJitter: opts.profile.adaptiveJitter,
@@ -507,7 +509,8 @@ export class StreamSession {
       } catch {
         this.ch.message?.send(transactionComplete(m.id, { Result: 0 }))
       }
-    } else {
+    } else if (!target.startsWith('/streaming/touchcontrols')) {
+      // Touch layouts are irrelevant to a controller/keyboard client and are ignored silently.
       this.opts.log('debug', `unhandled message target ${target}`)
     }
   }
@@ -677,6 +680,10 @@ export class StreamSession {
   }
 
   private aggregate(s: StreamStatsSnapshot): void {
+    if (s.width && s.height) {
+      const k = `${s.width}x${s.height}`
+      this.resolutionSeconds.set(k, (this.resolutionSeconds.get(k) ?? 0) + 1)
+    }
     this.agg.rtt.push(s.rttMs)
     this.agg.jitter.push(s.jitterMs)
     if (s.bitrateKbps > 0) this.agg.kbps.push(s.bitrateKbps)
@@ -730,6 +737,9 @@ export class StreamSession {
         resolution: s && s.width ? `${s.width}x${s.height}` : '—',
         codec: this.negotiatedCodec,
         candidateType: s?.candidateType ?? '—',
+        requestedTier: this.opts.profile.resolution,
+        resolutionsSeen: [...this.resolutionSeconds].map(([resolution, seconds]) => ({ resolution, seconds })).sort((a, b) => b.seconds - a.seconds),
+        serverResolution: this.serverDims.width ? `${this.serverDims.width}x${this.serverDims.height}` : undefined,
         stabilityScore: a.rtt.length
           ? stabilityScore({ jitterP95: a.jitter.percentile(95), lossPct: lossPct ?? 0, droppedPct: droppedPct ?? 0, rttStd: a.rtt.stddev(), freezesPerMin: a.freezes / minutes })
           : null

@@ -1,10 +1,15 @@
 # Known limitations
 
-Honest list of what NEXUS 0.1 does not do, does not do yet, or cannot do.
+Honest list of what NEXUS 0.2 does not do, does not do yet, or cannot do.
 
-## Not yet verified on real hardware
+## Verification status
 
-* **End-to-end streaming with a real console and account has not been tested yet.** Every protocol step follows working open-source clients and is integration-tested against a mock backend, but Xbox services can behave differently in ways mocks cannot show. See the manual checklist in [TESTING.md](TESTING.md).
+* Verified with real hardware (2026-12-08): Xbox app sign-in, console discovery, and a LAN Remote Play session with an Xbox Series X (video, keepalive, clean disconnect).
+* Not yet verified: internet streaming across countries, audio and controller input as recorded in a test report, rumble, power commands, sleep/resume, reconnection, microphone. See [TESTING.md](TESTING.md).
+
+## Resolution observed in the first real session
+
+* With the 1080p tier requested over 5 GHz Wi-Fi, the console sent **1280×720 at about 6 Mb/s**. NEXUS requests the tier exactly as Better xCloud and XStreaming do (device profile + `osName`); the Xbox encoder then picks the resolution from its own bandwidth estimate and can change it during a session. From 0.2.0 every session records the requested tier and all resolutions received so this can be diagnosed. Try the **1080p HQ** tier and Ethernet to compare.
 
 ## Limits of the Xbox Remote Play service
 

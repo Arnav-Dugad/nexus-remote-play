@@ -128,6 +128,23 @@ describe('authentication (device code flow against a mock Microsoft backend)', (
     expect(JSON.parse(login.body!)).toEqual({ token: 'GSSV', offeringId: 'xhome' })
   })
 
+  it('does not read the credential store until first use (DPAPI is unavailable before app ready)', () => {
+    let reads = 0
+    const store = { available: () => true, load: () => (reads++, null), save: () => undefined, clear: () => undefined }
+    const auth = new XboxAuth(store as never)
+    expect(reads).toBe(0)
+    expect(auth.account().signedIn).toBe(false)
+    expect(reads).toBe(1)
+    auth.account()
+    expect(reads).toBe(1)
+  })
+
+  it('restores a persisted sign-in on the first call after startup', () => {
+    const saved = { version: 1, method: 'device-code', user: { access_token: 'a', refresh_token: 'r', expires_at: Date.now() + 3600_000 }, gamertag: 'Saved', xuid: '1' }
+    const auth = new XboxAuth({ available: () => true, load: () => saved, save: () => undefined, clear: () => undefined } as never)
+    expect(auth.account()).toMatchObject({ signedIn: true, gamertag: 'Saved' })
+  })
+
   it('signs out and wipes credentials', async () => {
     const { auth, store } = await signedInAuth()
     auth.signOut()

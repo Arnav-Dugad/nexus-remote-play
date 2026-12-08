@@ -6,6 +6,7 @@ import { allProfiles, BUILT_IN_PROFILES, parseProfileImport, serializeProfile, s
 import { DEFAULT_BUTTON_MAP, DEFAULT_KEY_MAP, KEY_TARGETS, XBOX_BUTTONS } from '../../../shared/settings'
 import type { LogEntryForUi, Settings, StreamProfile, StreamProfileSettings } from '../../../shared/types'
 import { Icon, type IconName } from '../components/Icon'
+import { ControllerDiagram } from '../components/Artwork'
 import { SignInPanel } from '../components/SignIn'
 import { Callout, Card, Field, InfoTip, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
 import { nx } from '../lib/bridge'
@@ -470,19 +471,6 @@ function InputTester() {
     }
   }, [settings.controller])
   const on = (b: keyof typeof ButtonBit) => !!state && (state.buttons & ButtonBit[b]) !== 0
-  const Stick = ({ x, y, pressed }: { x: number; y: number; pressed: boolean }) => (
-    <div style={{ width: 84, height: 84, borderRadius: '50%', border: `1px solid ${pressed ? 'var(--accent)' : 'var(--border-strong)'}`, position: 'relative', background: 'var(--surface-2)' }}>
-      <div style={{ position: 'absolute', width: 14, height: 14, borderRadius: '50%', background: 'var(--accent)', left: 35 + x * 35, top: 35 - y * 35 }} />
-    </div>
-  )
-  const Trig = ({ v, label }: { v: number; label: string }) => (
-    <div className="col" style={{ gap: 4, width: 84 }}>
-      <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>{label}</span>
-      <div className="progress">
-        <div style={{ width: `${v * 100}%` }} />
-      </div>
-    </div>
-  )
   return (
     <div className="col">
       <div className="row between">
@@ -491,19 +479,26 @@ function InputTester() {
           {poll.hz > 0 ? `Polling ${poll.hz.toFixed(0)} Hz · σ ${poll.jitterMs.toFixed(2)} ms` : 'Measuring polling rate…'}
         </span>
       </div>
-      <div className="row" style={{ gap: 'var(--s6)', flexWrap: 'wrap' }}>
-        <Stick x={state?.lx ?? 0} y={state?.ly ?? 0} pressed={on('LeftThumb')} />
-        <Stick x={state?.rx ?? 0} y={state?.ry ?? 0} pressed={on('RightThumb')} />
-        <div className="col">
-          <Trig v={state?.lt ?? 0} label="LT" />
-          <Trig v={state?.rt ?? 0} label="RT" />
-        </div>
-        <div className="row wrap" style={{ gap: 6, maxWidth: 360 }}>
-          {(Object.keys(ButtonBit) as (keyof typeof ButtonBit)[]).map((b) => (
-            <span key={b} className={`badge ${on(b) ? 'ok' : ''}`}>
-              {b}
-            </span>
-          ))}
+      <div className="row" style={{ gap: 'var(--s8)', alignItems: 'center' }}>
+        <ControllerDiagram state={state} width={420} />
+        <div className="col" style={{ gap: 'var(--s2)', flex: 1, minWidth: 220, fontSize: 'var(--fs-13)' }}>
+          <div className="kv">
+            <span>Left stick</span>
+            <strong className="num">{(state?.lx ?? 0).toFixed(2)}, {(state?.ly ?? 0).toFixed(2)}</strong>
+          </div>
+          <div className="kv">
+            <span>Right stick</span>
+            <strong className="num">{(state?.rx ?? 0).toFixed(2)}, {(state?.ry ?? 0).toFixed(2)}</strong>
+          </div>
+          <div className="kv">
+            <span>Triggers</span>
+            <strong className="num">{Math.round((state?.lt ?? 0) * 100)}% / {Math.round((state?.rt ?? 0) * 100)}%</strong>
+          </div>
+          <div className="kv">
+            <span>Buttons held</span>
+            <strong>{state ? (Object.keys(ButtonBit) as (keyof typeof ButtonBit)[]).filter((b) => on(b)).join(', ') || 'none' : '—'}</strong>
+          </div>
+          <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>Values shown after your deadzones and remapping, exactly as sent to the console.</span>
         </div>
       </div>
       {pads.some((p) => p.vibration) && (

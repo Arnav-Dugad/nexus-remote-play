@@ -2,6 +2,15 @@
 
 Living state of the project, kept so work can resume after a context reset. Newest first.
 
+## 2026-12-08: v0.2.0
+
+* **First real-console test (from the user's diagnostic report):** XAL sign-in, console discovery and a 2.5-minute LAN session with an Xbox Series X worked (H.264 Main L4.2, host candidate, 2 ms RTT, 0 % loss, stability 96). The console sent 1280×720 at about 6 Mb/s for a 1080p request.
+* Bugs found and fixed: credentials read before DPAPI was ready (sign-in not remembered); pointer lock denied by the permission handler; noisy touch-layout log line; console ID and SSID now redacted in reports.
+* Visual redesign (Home hero, console media cards, grouped sidebar, connecting screen, live controller diagram) and brand-asset slots for licensed official imagery (`docs/BRAND_ASSETS.md`). No official assets are in the repo.
+* Sessions now record requested tier vs. received resolutions.
+* Dev-only demo mode: `NEXUS_DEMO=1` (unpackaged builds only) serves fictional account/console/session data for UI review.
+* Next: internet test Jubail → Manipal, confirm audio/controller/rumble, compare the 1080p and 1080p HQ tiers on Ethernet.
+
 ## 2026-12-08: v0.1.0
 
 ### Phase status

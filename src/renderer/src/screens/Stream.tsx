@@ -4,6 +4,7 @@ import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
 import type { AdaptiveDecision, UserFacingError } from '../../../shared/types'
+import { ConsoleVisual } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
 import { Callout, Modal, Select, Slider, Switch } from '../components/ui'
@@ -211,8 +212,12 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       {/* Connection progress */}
       {connecting && !error && (
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'radial-gradient(800px 400px at 50% 40%, rgba(47,184,114,0.08), transparent 70%), var(--bg-0)' }}>
-          <div className="col" style={{ alignItems: 'center', gap: 'var(--s6)', width: 420 }}>
-            <span className="spinner lg" />
+          <div className="col" style={{ alignItems: 'center', gap: 'var(--s6)', width: 440 }}>
+            <div style={{ position: 'relative', width: 220, height: 220, display: 'grid', placeItems: 'center' }}>
+              <span className="pulse-ring" />
+              <span className="pulse-ring delay" />
+              <ConsoleVisual consoleType={store.streamTarget?.consoleType ?? 'XboxSeriesX'} on={state !== 'starting'} size={200} />
+            </div>
             <div className="col" style={{ alignItems: 'center', gap: 'var(--s1)' }}>
               <h2>{state === 'reconnecting' ? 'Reconnecting…' : `Connecting to ${consoleName}`}</h2>
               <span className="muted">{state === 'reconnecting' ? detail : `${profile.name} profile · ${profile.settings.resolution === '1080p-hq' ? '1080p HQ' : profile.settings.resolution} requested`}</span>

@@ -99,6 +99,14 @@ describe('privacy redaction', () => {
     expect(v.list[0].Authorization).toBe('[redacted]')
   })
 
+  it('masks Wi-Fi network names and console identifiers in reports', () => {
+    const v = redactValue({ wifi: { ssid: 'HomeNet', signalPct: 90 }, consoleId: 'F4000ABC', serverId: 'F4000ABC' }) as Record<string, any>
+    expect(v.wifi.ssid).toBe('[redacted]')
+    expect(v.wifi.signalPct).toBe(90)
+    expect(v.consoleId).toBe('[redacted]')
+    expect(v.serverId).toBe('[redacted]')
+  })
+
   it('keeps private addresses and masks public ones', () => {
     expect(redactIp('10.0.0.4')).toBe('10.0.0.4')
     expect(redactIp('8.8.4.4')).toBe('8.8.x.x')

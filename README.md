@@ -39,13 +39,15 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 
 ## Status
 
-NEXUS 0.1 is a working first release. Please read this before relying on it:
+NEXUS 0.2 has completed its first real-console session. Please read this before relying on it:
 
 | Area | State |
 |---|---|
-| Sign-in, token refresh, console list, power commands | Implemented, integration-tested against a mock Xbox Live backend. **Needs verification with a real account.** |
-| Streaming session (provisioning, SDP/ICE, data channels, input, audio, video) | Implemented following the protocol used by working open-source clients. **Not yet verified against a real console** (the developer machine had no console attached during development). |
+| Sign-in, console list | **Verified with a real account** (Xbox app sign-in, 2026-12-08). Power commands not yet exercised on hardware. |
+| Streaming session (provisioning, SDP/ICE, data channels, video) | **Verified on LAN with an Xbox Series X**: H.264 Main, direct host connection, 2 ms RTT, 0 % loss, stable 2.5-minute session. Internet (Saudi Arabia → India) streaming still to be verified. |
+| Audio, controller input, rumble | Implemented; not yet confirmed in a test report. |
 | Enhancement pipeline, overlay, UI, settings, packaging, auto-update | Verified on Windows 11 with an RTX 4060 Laptop GPU. |
+| Official Xbox imagery | Not bundled. Licensed assets can be added through brand slots, see [docs/BRAND_ASSETS.md](docs/BRAND_ASSETS.md). |
 | Microphone | Experimental, off by default. |
 
 See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist in [TESTING.md](TESTING.md). Bug reports with an exported diagnostic report (Network Lab › Export report) are very welcome.

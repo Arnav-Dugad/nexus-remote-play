@@ -65,7 +65,7 @@ export function redactValue(value: unknown, depth = 0): unknown {
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (/token|secret|password|credential|signature|authorization|cookie|verifier|^code$|uhs|xuid|xid|gamertag|email/i.test(k)) {
+      if (/token|secret|password|credential|signature|authorization|cookie|verifier|^code$|uhs|xuid|xid|gamertag|email|ssid|consoleid|serverid/i.test(k)) {
         out[k] = '[redacted]'
       } else {
         out[k] = redactValue(v, depth + 1)

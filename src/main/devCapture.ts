@@ -48,6 +48,21 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'demo') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await shot('demo-01-home')
+    await clickText('.nav-item', 'Consoles')
+    await shot('demo-02-consoles')
+    await clickText('.nav-item', 'Network Lab')
+    await shot('demo-03-network')
+    await clickText('.nav-item', 'Settings')
+    await clickText('.nav-item', 'Controller')
+    await shot('demo-04-controller')
+    app.quit()
+    return
+  }
   if (only === 'studio') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
     await js('location.reload()')
@@ -87,4 +102,38 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
   await shot('05-quality-studio')
   await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: false }))`)
   app.quit()
+}
+
+/**
+ * Development-only demo data so signed-in screens can be reviewed without an account.
+ * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
+ */
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string }): void {
+  if (app.isPackaged) return
+  const now = Date.now()
+  const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
+  const rec = (id: string, ago: number, rtt: number, score: number, res: string) => ({
+    id,
+    consoleId: 'DEMO-1',
+    consoleName: 'Demo Series X',
+    profileId: 'long-distance',
+    startedAt: now - ago,
+    endedAt: now - ago + 2_400_000,
+    endReason: 'user',
+    summary: { medianRttMs: rtt, p95RttMs: rtt + 14, medianJitterMs: 3.1, avgBitrateKbps: 17200, lossPct: 0.07, droppedPct: 0.02, resolution: res, codec: 'H264 Main L4.2', candidateType: 'srflx', stabilityScore: score, requestedTier: '1080p', resolutionsSeen: [{ resolution: res, seconds: 2300 }] },
+    timeline
+  })
+  ipcMain.removeHandler(channels.authGet)
+  ipcMain.handle(channels.authGet, () => ({ signedIn: true, gamertag: 'DemoPlayer', method: 'xal' }))
+  ipcMain.removeHandler(channels.consolesList)
+  ipcMain.handle(channels.consolesList, () => ({
+    ok: true,
+    value: [
+      { serverId: 'DEMO-1', name: 'Demo Series X', consoleType: 'XboxSeriesX', powerState: 'On', remotePlayEnabled: true, wakeSupported: true, storage: { total: 1.0e12, free: 3.1e11 } },
+      { serverId: 'DEMO-2', name: 'Demo Series S', consoleType: 'XboxSeriesS', powerState: 'ConnectedStandby', remotePlayEnabled: true, wakeSupported: true, storage: { total: 5.0e11, free: 1.2e11 } },
+      { serverId: 'DEMO-3', name: 'Demo One X', consoleType: 'XboxOneX', powerState: 'Off', remotePlayEnabled: false, wakeSupported: false }
+    ]
+  }))
+  ipcMain.removeHandler(channels.sessionHistory)
+  ipcMain.handle(channels.sessionHistory, () => [rec('d1', 3_600_000, 94, 88, '1920x1080'), rec('d2', 86_400_000, 101, 74, '1280x720'), rec('d3', 172_800_000, 2, 97, '1920x1080')])
 }

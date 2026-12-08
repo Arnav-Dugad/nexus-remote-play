@@ -10,7 +10,7 @@ import { HttpError, NetworkError } from './http'
 import { closeLog, log, logDir, logger, recentLogs } from './log'
 import { HistoryStore, SecureStore, SettingsStore } from './stores'
 import { Updater } from './updater'
-import { devCapture } from './devCapture'
+import { devCapture, installDemoData } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 
 const mlog = logger('main')
@@ -304,7 +304,12 @@ function registerIpc(): void {
       generated: new Date().toISOString(),
       app: { version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, os: process.getSystemVersion() },
       hardware: await hardwareInfo(settings.get().gpuPreference),
-      settings: { ...settings.get(), network: { ...settings.get().network, iceServers: settings.get().network.iceServers.map((s) => ({ urls: s.urls })) } },
+      settings: {
+        ...settings.get(),
+        lastConsoleId: settings.get().lastConsoleId ? '[redacted]' : null,
+        favoriteConsoleId: settings.get().favoriteConsoleId ? '[redacted]' : null,
+        network: { ...settings.get().network, iceServers: settings.get().network.iceServers.map((s) => ({ urls: s.urls })) }
+      },
       sessions: history.list().slice(0, 10).map((s) => ({ ...s, consoleId: '[redacted]', consoleName: '[redacted]' })),
       renderer: extra,
       logs: recentLogs()
@@ -334,11 +339,12 @@ app.whenReady().then(() => {
   mlog.info(`NEXUS ${app.getVersion()} starting (Electron ${process.versions.electron}, GPU preference ${initial.gpuPreference})`)
   updater = new Updater()
 
-  // Permissions: microphone for voice chat and fullscreen only; everything else denied.
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['media', 'fullscreen', 'clipboard-sanitized-write'].includes(permission)))
+  // Permissions: microphone (voice chat), fullscreen and pointer lock (keyboard & mouse play); everything else denied.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write'].includes(permission)))
   session.fromPartition('nexus-auth').setPermissionRequestHandler((_wc, _p, cb) => cb(false))
 
   registerIpc()
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {

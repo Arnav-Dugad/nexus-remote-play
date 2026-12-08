@@ -243,9 +243,24 @@ export class InputManager {
     if (this.kbm.keyUp(e.code)) e.preventDefault()
   }
 
+  onPointerLockError: ((message: string) => void) | null = null
+
+  private async lockPointer(target: HTMLElement): Promise<void> {
+    try {
+      // Raw (unaccelerated) mouse deltas when the platform supports it; plain lock otherwise.
+      await (target.requestPointerLock as (o?: { unadjustedMovement?: boolean }) => Promise<void>)({ unadjustedMovement: true })
+    } catch {
+      try {
+        await target.requestPointerLock()
+      } catch (e) {
+        this.onPointerLockError?.((e as Error).message)
+      }
+    }
+  }
+
   private onMouseDown = (e: MouseEvent) => {
     if (!document.pointerLockElement && this.kbmTarget) {
-      void this.kbmTarget.requestPointerLock()
+      void this.lockPointer(this.kbmTarget)
       return
     }
     this.kbm.mouseDown(e.button)

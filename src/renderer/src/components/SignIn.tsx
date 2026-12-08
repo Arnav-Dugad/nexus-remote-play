@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
+import { useBrandAsset } from './Artwork'
 import { Icon } from './Icon'
 import { Callout } from './ui'
 
@@ -9,6 +10,7 @@ export function SignInPanel({ compact = false, onDone }: { compact?: boolean; on
   const { toast } = useStore()
   const [busy, setBusy] = useState<'browser' | 'code' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const accountLogo = useBrandAsset('logo-account')
 
   const run = async (kind: 'browser' | 'code') => {
     setBusy(kind)
@@ -27,7 +29,7 @@ export function SignInPanel({ compact = false, onDone }: { compact?: boolean; on
     <div className="col" style={{ gap: 'var(--s4)' }}>
       <div className={compact ? 'row wrap' : 'col'} style={{ gap: 'var(--s3)', alignItems: compact ? 'center' : 'stretch' }}>
         <button className="btn primary lg" disabled={!!busy} onClick={() => void run('browser')}>
-          {busy === 'browser' ? <span className="spinner" style={{ borderTopColor: 'var(--text-inverse)' }} /> : <Icon name="user" size={18} />}
+          {busy === 'browser' ? <span className="spinner" style={{ borderTopColor: 'var(--text-inverse)' }} /> : accountLogo ? <img src={accountLogo} alt="" style={{ width: 18, height: 18 }} /> : <Icon name="user" size={18} />}
           Sign in with Microsoft
         </button>
         <button className="btn lg" disabled={!!busy} onClick={() => void run('code')}>

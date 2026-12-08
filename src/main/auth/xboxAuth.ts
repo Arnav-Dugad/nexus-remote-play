@@ -110,7 +110,7 @@ function xstsError(e: unknown): Error {
 const secondsLeft = (iso: string) => (new Date(iso).getTime() - Date.now()) / 1000
 
 export class XboxAuth {
-  private creds: Credentials | null
+  private creds: Credentials | null = null
   private key: SigningKey | null = null
   private webToken: XToken | null = null
   private gssvXsts: XToken | null = null
@@ -122,8 +122,16 @@ export class XboxAuth {
   /** Lower bound for device-code polling; Microsoft's `interval` is always respected above this. */
   minPollIntervalMs = 1000
 
-  constructor(private store: SecureStore) {
-    this.creds = store.load<Credentials>()
+  private loaded = false
+
+  // Credentials are read lazily: Windows DPAPI (safeStorage) is only available after the app is
+  // ready, and every caller arrives later through IPC.
+  constructor(private store: SecureStore) {}
+
+  private ensureLoaded(): void {
+    if (this.loaded) return
+    this.loaded = true
+    this.creds = this.store.load<Credentials>()
     if (this.creds?.version !== 1) this.creds = null
     if (this.creds?.jwk) {
       try {
@@ -144,11 +152,13 @@ export class XboxAuth {
   }
 
   account(): AccountInfo {
+    this.ensureLoaded()
     if (!this.creds) return { signedIn: false }
     return { signedIn: true, gamertag: this.creds.gamertag, xuid: this.creds.xuid, method: this.creds.method }
   }
 
   signOut(): void {
+    this.loaded = true
     this.creds = null
     this.key = null
     this.webToken = null
@@ -235,6 +245,7 @@ export class XboxAuth {
   }
 
   async signInBrowser(parent?: BrowserWindow | null): Promise<AccountInfo> {
+    this.loaded = true
     this.key = generateSigningKey()
     const deviceToken = await this.deviceToken()
     const pkce = pkcePair()
@@ -339,6 +350,7 @@ export class XboxAuth {
   // ------------------------------------------------------------------------------------------
 
   async signInDeviceCode(): Promise<AccountInfo> {
+    this.loaded = true
     this.deviceCodeAbort?.abort()
     const abort = new AbortController()
     this.deviceCodeAbort = abort
@@ -417,6 +429,7 @@ export class XboxAuth {
   // ------------------------------------------------------------------------------------------
 
   private requireCreds(): Credentials {
+    this.ensureLoaded()
     if (!this.creds) throw new AuthError('signed-out', 'Please sign in with your Microsoft account.')
     return this.creds
   }

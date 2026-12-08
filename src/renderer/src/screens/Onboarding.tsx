@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { controllerName } from '../../../engine/input/inputManager'
+import { mapStandardGamepad } from '../../../engine/input/mapping'
+import type { GamepadState } from '../../../engine/protocol/inputPacket'
+import { ConsoleVisual, ControllerDiagram } from '../components/Artwork'
 import { BUILT_IN_PROFILES } from '../../../shared/profiles'
 import type { HardwareInfo, NetworkProbeResult } from '../../../shared/types'
 import { Icon, NexusMark } from '../components/Icon'
@@ -23,6 +26,7 @@ export function Onboarding() {
   const s = useStore()
   const [step, setStep] = useState(0)
   const [pads, setPads] = useState<ConnectedPad[]>([])
+  const [padState, setPadState] = useState<GamepadState | null>(null)
   const [rec, setRec] = useState<{ id: string; reason: string } | null>(null)
 
   useEffect(() => {
@@ -30,7 +34,8 @@ export function Onboarding() {
     const t = setInterval(() => {
       const list = navigator.getGamepads().filter(Boolean) as Gamepad[]
       setPads(list.map((g, i) => ({ slot: i, id: g.id, name: controllerName(g.id), mapping: g.mapping, vibration: !!g.vibrationActuator, triggerRumble: false })))
-    }, 300)
+      setPadState(list[0] ? mapStandardGamepad(list[0], 0, s.settings.controller) : null)
+    }, 50)
     return () => clearInterval(t)
   }, [step])
 
@@ -101,7 +106,7 @@ export function Onboarding() {
                     return (
                       <div key={c.serverId} className="row between card" style={{ padding: 'var(--s4)' }}>
                         <span className="row">
-                          <Icon name="console" />
+                          <ConsoleVisual consoleType={c.consoleType} on={c.powerState === 'On'} size={56} glow={false} />
                           <span className="col" style={{ gap: 0 }}>
                             <strong>{c.name}</strong>
                             <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>{consoleTypeLabel(c.consoleType)}</span>
@@ -125,6 +130,9 @@ export function Onboarding() {
             <>
               <h1>Controller</h1>
               <p className="muted">Connect a controller by USB, Bluetooth or the Xbox Wireless Adapter, then press any button.</p>
+              <div style={{ display: 'grid', placeItems: 'center' }}>
+                <ControllerDiagram state={padState} width={380} />
+              </div>
               {pads.length ? (
                 pads.map((p) => (
                   <Callout key={p.id} tone="ok">
