@@ -213,3 +213,22 @@ describe('which console is running what', async () => {
     expect(runningOn({ ...sx, powerState: 'ConnectedStandby' }, np, [sx])).toBeNull()
   })
 })
+
+describe('popular with friends', async () => {
+  const { popularWithFriends } = await import('../src/renderer/src/lib/friends')
+  const now = Date.UTC(2026, 11, 8)
+  const day = 86_400_000
+  const f = (xuid: string) => ({ xuid, gamertag: `G${xuid}`, online: false, favorite: false, status: '' })
+  const t = (titleId: string, ago: number) => ({ titleId, name: `Game ${titleId}`, devices: [], lastPlayed: now - ago * day })
+  it('ranks games by how many friends played them this month, then by recency', () => {
+    const games = new Map([
+      ['1', [t('a', 1), t('b', 3), t('old', 60)]],
+      ['2', [t('a', 5), t('c', 2)]],
+      ['3', [t('b', 0.5), t('a', 10)]]
+    ])
+    const r = popularWithFriends([f('1'), f('2'), f('3')], games, now)
+    expect(r.map((g) => [g.titleId, g.players.length])).toEqual([['a', 3], ['b', 2], ['c', 1]])
+    expect(r[0].players.map((p) => p.xuid)).toEqual(['1', '2', '3']) // most recent first
+    expect(r.some((g) => g.titleId === 'old')).toBe(false)
+  })
+})

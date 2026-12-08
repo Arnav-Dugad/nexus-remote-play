@@ -33,3 +33,40 @@ export const takeFriendFocus = (): string | null => {
   focus = null
   return f
 }
+
+export interface PopularGame {
+  titleId: string
+  name: string
+  image?: string
+  productId?: string
+  /** Friends who played it in the window, most recent first. */
+  players: FriendInfo[]
+  lastPlayed: number
+}
+
+/**
+ * Games the most friends played in the last `days` days (then the most recent first), from each
+ * friend's recently played list.
+ */
+export function popularWithFriends(friends: FriendInfo[], games: Map<string, TitleInfo[]>, now = Date.now(), days = 30, limit = 8): PopularGame[] {
+  const since = now - days * 86_400_000
+  const by = new Map<string, PopularGame & { when: Map<string, number> }>()
+  for (const f of friends) {
+    for (const t of games.get(f.xuid) ?? []) {
+      if (!t.lastPlayed || t.lastPlayed < since) continue
+      const key = t.titleId
+      const g = by.get(key) ?? { titleId: t.titleId, name: t.name, image: t.image, productId: t.productId, players: [], lastPlayed: 0, when: new Map<string, number>() }
+      if (!g.when.has(f.xuid)) {
+        g.when.set(f.xuid, t.lastPlayed)
+        g.players.push(f)
+      }
+      g.lastPlayed = Math.max(g.lastPlayed, t.lastPlayed)
+      g.image ??= t.image
+      by.set(key, g)
+    }
+  }
+  return [...by.values()]
+    .map(({ when, ...g }) => ({ ...g, players: [...g.players].sort((a, b) => (when.get(b.xuid) ?? 0) - (when.get(a.xuid) ?? 0)) }))
+    .sort((a, b) => b.players.length - a.players.length || b.lastPlayed - a.lastPlayed)
+    .slice(0, limit)
+}

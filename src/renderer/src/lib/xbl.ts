@@ -31,3 +31,10 @@ export function runningOn(c: { consoleType: string; powerState: string }, now: N
   if (!np) return null
   return consoles.filter((x) => x.powerState === 'On' && sameFamily(x.consoleType, np.family)).length > 1 ? null : np
 }
+
+/** A friend's recently played games through the shared cache (same key as the Friends page). */
+export async function loadFriendGames(xuid: string): Promise<TitleInfo[] | undefined> {
+  await revalidate(`friend.${xuid}`, () => nx().friends.games(xuid))
+  return peek<TitleInfo[]>(`friend.${xuid}`)
+}
+export const cachedFriendGames = (xuid: string) => peek<TitleInfo[]>(`friend.${xuid}`)

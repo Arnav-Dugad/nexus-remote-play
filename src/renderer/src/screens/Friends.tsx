@@ -3,12 +3,12 @@ import type { FriendInfo, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
-import { compareGames, filterFriends, takeFriendFocus, type FriendFilter } from '../lib/friends'
+import { compareGames, filterFriends, popularWithFriends, takeFriendFocus, type FriendFilter } from '../lib/friends'
 import { gameKey, openGame } from '../lib/gameNav'
 import { useSwr } from '../lib/swr'
 import { useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
-import { useFriends, useRecentTitles } from '../lib/xbl'
+import { cachedFriendGames, loadFriendGames, useFriends, useRecentTitles } from '../lib/xbl'
 
 /** Everyone on your friends list: who is online, what they play, and how your progress compares. */
 export function FriendsScreen() {
@@ -60,6 +60,8 @@ export function FriendsScreen() {
         </div>
       ) : (
         <>
+          <PopularRail friends={friends} />
+
           <div className="lib-tools">
             <div className="chip-row" style={{ margin: 0 }} role="group" aria-label="Show">
               {(
@@ -194,5 +196,68 @@ function Bar({ label, value, tone }: { label: string; value: number | undefined;
       </span>
       <b>{value === undefined ? '—' : `${value}%`}</b>
     </span>
+  )
+}
+
+/** Games your friends played most this month, each with the friends who played it. */
+function PopularRail({ friends }: { friends: FriendInfo[] | null }) {
+  const s = useStore()
+  const [games, setGames] = useState<Map<string, TitleInfo[]>>(new Map())
+  useEffect(() => {
+    if (!friends?.length) return
+    let live = true
+    const list = friends.slice(0, 16)
+    // Cached lists first (instant), then fresh ones, four friends at a time.
+    setGames(new Map(list.map((f) => [f.xuid, cachedFriendGames(f.xuid) ?? []])))
+    void (async () => {
+      for (let i = 0; i < list.length && live; i += 4) {
+        const got = await Promise.all(list.slice(i, i + 4).map((f) => loadFriendGames(f.xuid).catch(() => undefined)))
+        if (!live) return
+        setGames((m) => {
+          const next = new Map(m)
+          list.slice(i, i + 4).forEach((f, j) => got[j] && next.set(f.xuid, got[j]!))
+          return next
+        })
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [friends?.map((f) => f.xuid).join()])
+  const popular = useMemo(() => (friends ? popularWithFriends(friends, games) : []), [friends, games])
+  if (!popular.length) return null
+  return (
+    <section aria-label="Popular with your friends">
+      <h2 className="rail-title">
+        Popular with your friends <span className="rail-count">played in the last 30 days</span>
+      </h2>
+      <div className="popular-rail stagger">
+        {popular.map((g, i) => (
+          <button
+            key={g.titleId}
+            className="popular-card"
+            style={{ ['--i' as string]: Math.min(i, 10) }}
+            onClick={(e) => openGame(s, { name: g.name, titleId: g.titleId, productId: g.productId, image: g.image }, e.currentTarget.querySelector<HTMLElement>('.popular-art'))}
+          >
+            <span className="popular-art" data-game-art={gameKey(g)}>
+              {g.image ? <img src={artUrl(g.image, 300)} alt="" loading="lazy" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
+            </span>
+            <strong>{g.name}</strong>
+            <span className="popular-who">
+              <span className="faces" aria-hidden>
+                {g.players.slice(0, 4).map((p) => (
+                  <span key={p.xuid} className="friend-face">
+                    {p.picture ? <img src={artUrl(p.picture, 48)} alt="" /> : p.gamertag.slice(0, 1)}
+                  </span>
+                ))}
+              </span>
+              <span>
+                {g.players.length === 1 ? g.players[0].gamertag : `${g.players.length} friends`} · {fmt.ago(g.lastPlayed)}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }

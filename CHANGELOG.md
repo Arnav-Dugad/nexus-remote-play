@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.55.0 (2026-12-08)
+
+- **Popular with your friends** (Friends page): the games your friends played most in the last 30 days, with their pictures and when they last played. Select one to open its page.
+
 ## 0.54.0 (2026-12-08)
 
 - **Consoles** shows what each console is running right now, with the game's own status line (for example "Minecraft · Playing in Survival Mode"). When two switched-on consoles are the same model family, Xbox Live can't tell which is which, so nothing is guessed.
