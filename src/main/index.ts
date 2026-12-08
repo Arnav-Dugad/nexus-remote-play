@@ -368,7 +368,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString())
   })
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {

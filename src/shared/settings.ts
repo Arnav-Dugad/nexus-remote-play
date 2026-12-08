@@ -129,6 +129,7 @@ export const DEFAULT_CONTROLLER: ControllerSettings = {
 export const DEFAULT_SETTINGS: Settings = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
   onboardingComplete: false,
+  lastSeenVersion: '',
   activeProfileId: 'balanced',
   customProfiles: [],
   lastConsoleId: null,
@@ -222,6 +223,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     onboardingComplete: bool(r.onboardingComplete, d.onboardingComplete),
+    lastSeenVersion: str(r.lastSeenVersion, '', 32),
     activeProfileId: str(r.activeProfileId, d.activeProfileId, 64),
     customProfiles,
     lastConsoleId: typeof r.lastConsoleId === 'string' ? r.lastConsoleId.slice(0, 64) : null,

@@ -49,10 +49,12 @@ export function HomeScreen() {
           </div>
         </section>
       ) : consolesLoading && !consoles.length ? (
-        <section className="stage">
-          <div className="stage-content" style={{ justifyContent: 'center', alignItems: 'flex-start' }}>
-            <span className="spinner lg" />
-            <span className="stage-meta">Finding your consoles…</span>
+        <section className="stage skeleton" aria-busy="true" aria-label="Finding your consoles">
+          <div className="stage-content">
+            <div className="skeleton" style={{ width: 90, height: 14, background: '#2a2a2a' }} />
+            <div className="skeleton" style={{ width: 420, height: 52, background: '#2a2a2a' }} />
+            <div className="skeleton" style={{ width: 260, height: 16, background: '#2a2a2a' }} />
+            <div className="skeleton" style={{ width: 150, height: 52, background: '#2a2a2a' }} />
           </div>
         </section>
       ) : primary ? (
@@ -76,25 +78,27 @@ export function HomeScreen() {
         </section>
       )}
 
+      {s.lastSession && <SummarySheet />}
+
       <section>
         <h2 className="rail-title">
           {greeting()}
           {account.gamertag ? `, ${account.gamertag}` : ''}
         </h2>
-        <div className="tiles">
-          <Tile slot="tile-controls" icon="keyboard" title="Keyboard & mouse" sub="Play without a controller" to="controls" />
-          <Tile slot="tile-quality" icon="sparkle" title="Picture" sub="Sharpening and upscaling" to="studio" />
-          <Tile slot="tile-network" icon="pulse" title="Network" sub={probe?.tcpRttMedianMs ? `${Math.round(probe.tcpRttMedianMs)} ms to Xbox servers` : 'Check your connection'} to="network" />
-          <Tile slot="tile-consoles" icon="console" title="Consoles" sub={consoles.length ? `${consoles.length} on this account` : 'Wake, restart, manage'} to="consoles" />
+        <div className="tiles stagger">
+          <Tile i={0} slot="tile-controls" icon="keyboard" title="Keyboard & mouse" sub="Play without a controller" to="controls" />
+          <Tile i={1} slot="tile-quality" icon="sparkle" title="Picture" sub="Sharpening and upscaling" to="studio" />
+          <Tile i={2} slot="tile-network" icon="pulse" title="Network" sub={probe?.tcpRttMedianMs ? `${Math.round(probe.tcpRttMedianMs)} ms to Xbox servers` : 'Check your connection'} to="network" />
+          <Tile i={3} slot="tile-consoles" icon="console" title="Consoles" sub={consoles.length ? `${consoles.length} on this account` : 'Wake, restart, manage'} to="consoles" />
         </div>
       </section>
 
       {consoles.length > 1 && (
         <section>
           <h2 className="rail-title">Your consoles</h2>
-          <div className="tiles">
-            {orderedConsoles(consoles, settings).map((c) => (
-              <button key={c.serverId} className="console-tile" onClick={() => (c.remotePlayEnabled && c.powerState !== 'Off' ? s.startStream(c) : s.navigate('consoles'))}>
+          <div className="tiles stagger">
+            {orderedConsoles(consoles, settings).map((c, i) => (
+              <button key={c.serverId} style={{ ['--i' as string]: i }} className="console-tile" onClick={() => (c.remotePlayEnabled && c.powerState !== 'Off' ? s.startStream(c) : s.navigate('consoles'))}>
                 <div className="art">
                   <ConsoleVisual consoleType={c.consoleType} on={c.powerState === 'On'} size={170} glow={false} />
                 </div>
@@ -143,11 +147,11 @@ export function HomeScreen() {
   )
 }
 
-function Tile({ slot, icon, title, sub, to }: { slot: BrandSlot; icon: IconName; title: string; sub: string; to: Route }) {
+function Tile({ slot, icon, title, sub, to, i = 0 }: { slot: BrandSlot; icon: IconName; title: string; sub: string; to: Route; i?: number }) {
   const { navigate } = useStore()
   const img = useBrandAsset(slot)
   return (
-    <button className="tile" onClick={() => navigate(to)}>
+    <button className="tile" style={{ ['--i' as string]: i }} onClick={() => navigate(to)}>
       {img ? (
         <img src={img} alt="" />
       ) : (
@@ -210,6 +214,58 @@ function Stage({ c }: { c: ConsoleInfo }) {
             Last played {fmt.ago(last.startedAt)} · {fmt.ms(last.summary.medianRttMs)} ms · {(last.summary.resolutionsSeen?.[0]?.resolution ?? last.summary.resolution).replace('x', '×')}
           </p>
         )}
+      </div>
+    </section>
+  )
+}
+
+/** Shown after a session ends: how it went, at a glance. */
+function SummarySheet() {
+  const s = useStore()
+  const r = s.lastSession!
+  const sum = r.summary
+  const received = (sum.resolutionsSeen?.[0]?.resolution ?? sum.resolution).replace('x', '×')
+  const score = sum.stabilityScore ?? null
+  const verdict = score === null ? 'Session ended' : score >= 85 ? 'Smooth session' : score >= 60 ? 'Mostly smooth' : 'Rough connection'
+  const c = s.consoles.find((x) => x.serverId === r.consoleId)
+  return (
+    <section className="summary-sheet" aria-label="Last session summary">
+      <div>
+        <div className="lbl" style={{ marginTop: 0, marginBottom: 6 }}>
+          Just now · {r.consoleName}
+        </div>
+        <div className="big" style={{ fontSize: 26 }}>
+          {verdict}
+        </div>
+        <div className="row" style={{ marginTop: 14 }}>
+          {c && (
+            <button className="btn primary" onClick={() => (s.setLastSession(null), s.startStream(c))}>
+              <Icon name="play" size={14} /> Play again
+            </button>
+          )}
+          <button className="btn secondary" onClick={() => s.navigate('network')}>
+            Details
+          </button>
+          <button className="btn ghost" onClick={() => s.setLastSession(null)}>
+            Dismiss
+          </button>
+        </div>
+      </div>
+      <div>
+        <div className="big">{fmt.duration(r.endedAt - r.startedAt)}</div>
+        <div className="lbl">played</div>
+      </div>
+      <div>
+        <div className="big">{fmt.ms(sum.medianRttMs)} ms</div>
+        <div className="lbl">median round trip</div>
+      </div>
+      <div>
+        <div className="big">{received}</div>
+        <div className="lbl">picture received</div>
+      </div>
+      <div>
+        <div className="big" style={{ color: score === null ? undefined : score >= 85 ? 'var(--ok)' : score >= 60 ? 'var(--warn)' : 'var(--danger)' }}>{score ?? '—'}</div>
+        <div className="lbl">stability · {fmt.pct(sum.lossPct, 2)} loss</div>
       </div>
     </section>
   )

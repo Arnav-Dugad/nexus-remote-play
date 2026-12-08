@@ -1,4 +1,6 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CommandPalette } from './components/CommandPalette'
+import { WhatsNew } from './components/WhatsNew'
 import { Icon, NexusMark } from './components/Icon'
 import { Modal } from './components/ui'
 import { useGamepadNav } from './hooks/useGamepadNav'
@@ -25,7 +27,13 @@ const NAV: { route: Route; label: string }[] = [
 ]
 
 export function App() {
-  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen } = useStore()
+  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, setPaletteOpen } = useStore()
+  const navRef = useRef<HTMLElement>(null)
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = navRef.current?.querySelector<HTMLElement>('.tab[aria-current="page"]')
+    setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null)
+  }, [route])
   const immersive = route === 'stream' || route === 'onboarding'
 
   const handlers = useMemo(
@@ -60,7 +68,8 @@ export function App() {
           {APP_NAME}
         </div>
         {!immersive && (
-          <nav aria-label="Main">
+          <nav aria-label="Main" ref={navRef}>
+            <span className="tab-pill" style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} aria-hidden />
             {NAV.map((n) => (
               <button key={n.route} className="tab" aria-current={route === n.route ? 'page' : undefined} onClick={() => navigate(n.route)}>
                 {n.label}
@@ -69,6 +78,11 @@ export function App() {
           </nav>
         )}
         <div className="right">
+          {!immersive && (
+            <button className="btn sm ghost" onClick={() => setPaletteOpen(true)} title="Search actions (Ctrl+K)">
+              <Icon name="search" size={15} /> <span className="kbd">Ctrl K</span>
+            </button>
+          )}
           {update.state === 'available' && (
             <button className="btn sm secondary" onClick={() => navigate('settings', { section: 'updates' })}>
               <Icon name="download" size={14} /> Update {update.version}
@@ -122,6 +136,9 @@ export function App() {
           </div>
         </Modal>
       )}
+
+      <CommandPalette />
+      <WhatsNew />
 
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (

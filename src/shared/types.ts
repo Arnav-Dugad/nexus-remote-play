@@ -123,6 +123,8 @@ export interface DisplaySettings {
 export interface Settings {
   schemaVersion: number
   onboardingComplete: boolean
+  /** Last app version whose release notes the user has seen. */
+  lastSeenVersion: string
   activeProfileId: ProfileId
   customProfiles: StreamProfile[]
   lastConsoleId: string | null

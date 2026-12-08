@@ -67,7 +67,7 @@ export function SettingsScreen() {
         </div>
       </div>
       <div className="grid" style={{ gridTemplateColumns: '200px minmax(0, 1fr)', alignItems: 'start' }}>
-        <nav className="col" style={{ gap: 2, position: 'sticky', top: 0 }} aria-label="Settings sections">
+        <nav className="col settings-nav" style={{ gap: 2, position: 'sticky', top: 0 }} aria-label="Settings sections">
           {SECTIONS.map((s) => (
             <button key={s.id} className="nav-item" style={{ height: 36 }} aria-current={!query && active === s.id ? 'page' : undefined} onClick={() => (setQuery(''), navigate('settings', { section: s.id }))}>
               <Icon name={s.icon} size={16} />

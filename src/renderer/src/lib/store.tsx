@@ -32,6 +32,11 @@ interface Store {
   deviceCode: DeviceCodePrompt | null
   fullscreen: boolean
   toasts: Toast[]
+  /** The session that just ended, shown as a summary on Home until dismissed. */
+  lastSession: SessionRecord | null
+  setLastSession: (r: SessionRecord | null) => void
+  paletteOpen: boolean
+  setPaletteOpen: (v: boolean) => void
   navigate: (r: Route, opts?: { section?: string }) => void
   saveSettings: (fn: (s: Settings) => Settings) => Promise<Settings>
   refreshConsoles: (force?: boolean) => Promise<void>
@@ -69,6 +74,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [deviceCode, setDeviceCode] = useState<DeviceCodePrompt | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [lastSession, setLastSession] = useState<SessionRecord | null>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const toastId = useRef(0)
 
   const toast = useCallback((t: Omit<Toast, 'id'>) => {
@@ -189,6 +196,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deviceCode,
       fullscreen,
       toasts,
+      lastSession,
+      setLastSession,
+      paletteOpen,
+      setPaletteOpen,
       navigate,
       saveSettings,
       refreshConsoles,
@@ -199,7 +210,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dismissToast,
       setDeviceCode
     }
-  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, deviceCode, fullscreen, toasts, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
+  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
 
   if (!value) return <div style={{ height: '100%', background: 'var(--bg-1)' }} />
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

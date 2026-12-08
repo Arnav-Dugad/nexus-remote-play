@@ -66,6 +66,16 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await clickText('.tab', 'Settings')
     await clickText('.nav-item', 'Controller')
     await shot('demo-04-controller')
+    await clickText('.nav-item', 'Streaming')
+    await shot('demo-06-settings-streaming')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] })
+    await shot('demo-07-palette')
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    await clickText('.tab', 'Home')
+    await wait(600)
+    await clickText('button', 'Play')
+    await wait(1500)
+    await shot('demo-08-connecting')
     app.quit()
     return
   }
@@ -82,6 +92,16 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await shot('kbm-02-settings')
     await js(`[...document.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Mouse buttons')?.scrollIntoView({ block: 'start' })`)
     await shot('kbm-03-buttons')
+    app.quit()
+    return
+  }
+  if (only === 'connect') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '9.9.9', display: { ...s.display, startFullscreen: false } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(3500)
+    await shot('connect-01')
     app.quit()
     return
   }
@@ -130,7 +150,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -156,6 +176,11 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
       { serverId: 'DEMO-3', name: 'Demo One X', consoleType: 'XboxOneX', powerState: 'Off', remotePlayEnabled: false, wakeSupported: false }
     ]
   }))
+  if (channels.sessionStart) {
+    // Demo sessions stay in "connecting" so the connecting screen can be reviewed.
+    ipcMain.removeHandler(channels.sessionStart)
+    ipcMain.handle(channels.sessionStart, () => new Promise((r) => setTimeout(() => r({ ok: false, error: { code: 'demo', message: 'Demo mode has no console.' } }), 60000)))
+  }
   ipcMain.removeHandler(channels.sessionHistory)
   ipcMain.handle(channels.sessionHistory, () => [rec('d1', 3_600_000, 94, 88, '1920x1080'), rec('d2', 86_400_000, 101, 74, '1280x720'), rec('d3', 172_800_000, 2, 97, '1920x1080')])
 }

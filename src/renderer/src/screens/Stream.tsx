@@ -4,7 +4,7 @@ import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
 import type { AdaptiveDecision, UserFacingError } from '../../../shared/types'
-import { ConsoleVisual } from '../components/Artwork'
+import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
 import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
@@ -113,7 +113,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       void (async () => {
         if (s.state !== 'ended' && s.state !== 'failed') await s.stop('user')
         if (s.hasData()) {
-          await nx().session.record(s.buildRecord())
+          const rec = s.buildRecord()
+          await nx().session.record(rec)
+          store.setLastSession(rec)
           void refreshHistory()
         }
         s.destroy()
@@ -243,32 +245,15 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
       {/* Connection progress */}
       {connecting && !error && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'radial-gradient(800px 400px at 50% 40%, rgba(47,184,114,0.08), transparent 70%), var(--bg-0)' }}>
-          <div className="col" style={{ alignItems: 'center', gap: 'var(--s6)', width: 440 }}>
-            <div style={{ position: 'relative', width: 220, height: 220, display: 'grid', placeItems: 'center' }}>
-              <span className="pulse-ring" />
-              <span className="pulse-ring delay" />
-              <ConsoleVisual consoleType={store.streamTarget?.consoleType ?? 'XboxSeriesX'} on={state !== 'starting'} size={200} />
-            </div>
-            <div className="col" style={{ alignItems: 'center', gap: 'var(--s1)' }}>
-              <h2>{state === 'reconnecting' ? 'Reconnecting…' : `Connecting to ${consoleName}`}</h2>
-              <span className="muted">{state === 'reconnecting' ? detail : `${profile.name} profile · ${profile.settings.resolution === '1080p-hq' ? '1080p HQ' : profile.settings.resolution} requested`}</span>
-            </div>
-            {state !== 'reconnecting' && (
-              <div className="col" style={{ width: '100%', gap: 'var(--s2)' }}>
-                {STEPS.map((st, i) => (
-                  <div key={st.state} className="row" style={{ color: i < stepIndex ? 'var(--text-2)' : i === stepIndex ? 'var(--text-1)' : 'var(--text-3)', fontSize: 'var(--fs-13)' }}>
-                    {i < stepIndex ? <Icon name="check" size={16} style={{ color: 'var(--ok)' }} /> : i === stepIndex ? <span className="spinner" style={{ width: 16, height: 16 }} /> : <span style={{ width: 16, height: 16, borderRadius: '50%', border: '1px solid var(--border-strong)', display: 'inline-block' }} />}
-                    {st.label}
-                  </div>
-                ))}
-              </div>
-            )}
-            <button className="btn ghost" onClick={disconnect}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <ConnectStage
+          consoleType={store.streamTarget?.consoleType ?? 'XboxSeriesX'}
+          consoleName={consoleName}
+          reconnecting={state === 'reconnecting'}
+          detail={state === 'reconnecting' ? detail : `${profile.name} · ${profile.settings.resolution === '1080p-hq' ? '1080p HQ' : profile.settings.resolution}`}
+          stepIndex={stepIndex}
+          on={state !== 'starting'}
+          onCancel={disconnect}
+        />
       )}
 
       {/* Error */}
@@ -531,6 +516,46 @@ function QualityPanel({ compare, setCompare }: { compare: boolean; setCompare: (
         <Switch label="Before and after comparison" checked={compare} disabled={profile.settings.renderMode !== 'enhanced'} onChange={setCompare} />
       </div>
       {profile.settings.renderMode !== 'enhanced' && <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>Comparison needs a profile with GPU enhancement.</span>}
+    </div>
+  )
+}
+
+const HERO_FOR: Record<string, 'hero-series-x' | 'hero-series-s' | null> = { tower: 'hero-series-x', compact: 'hero-series-s', classic: null }
+
+/** Full-bleed connecting screen: the console photo behind segmented progress. */
+function ConnectStage(p: { consoleType: string; consoleName: string; reconnecting: boolean; detail?: string; stepIndex: number; on: boolean; onCancel: () => void }) {
+  const photo = useBrandAsset(HERO_FOR[consoleKind(p.consoleType)])
+  const step = STEPS[Math.max(0, p.stepIndex)]
+  return (
+    <div className="connect-stage">
+      {photo ? (
+        <img className="stage-media" src={photo} alt="" />
+      ) : (
+        <div className="stage-art">
+          <span className="pulse-ring" />
+          <span className="pulse-ring delay" />
+          <ConsoleVisual consoleType={p.consoleType} on={p.on} size={360} />
+        </div>
+      )}
+      <div className="stage-scrim" />
+      <div className="connect-content">
+        <span className="status-line">{p.reconnecting ? 'Reconnecting' : 'Connecting'}</span>
+        <h1 className="stage-title">{p.consoleName}</h1>
+        <span className="stage-meta">{p.reconnecting ? p.detail : `${step?.label ?? 'Starting'}…`}</span>
+        {!p.reconnecting && (
+          <div className="connect-steps" aria-label={`Step ${p.stepIndex + 1} of ${STEPS.length}`}>
+            {STEPS.map((s, i) => (
+              <span key={s.state} className={`seg ${i < p.stepIndex ? 'done' : i === p.stepIndex ? 'active' : ''}`} />
+            ))}
+          </div>
+        )}
+        <div className="row" style={{ marginTop: 6 }}>
+          <button className="btn secondary" onClick={p.onCancel}>
+            Cancel
+          </button>
+          {!p.reconnecting && <span className="faint" style={{ fontSize: 13 }}>{p.detail}</span>}
+        </div>
+      </div>
     </div>
   )
 }

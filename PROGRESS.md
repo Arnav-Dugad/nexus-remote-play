@@ -2,6 +2,16 @@
 
 Living state of the project, kept so work can resume after a context reset. Newest first.
 
+## Autonomous improvement plan (started 2026-12-08, user away; continue until told to stop)
+
+Release in batches; before every release: typecheck, `npm test`, `npm run build`, demo capture review
+(`NEXUS_DEMO=1 NEXUS_CAPTURE_ONLY=demo NEXUS_CAPTURE=<dir> NEXUS_USERDATA=<tmp with brand/ copy> npx electron .`).
+Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit tool (not Python) for text containing backslashes.
+
+- [x] v0.5.0: redesign Consoles/Settings/Network/Picture/Onboarding/connecting screen; motion system (tab pill, stagger, skeletons, reduced-motion); Ctrl+K command palette; session summary after playing; "What's new" after update
+- [ ] v0.6.0: recently played games (titlehub, box art) on Home; now-playing title in stream; clip recording; Captures gallery
+- [ ] v0.7.0: TV/controller-first polish, text-size setting, launch game on console, further refinements
+
 ## 2026-12-08: v0.3.1
 
 * Report 2: 1080p and 1080p-HQ tiers both decoded 1280×720 at ~6 Mb/s while the console's `serverResolution` was 1920×1080. Hypothesis: Chromium offers H.264 level 3.1 (`…1f`), so the console caps at 720p. Added `raiseH264ReceiveLevel` (level 4.2, on by default via `experimental.h264Level42`), automatic fallback to the stock offer, and `summary.negotiation` (offered levels + answer fmtp) in session records. **The next report decides it.**

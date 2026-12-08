@@ -3,7 +3,7 @@ import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { controllerName } from '../../../engine/input/inputManager'
 import { mapStandardGamepad } from '../../../engine/input/mapping'
 import type { GamepadState } from '../../../engine/protocol/inputPacket'
-import { ConsoleVisual, ControllerDiagram } from '../components/Artwork'
+import { ConsoleVisual, ControllerDiagram, useBrandAsset } from '../components/Artwork'
 import { BUILT_IN_PROFILES } from '../../../shared/profiles'
 import type { HardwareInfo, NetworkProbeResult } from '../../../shared/types'
 import { Icon, NexusMark } from '../components/Icon'
@@ -28,6 +28,7 @@ export function Onboarding() {
   const [pads, setPads] = useState<ConnectedPad[]>([])
   const [padState, setPadState] = useState<GamepadState | null>(null)
   const [rec, setRec] = useState<{ id: string; reason: string } | null>(null)
+  const backdrop = useBrandAsset('hero-series-x')
 
   useEffect(() => {
     if (step !== 3) return
@@ -57,14 +58,19 @@ export function Onboarding() {
   const primary = primaryConsole(s.consoles, s.settings)
 
   return (
-    <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: 'var(--s10)', background: 'radial-gradient(900px 500px at 50% 0%, rgba(47,184,114,0.07), transparent 70%)' }}>
+    <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: 'var(--s10)', position: 'relative' }}>
+      {backdrop && (
+        <div className="onboard-bg" aria-hidden>
+          <img src={backdrop} alt="" />
+        </div>
+      )}
       <div className="col" style={{ width: 'min(640px, 100%)', gap: 'var(--s6)' }}>
         <div className="row" style={{ gap: 6 }} aria-label={`Step ${step + 1} of ${STEPS.length}`}>
           {STEPS.map((label, i) => (
             <div key={label} title={label} style={{ flex: 1, height: 3, borderRadius: 2, background: i <= step ? 'var(--accent)' : 'var(--surface-4)', transition: 'background var(--t-med) var(--ease)' }} />
           ))}
         </div>
-        <section className="card" style={{ padding: 'var(--s10)', minHeight: 380, display: 'flex', flexDirection: 'column', gap: 'var(--s5)' }} key={step}>
+        <section className="onboard-panel" style={{ padding: 'var(--s10)', minHeight: 380, display: 'flex', flexDirection: 'column', gap: 'var(--s5)', animation: 'rise 360ms var(--ease) both' }} key={step}>
           <span className="eyebrow">
             Step {step + 1} of {STEPS.length} · {STEPS[step]}
           </span>

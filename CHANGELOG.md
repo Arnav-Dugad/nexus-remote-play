@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 (2026-12-08)
+
+**Finishing the redesign**
+- **Consoles** now shows each Xbox as a large card with its picture, status, storage and actions.
+- A cinematic **connecting screen**: your console fills the screen while a segmented progress bar shows each step.
+- **Onboarding** sits on your console photo with a frosted panel; **Settings** uses pill navigation.
+- Toasts are compact and centred at the bottom; dialogs and pages animate in smoothly.
+
+**New**
+- **Ctrl+K command palette**: type to play on a console, wake it, switch profile, change the overlay or keyboard mode, jump to any page or setting, check for updates or export a report.
+- **Session summary**: when you finish playing, Home shows how it went (time played, round trip, picture received, stability) with Play again.
+- **What's new**: after each update, a short note like this one.
+- A sliding tab indicator, staggered tile entrances and shimmering placeholders while loading. All motion turns off with Settings › Accessibility › Reduce motion.
+
 ## 0.4.0 (2026-12-08)
 
 **New name: Arnav Xbox Streaming.** Sign-in, settings, history and brand images carry over automatically (the data folder keeps its original name). The app is independent and not affiliated with Microsoft.
