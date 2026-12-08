@@ -27,7 +27,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.21.0: render-performance clean-up (inline components hoisted)
 - [x] v0.22.0: What's new lists every skipped version; developer notes kept out of the user changelog
 - [x] v0.23.0: silent console status polling on Home/Consoles
-- [ ] v0.24.0: further refinements
+- [x] v0.24.0: quick settings in search; no What's new on downgrade
+- [ ] v0.25.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

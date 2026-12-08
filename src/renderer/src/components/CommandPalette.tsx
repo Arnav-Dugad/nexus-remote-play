@@ -119,6 +119,12 @@ export function CommandPalette() {
       })
     if (s.update.state === 'downloaded') a.push({ id: 'install', group: 'Actions', title: `Restart and install ${s.update.version ?? 'the update'}`, icon: 'download', keywords: 'update upgrade new version', run: close(() => void nx().updates.install()) })
     a.push({ id: 'shortcuts', group: 'Actions', title: 'Keyboard & controller shortcuts', icon: 'keyboard', keywords: 'keys hotkeys help ?', run: close(() => window.dispatchEvent(new Event('nx-shortcuts'))) })
+    const toggle = (id: string, title: string, on: boolean, keywords: string, set: (v: boolean) => void) =>
+      a.push({ id, group: 'Quick settings', title: `${title}: turn ${on ? 'off' : 'on'}`, icon: 'sliders', hint: on ? 'On' : 'Off', keywords, run: close(() => set(!on)) })
+    toggle('night', 'Night mode', s.settings.audio.nightMode, 'audio compressor quiet loud dialogue', (v) => void s.saveSettings((x) => ({ ...x, audio: { ...x.audio, nightMode: v } })))
+    toggle('replay', 'Record that', s.settings.replayBuffer, 'replay buffer clip last seconds f6', (v) => void s.saveSettings((x) => ({ ...x, replayBuffer: v })))
+    toggle('sounds', 'Navigation sounds', s.settings.uiSounds, 'controller clicks audio', (v) => void s.saveSettings((x) => ({ ...x, uiSounds: v })))
+    if (s.settings.uiScale !== 1) a.push({ id: 'zoom-reset', group: 'Quick settings', title: 'Reset interface size to 100%', icon: 'sliders', hint: `${Math.round(s.settings.uiScale * 100)}%`, keywords: 'zoom text size scale', run: close(() => void s.saveSettings((x) => ({ ...x, uiScale: 1 }))) })
     a.push({ id: 'refresh', group: 'Actions', title: 'Refresh consoles', icon: 'refresh', run: close(() => void s.refreshConsoles(true)) })
     a.push({ id: 'probe', group: 'Actions', title: 'Run network test', icon: 'pulse', run: close(() => (s.navigate('network'), void s.runProbe(false))) })
     a.push({ id: 'updates', group: 'Actions', title: 'Check for updates', icon: 'download', run: close(() => void nx().updates.check().then(() => s.navigate('settings', { section: 'updates' }))) })

@@ -221,6 +221,17 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'palette2') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '9.9.9' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] })
+    await wait(400)
+    for (const ch of 'night') await win.webContents.sendInputEvent({ type: 'char', keyCode: ch })
+    await shot('p2-01-night')
+    app.quit()
+    return
+  }
   if (only === 'whatsnew') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '0.15.0' }))`)
     await js('location.reload()')

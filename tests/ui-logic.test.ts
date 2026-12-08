@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, holdTrigger, notesSince, releaseNotes, weekSummary } from '../src/renderer/src/lib/text'
+import { compareVersions, fuzzyScore, holdTrigger, notesSince, releaseNotes, weekSummary } from '../src/renderer/src/lib/text'
 
 describe('command palette matching', () => {
   it('ranks direct substring matches above scattered ones and rejects non-matches', () => {
@@ -175,5 +175,14 @@ describe("what's new across skipped versions", () => {
     expect(notesSince(md, '1.3.0', '').sections.map((s) => s.version)).toEqual(['1.3.0'])
     expect(notesSince(md, '1.3.0', '0.1.0').sections.map((s) => s.version)).toEqual(['1.3.0'])
     expect(notesSince(md, '1.3.0', '1.0.0', 2)).toMatchObject({ more: 1 })
+  })
+})
+
+describe('version ordering', () => {
+  it('compares numerically, not as text', () => {
+    expect(compareVersions('0.10.0', '0.9.0')).toBeGreaterThan(0)
+    expect(compareVersions('0.23.0', '0.23.0')).toBe(0)
+    expect(compareVersions('1.0', '1.0.1')).toBeLessThan(0)
+    expect(compareVersions('9.9.9', '0.23.0')).toBeGreaterThan(0)
   })
 })

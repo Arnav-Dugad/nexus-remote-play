@@ -3,7 +3,7 @@ import changelog from '../../../../CHANGELOG.md?raw'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { Modal } from './ui'
-import { notesSince, releaseNotes } from '../lib/text'
+import { compareVersions, notesSince, releaseNotes } from '../lib/text'
 
 /** Minimal inline markdown: **bold** and `code`. */
 function inline(text: string): ReactNode[] {
@@ -50,7 +50,9 @@ export function WhatsNew() {
   const notes = version ? releaseNotes(changelog, version) : null
   // Fresh installs (onboarding not finished) and versions without notes just record the version.
   // Existing users updating from a build that predates this field still see the notes.
-  const firstRun = !!version && settings.lastSeenVersion !== version && (!settings.onboardingComplete || !notes)
+  // A downgrade (last seen is newer) has nothing new to announce either.
+  const downgrade = !!version && !!settings.lastSeenVersion && compareVersions(settings.lastSeenVersion, version) > 0
+  const firstRun = !!version && settings.lastSeenVersion !== version && (!settings.onboardingComplete || !notes || downgrade)
   useEffect(() => {
     // First install (or no notes for this version): nothing to announce, just remember the version.
     if (firstRun && version) void saveSettings((x) => ({ ...x, lastSeenVersion: version }))

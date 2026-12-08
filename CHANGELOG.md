@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0 (2026-12-08)
+
+- **Quick settings in search**: type "night", "record" or "sounds" in Ctrl+K (or press Y on a controller) to turn Night mode, Record that or navigation sounds on and off, and reset the interface size, without opening Settings.
+- What's new no longer appears after installing an older version.
+
 ## 0.23.0 (2026-12-08)
 
 - **Live console status**: Home and Consoles quietly refresh every 45 seconds while you're looking at them, so a console that just went to sleep or turned on shows up correctly without pressing Refresh. Nothing is polled during a stream or while the app is minimised.

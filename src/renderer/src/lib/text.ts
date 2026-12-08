@@ -97,3 +97,14 @@ export function notesSince(markdown: string, current: string, lastSeen: string, 
     .filter((s) => s.notes)
   return { sections, more: Math.max(0, wanted.length - max) }
 }
+
+/** Compares dotted numeric versions: negative if a < b, 0 if equal, positive if a > b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (d) return d
+  }
+  return 0
+}
