@@ -12,6 +12,7 @@ import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
 import { autoTransport, nx, uiLog } from '../lib/bridge'
 import { streamingIssues, useRecentTitles, useXboxStatus } from '../lib/xbl'
+import { clearBaselines, noteBaseline } from '../lib/sessionUnlocks'
 import { useStore } from '../lib/store'
 import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
@@ -549,6 +550,17 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const connecting = !['streaming', 'failed', 'ended'].includes(state)
   const stepIndex = STEPS.findIndex((s) => s.state === state)
   const streaming = state === 'streaming'
+  // A new stream starts a new "unlocked this session" count; each game's starting point is noted
+  // the first time it appears.
+  useEffect(() => clearBaselines(), [])
+  useEffect(() => {
+    if (!titleId || !streaming) return
+    const name = title ?? ''
+    void nx()
+      .titles.achievements(titleId, true)
+      .then((r) => r.ok && noteBaseline(titleId, name, r.value.list))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titleId, streaming])
   // Xbox Live's own status, checked only when something went wrong.
   const statusIssues = streamingIssues(useXboxStatus(!!error).data)
   // When the picture first arrived, for the toolbar's "playing for" time.

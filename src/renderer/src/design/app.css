@@ -5160,3 +5160,49 @@ html[data-reduced-motion='true'] .osk-caret {
   font-size: var(--fs-12);
   color: var(--text-2);
 }
+
+/* Session summary: achievements unlocked while streaming */
+.session-unlocks {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.session-unlocks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.session-unlocks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.session-unlocks .icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #222;
+  display: grid;
+  place-items: center;
+  color: var(--accent-text);
+}
+.session-unlocks .icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.session-unlocks b {
+  color: var(--accent-text);
+  font-size: 12px;
+}

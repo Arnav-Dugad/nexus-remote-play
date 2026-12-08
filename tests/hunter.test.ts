@@ -262,3 +262,11 @@ describe('Xbox Live status', async () => {
     expect(streamingIssues(st).map((i) => i.service)).toEqual(['Account & profile'])
   })
 })
+
+describe('achievements unlocked this session', async () => {
+  const { newUnlocks } = await import('../src/renderer/src/lib/sessionUnlocks')
+  it('lists only achievements unlocked since the start, newest first', () => {
+    const a = (id: string, unlocked: boolean, unlockedAt?: number) => ({ id, name: id, description: '', unlocked, unlockedAt, gamerscore: 10 })
+    expect(newUnlocks(new Set(['1']), [a('1', true, 5), a('2', true, 10), a('3', true, 20), a('4', false)]).map((x) => x.id)).toEqual(['3', '2'])
+  })
+})

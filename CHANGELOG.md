@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.58.0 (2026-12-08)
+
+- **Unlocked this session**: after you stream, the summary on Home lists the achievements you unlocked while playing and the Gamerscore they earned. It checks again a little later, because Xbox Live can take a moment to record new unlocks.
+- Short sessions show their length in seconds instead of "0 min".
+
 ## 0.57.0 (2026-12-08)
 
 **Xbox Live status**

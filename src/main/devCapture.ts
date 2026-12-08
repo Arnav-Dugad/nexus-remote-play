@@ -638,6 +638,9 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await clickText('button', 'Disconnect')
     await wait(3000)
     const sheet = await js(`!!document.querySelector('.summary-sheet')`)
+    await wait(1500)
+    const unlocks = await js(`document.querySelector('.session-unlocks')?.innerText ?? null`)
+    await shot('sc-summary')
     await clickText('.summary-sheet button', 'Share')
     await wait(4000)
     await shot('sc-home')
@@ -651,7 +654,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       fs.unlinkSync(path.join(dir, files[0].f))
     }
     const clip = (await clipboard.read()).map((i) => i.types)
-    fs.writeFileSync(path.join(outDir, 'sessioncard.json'), JSON.stringify({ sheet, file: files[0]?.f ?? null, png, clip }, null, 1))
+    fs.writeFileSync(path.join(outDir, 'sessioncard.json'), JSON.stringify({ sheet, unlocks, file: files[0]?.f ?? null, png, clip }, null, 1))
     app.quit()
     return
   }
@@ -1268,7 +1271,10 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
       ipcMain.removeHandler(channels.titlesAchievements)
       const ach = ['First lap', 'Clean sweep', 'Photo finish', 'Night owl', 'Drift king', 'Collector', 'Marathon', 'Perfectionist']
       ipcMain.handle(channels.titlesAchievements, (_e, id: string) => {
-        const list = ach.map((name, i) => ({ id: String(i), name, description: i % 3 === 0 ? 'Done: you did the thing.' : 'Finish a demo race without touching a wall.', unlocked: i % 3 === 0, unlockedAt: i % 3 === 0 ? now - i * 3_600_000 : undefined, gamerscore: [10, 20, 30, 50][i % 4], rarity: [62, 18, 4.2, 0.6, 33, 9, 45, 1.5][i] }))
+        // NEXUS_DEMO_UNLOCK_AFTER_MS: "Clean sweep" unlocks that long after start (session unlock checks).
+        const later = Number(process.env.NEXUS_DEMO_UNLOCK_AFTER_MS ?? 0)
+        const done = (i: number) => i % 3 === 0 || (later > 0 && i === 1 && Date.now() - now > later)
+        const list = ach.map((name, i) => ({ id: String(i), name, description: done(i) ? 'Done: you did the thing.' : 'Finish a demo race without touching a wall.', unlocked: done(i), unlockedAt: done(i) ? (i === 1 ? Date.now() - 2000 : now - i * 3_600_000) : undefined, gamerscore: [10, 20, 30, 50][i % 4], rarity: [62, 18, 4.2, 0.6, 33, 9, 45, 1.5][i] }))
         const locked = list.filter((a) => !a.unlocked).sort((a, b) => b.rarity - a.rarity)
         const unlocked = list.filter((a) => a.unlocked)
         return { ok: true, value: { titleId: String(id), earned: unlocked.length, total: list.length, gamerscore: unlocked.reduce((n, a) => n + a.gamerscore, 0), maxGamerscore: list.reduce((n, a) => n + a.gamerscore, 0), list: [...locked, ...unlocked] } }

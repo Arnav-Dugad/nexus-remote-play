@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ConsoleInfo, FriendInfo, TitleInfo } from '../../../shared/types'
+import type { AchievementInfo, ConsoleInfo, FriendInfo, TitleInfo } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { SignInPanel } from '../components/SignIn'
@@ -12,6 +12,7 @@ import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
 import { focusFriend } from '../lib/friends'
 import { renderSessionCard, saveCard } from '../lib/shareCard'
+import { clearBaselines, newUnlocks, sessionBaselines } from '../lib/sessionUnlocks'
 import { runningOn, streamingIssues, useFriends, useNowPlaying, useRecentTitles, useXboxStatus, XBOX_STATUS_PAGE } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
@@ -276,6 +277,22 @@ function SummarySheet() {
     band: s.probe?.wifi?.band,
     profiles: allProfiles(s.settings.customProfiles).map((p) => ({ id: p.id, name: p.name, resolution: p.settings.resolution }))
   })
+  // Achievements unlocked while streaming: compared now and again 20 s later (Xbox Live can lag).
+  const [unlocks, setUnlocks] = useState<(AchievementInfo & { game: string })[]>([])
+  useEffect(() => {
+    const bases = sessionBaselines()
+    if (!bases.length) return
+    let live = true
+    const check = () =>
+      void Promise.all(bases.map((b) => nx().titles.achievements(b.titleId, true).then((r) => (r.ok ? newUnlocks(b.ids, r.value.list).map((a) => ({ ...a, game: b.name })) : [])))).then((lists) => live && setUnlocks(lists.flat()))
+    check()
+    const t = setTimeout(check, 20_000)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [r.id])
+  const unlockedG = unlocks.reduce((n, a) => n + a.gamerscore, 0)
   // A picture of this session (game, time, picture, round trip, stability) to paste anywhere.
   const recent = useRecentTitles().data
   const [sharing, setSharing] = useState(false)
@@ -313,6 +330,22 @@ function SummarySheet() {
         <div className="big" style={{ fontSize: 26 }}>
           {verdict}
         </div>
+        {unlocks.length > 0 && (
+          <div className="session-unlocks" role="status">
+            <span className="lbl" style={{ margin: 0 }}>
+              Unlocked this session · +{unlockedG} G
+            </span>
+            <ul>
+              {unlocks.slice(0, 4).map((a) => (
+                <li key={`${a.game}-${a.id}`} title={`${a.description} (${a.game})`}>
+                  <span className="icon">{a.icon ? <img src={artUrl(a.icon, 64)} alt="" /> : <Icon name="trophy" size={14} />}</span>
+                  <span>{a.name}</span>
+                  {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="row" style={{ marginTop: 14 }}>
           {c && (
             <button className="btn primary" onClick={() => (s.setLastSession(null), s.startStream(c))}>
@@ -325,7 +358,7 @@ function SummarySheet() {
           <button className="btn secondary" onClick={() => s.navigate('network')}>
             Details
           </button>
-          <button className="btn ghost" onClick={() => s.setLastSession(null)}>
+          <button className="btn ghost" onClick={() => (clearBaselines(), s.setLastSession(null))}>
             Dismiss
           </button>
         </div>

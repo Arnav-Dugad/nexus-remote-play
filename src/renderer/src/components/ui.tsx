@@ -150,6 +150,7 @@ export const fmt = {
     return new Date(t).toLocaleDateString()
   },
   duration: (ms: number) => {
+    if (ms > 0 && ms < 59_500) return `${Math.max(1, Math.round(ms / 1000))} s`
     const m = Math.round(ms / 60000)
     return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`
   }
