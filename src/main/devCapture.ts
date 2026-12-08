@@ -221,6 +221,14 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'whatsnew') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '0.15.0' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    await shot('wn-01')
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')

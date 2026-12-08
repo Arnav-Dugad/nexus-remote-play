@@ -2847,3 +2847,17 @@ html[data-reduced-motion='true'] .capture-card {
   top: 24px;
   bottom: auto;
 }
+
+/* What's new: several versions at once */
+.notes-version h4 {
+  margin: 6px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.notes-version + .notes-version {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}

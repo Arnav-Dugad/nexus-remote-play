@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0 (2026-12-08)
+
+- **What's new covers every update you skipped**: if you update across several versions at once, the note after updating lists each of them (newest first) instead of only the latest.
+
 ## 0.21.0 (2026-12-08)
 
 - **Smoother input tester and overlay**: the controller diagram and the statistics overlay now update their existing elements instead of rebuilding them on every frame or second, which saves work while you test a controller or stream with the overlay on.
@@ -8,21 +12,18 @@
 
 - **Fixed:** the round-trip and jitter-buffer graphs in the Engineering overlay stayed empty; they now draw live.
 - The first-time keyboard & mouse cheat sheet moved to the top-right so it no longer covers the statistics overlay.
-- The loopback demo console now answers the handshake like a real Xbox, so keyboard & mouse, layouts and the capture prompt can be checked without a console.
 
 ## 0.19.0 (2026-12-08)
 
 - **Fixed:** the stream toolbar lost keyboard and controller focus about once a second, so Tab and the controller menu could not move through its buttons. Focus now stays put.
 - **Quieter streams:** the Adaptive Engine adjusts silently. Its notes appear only when the statistics overlay is set to Detailed or Engineering, and they replace each other instead of piling up. Problems that need you (a resolution recommendation, no video) still show.
 - The controller menu's button hints sit in the top-right corner, clear of the toolbar at any window size.
-- Verified end to end on the loopback demo console: Record that (F6) saves a playable MP4 named after the game, F7 clips, the controller menu, the key guide and the session summary after disconnecting.
 
 ## 0.18.0 (2026-12-08)
 
 - During a stream, **notifications appear at the top** so they never cover the stream controls.
 - The statistics overlay shows the video profile (for example "H264 Main") without a level, because the level it showed was what this PC accepts, not what the console sends.
 - Game tiles in the Switch game panel all line up, even for games without artwork.
-- For developers: a loopback demo console (`NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1`, unpackaged builds only) streams a test scene so every in-stream screen can be checked without an Xbox.
 
 ## 0.17.0 (2026-12-08)
 

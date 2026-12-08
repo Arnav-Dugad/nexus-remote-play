@@ -79,3 +79,21 @@ export function artUrl(url: string, size: number): string {
   if (!/^https:/i.test(url)) return url
   return `${url}${url.includes('?') ? '&' : '?'}w=${size}&h=${size}`
 }
+
+/**
+ * Release notes for every version newer than `lastSeen` up to `current` (the changelog is newest
+ * first), so someone skipping several updates sees all of them. Unknown or empty `lastSeen` shows
+ * only `current`. At most `max` versions are returned; `more` counts the ones left out.
+ */
+export function notesSince(markdown: string, current: string, lastSeen: string, max = 8): { sections: { version: string; notes: string }[]; more: number } {
+  const versions = [...markdown.matchAll(/^## (\d+\.\d+\.\d+)\b/gm)].map((m) => m[1])
+  const from = versions.indexOf(current)
+  if (from < 0) return { sections: [], more: 0 }
+  const until = lastSeen ? versions.indexOf(lastSeen) : -1
+  const wanted = until > from ? versions.slice(from, until) : [current]
+  const sections = wanted
+    .slice(0, max)
+    .map((v) => ({ version: v, notes: releaseNotes(markdown, v) ?? '' }))
+    .filter((s) => s.notes)
+  return { sections, more: Math.max(0, wanted.length - max) }
+}

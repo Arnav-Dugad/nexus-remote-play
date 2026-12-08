@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, holdTrigger, releaseNotes, weekSummary } from '../src/renderer/src/lib/text'
+import { fuzzyScore, holdTrigger, notesSince, releaseNotes, weekSummary } from '../src/renderer/src/lib/text'
 
 describe('command palette matching', () => {
   it('ranks direct substring matches above scattered ones and rejects non-matches', () => {
@@ -162,5 +162,18 @@ describe('reconnect wording', async () => {
     expect(reconnectReason('network-interrupted')).toBe('Connection lost')
     expect(reconnectReason('ice-failed')).toBe("Couldn't reach your console")
     expect(reconnectReason('something-new')).toBe('Connection problem')
+  })
+})
+
+describe("what's new across skipped versions", () => {
+  const md = '# Changelog\n\n## 1.3.0 (x)\n\n- three\n\n## 1.2.0 (x)\n\n- two\n\n## 1.1.0 (x)\n\n- one\n\n## 1.0.0 (x)\n\n- zero\n'
+  it('lists every version newer than the last one seen, newest first', () => {
+    expect(notesSince(md, '1.3.0', '1.1.0').sections.map((s) => s.version)).toEqual(['1.3.0', '1.2.0'])
+    expect(notesSince(md, '1.3.0', '1.2.0').sections.map((s) => s.notes)).toEqual(['- three'])
+  })
+  it('falls back to the current version and caps long gaps', () => {
+    expect(notesSince(md, '1.3.0', '').sections.map((s) => s.version)).toEqual(['1.3.0'])
+    expect(notesSince(md, '1.3.0', '0.1.0').sections.map((s) => s.version)).toEqual(['1.3.0'])
+    expect(notesSince(md, '1.3.0', '1.0.0', 2)).toMatchObject({ more: 1 })
   })
 })

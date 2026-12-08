@@ -3,7 +3,7 @@ import changelog from '../../../../CHANGELOG.md?raw'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { Modal } from './ui'
-import { releaseNotes } from '../lib/text'
+import { notesSince, releaseNotes } from '../lib/text'
 
 /** Minimal inline markdown: **bold** and `code`. */
 function inline(text: string): ReactNode[] {
@@ -58,9 +58,10 @@ export function WhatsNew() {
   if (!version || firstRun || route === 'stream' || route === 'onboarding' || !settings.onboardingComplete) return null
   if (settings.lastSeenVersion === version || !notes) return null
   const dismiss = () => void saveSettings((x) => ({ ...x, lastSeenVersion: version }))
+  const since = notesSince(changelog, version, settings.lastSeenVersion)
   return (
     <Modal
-      title={`What's new in ${version}`}
+      title={since.sections.length > 1 ? `What's new since ${settings.lastSeenVersion}` : `What's new in ${version}`}
       onClose={dismiss}
       actions={
         <button className="btn primary" onClick={dismiss} autoFocus>
@@ -69,7 +70,19 @@ export function WhatsNew() {
       }
     >
       <div style={{ maxHeight: '52vh', overflowY: 'auto', fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <NotesBody notes={notes} />
+        {since.sections.length > 1 ? (
+          <>
+            {since.sections.map((s) => (
+              <section key={s.version} className="notes-version">
+                <h4>Version {s.version}</h4>
+                <NotesBody notes={s.notes} />
+              </section>
+            ))}
+            {since.more > 0 && <p className="faint">…and {since.more} earlier update{since.more === 1 ? '' : 's'} (see the changelog on GitHub).</p>}
+          </>
+        ) : (
+          <NotesBody notes={notes} />
+        )}
       </div>
     </Modal>
   )
