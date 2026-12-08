@@ -222,6 +222,7 @@ describe('play statistics', async () => {
     expect(playStats([], now)).toMatchObject({ sessions: 0, totalMs: 0, hdShare: null, medianRttMs: null })
     expect(formatDuration(45 * 60_000)).toBe('45 m')
     expect(formatDuration(192 * 60_000)).toBe('3 h 12 m')
+    expect(formatDuration(4739 * 60_000)).toBe('78 h')
     expect(formatDuration(120 * 60_000)).toBe('2 h')
   })
 })
@@ -273,5 +274,15 @@ describe('Latency Lab', async () => {
     expect(b.segments[3].ms).toBe(4)
     expect(b.verdict).toMatch(/Noticeable/)
     expect(latencyBreakdown([{ rttMs: null, jitterBufferMs: 1, decodeMsAvg: 1, renderGpuMs: 1, receiveToPresentMs: 1 }], 60)).toBeNull()
+  })
+})
+
+describe('image sizing', async () => {
+  const { artUrl } = await import('../src/renderer/src/lib/text')
+  it('sizes Store images only; Xbox Live images reject size parameters', () => {
+    expect(artUrl('https://store-images.s-microsoft.com/image/apps.1', 200)).toBe('https://store-images.s-microsoft.com/image/apps.1?w=200&h=200')
+    const eds = 'https://images-eds-ssl.xboxlive.com/image?url=abc'
+    expect(artUrl(eds, 96)).toBe(eds)
+    expect(artUrl('data:image/png;base64,xx', 96)).toBe('data:image/png;base64,xx')
   })
 })

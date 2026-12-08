@@ -38,7 +38,7 @@ export function GameScreen() {
         const pid = g.productId ?? t?.productId
         if (pid) void nx().store.products([pid]).then((d) => live && d.ok && setDetails(d.value[pid] ?? null))
         const tid = g.titleId ?? t?.titleId
-        if (tid && (t?.achievements?.total ?? 1) > 0) void nx().titles.achievements(tid).then((a) => live && a.ok && setAch(a.value))
+        if (tid && (t?.achievements?.maxGamerscore ?? 1) > 0) void nx().titles.achievements(tid).then((a) => live && a.ok && setAch(a.value))
       })
     void nx()
       .friends.list()
@@ -80,7 +80,9 @@ export function GameScreen() {
   if (!g) return null
   const name = details?.title ?? g.name
   const box = details?.boxArt ?? title?.image ?? g.image
-  const progress = title?.progress
+  // The full list (when Xbox Live has one for this game) gives exact counts; Xbox 360 games use the summary.
+  const counts = ach && ach.total > 0 ? { earned: ach.earned, total: ach.total, gamerscore: ach.gamerscore, maxGamerscore: ach.maxGamerscore } : title?.achievements
+  const progress = counts && counts.maxGamerscore > 0 ? Math.round((counts.gamerscore / counts.maxGamerscore) * 100) : title?.progress
   const nextUp = ach?.list.filter((a) => !a.unlocked).slice(0, 5) ?? []
   const year = details?.released ? new Date(details.released).getFullYear() : null
   const back = () =>
@@ -195,7 +197,7 @@ export function GameScreen() {
         </div>
 
         <aside className="game-side">
-          {title?.achievements && (
+          {counts && (
             <section className="side-card">
               <h3>Your progress</h3>
               <div className="row" style={{ gap: 16 }}>
@@ -204,10 +206,11 @@ export function GameScreen() {
                 </div>
                 <div className="col" style={{ gap: 4 }}>
                   <strong>
-                    {title.achievements.earned} / {title.achievements.total} achievements
+                    {counts.earned}
+                    {counts.total ? ` / ${counts.total}` : ''} achievements
                   </strong>
                   <span className="muted">
-                    {title.achievements.gamerscore} / {title.achievements.maxGamerscore} Gamerscore
+                    {counts.gamerscore} / {counts.maxGamerscore} Gamerscore
                   </span>
                 </div>
               </div>
@@ -241,18 +244,24 @@ export function GameScreen() {
               ))}
             </section>
           )}
-          {mine && mine.sessions > 0 && (
+          {((mine && mine.sessions > 0) || (title?.minutesPlayed ?? 0) > 0) && (
             <section className="side-card">
               <h3>Your time</h3>
-              <div className="row between">
-                <span className="muted">Streamed with this app</span>
-                <strong>{formatDuration(mine.totalMs)}</strong>
-              </div>
-              <div className="row between">
-                <span className="muted">Sessions</span>
-                <strong>{mine.sessions}</strong>
-              </div>
-              {mine.hdShare !== null && (
+              {(title?.minutesPlayed ?? 0) > 0 && (
+                <div className="row between">
+                  <span className="muted">Played on Xbox</span>
+                  <strong>{formatDuration((title?.minutesPlayed ?? 0) * 60_000)}</strong>
+                </div>
+              )}
+              {mine && mine.sessions > 0 && (
+                <div className="row between">
+                  <span className="muted">Streamed with this app</span>
+                  <strong>
+                    {formatDuration(mine.totalMs)} · {mine.sessions} session{mine.sessions === 1 ? '' : 's'}
+                  </strong>
+                </div>
+              )}
+              {mine && mine.hdShare !== null && (
                 <div className="row between">
                   <span className="muted">In 1080p</span>
                   <strong>{Math.round(mine.hdShare * 100)}%</strong>

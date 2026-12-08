@@ -52,7 +52,7 @@ export function VirtualPad({ onChange, onClose }: { onChange: (mask: number) => 
     (pointerId?: number) => {
       if (pointerId === undefined) held.current.clear()
       else if (!held.current.delete(pointerId)) return
-      if (pointerId === undefined || held.current.size === 0) root.current?.querySelectorAll('.vp-btn.down').forEach((el) => el.classList.remove('down'))
+      if (pointerId === undefined || held.current.size === 0) root.current?.querySelectorAll('.vp-btn.is-pressed').forEach((el) => el.classList.remove('is-pressed'))
       emit()
     },
     [emit]
@@ -85,16 +85,16 @@ export function VirtualPad({ onChange, onClose }: { onChange: (mask: number) => 
         e.preventDefault()
         e.stopPropagation()
         e.currentTarget.setPointerCapture(e.pointerId)
-        e.currentTarget.classList.add('down')
+        e.currentTarget.classList.add('is-pressed')
         held.current.set(e.pointerId, ButtonBit[b])
         emit()
       }}
       onPointerUp={(e) => {
-        e.currentTarget.classList.remove('down')
+        e.currentTarget.classList.remove('is-pressed')
         release(e.pointerId)
       }}
       onLostPointerCapture={(e) => {
-        e.currentTarget.classList.remove('down')
+        e.currentTarget.classList.remove('is-pressed')
         release(e.pointerId)
       }}
       onMouseDown={(e) => e.stopPropagation()}

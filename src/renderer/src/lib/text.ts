@@ -74,9 +74,13 @@ export function weekSummary(sessions: { startedAt: number; endedAt: number; summ
   return `${time} played this week${top ? ` · mostly ${top[0]}` : ''}`
 }
 
-/** Xbox image URL resized by the image service; other URLs (data:, blob:) are returned unchanged. */
+/**
+ * Store image resized by the Store image service. Other URLs are returned unchanged: the Xbox Live
+ * image service (images-eds-ssl.xboxlive.com) answers 400 to size parameters, and data:/blob: URLs
+ * have none.
+ */
 export function artUrl(url: string, size: number): string {
-  if (!/^https:/i.test(url)) return url
+  if (!/^https:\/\/store-images\.s-microsoft\.com\//i.test(url)) return url
   return `${url}${url.includes('?') ? '&' : '?'}w=${size}&h=${size}`
 }
 

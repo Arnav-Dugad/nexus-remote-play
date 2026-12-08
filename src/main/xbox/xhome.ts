@@ -209,7 +209,11 @@ export class XHomeClient {
       `https://titlehub.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/titles/titlehistory/decoration/image,productId,achievement?maxItems=40`,
       { headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' } }
     )
-    const list = parseTitles(res.json?.titles ?? []).filter((t) => t.devices.some((d) => /xbox/i.test(d)))
+    const base = parseTitles(res.json?.titles ?? []).filter((t) => t.devices.some((d) => /xbox/i.test(d)))
+    // Title history's own achievement numbers are often missing; the achievements service is the
+    // reliable source (both modern and Xbox 360 games), and user statistics give real playtime.
+    const [progress, minutes] = await Promise.all([this.achievementProgress(xuid).catch(() => new Map<string, AchievementProgress>()), this.minutesPlayed(xuid, base.map((t) => t.titleId)).catch(() => new Map<string, number>())])
+    const list = mergeTitleProgress(base, progress, minutes)
     this.titleCache = { at: Date.now(), list }
     log.info(`Title history: ${list.length} console title(s)`)
     return list
@@ -251,11 +255,48 @@ export class XHomeClient {
     const auth = await this.auth.webAuthorizationHeader()
     const res = await request<{ achievements?: RawAchievement[] }>(
       `https://achievements.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/achievements?titleId=${titleId}&maxItems=1000`,
-      { headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' } }
+      // Contract 4 is the one that includes each achievement's rarity.
+      { headers: { Authorization: auth, 'x-xbl-contract-version': '4', 'Accept-Language': 'en-US' } }
     )
     const value = parseAchievements(titleId, res.json?.achievements ?? [])
     this.achievementCache.set(titleId, { at: Date.now(), value })
     return value
+  }
+
+  /** Unlocked achievements and Gamerscore per title, from the achievements service (modern + Xbox 360). */
+  private async achievementProgress(xuid: string): Promise<Map<string, AchievementProgress>> {
+    const auth = await this.auth.webAuthorizationHeader()
+    const fetchAll = async (contract: string) => {
+      const out: unknown[] = []
+      let token = ''
+      for (let page = 0; page < 6; page++) {
+        const res = await request<{ titles?: unknown[]; pagingInfo?: { continuationToken?: string | null } }>(
+          `https://achievements.xboxlive.com/users/xuid(${encodeURIComponent(xuid)})/history/titles?maxItems=1000${token ? `&continuationToken=${encodeURIComponent(token)}` : ''}`,
+          { headers: { Authorization: auth, 'x-xbl-contract-version': contract, 'Accept-Language': 'en-US' } }
+        )
+        out.push(...(res.json?.titles ?? []))
+        token = res.json?.pagingInfo?.continuationToken ?? ''
+        if (!token) break
+      }
+      return out
+    }
+    const [modern, x360] = await Promise.all([fetchAll('2').catch(() => []), fetchAll('1').catch(() => [])])
+    return parseAchievementHistory(modern, x360)
+  }
+
+  /** Minutes played per title (Xbox Live user statistics), in batches of 50. */
+  private async minutesPlayed(xuid: string, titleIds: string[]): Promise<Map<string, number>> {
+    const auth = await this.auth.webAuthorizationHeader()
+    const out = new Map<string, number>()
+    for (let i = 0; i < titleIds.length; i += 50) {
+      const res = await request<unknown>('https://userstats.xboxlive.com/batch', {
+        method: 'POST',
+        headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ arrangebyfield: 'xuid', xuids: [xuid], stats: titleIds.slice(i, i + 50).map((id) => ({ name: 'MinutesPlayed', titleid: id })) })
+      })
+      for (const [k, v] of parseMinutesPlayed(res.json)) out.set(k, v)
+    }
+    return out
   }
 
   async lookupTitle(xuid: string, titleId: string): Promise<TitleInfo | null> {
@@ -615,6 +656,58 @@ export function parseInstalled(raw: RawInstalled[]): InstalledApp[] {
       }
     })
     .sort((a, b) => (b.lastActive ?? 0) - (a.lastActive ?? 0) || a.name.localeCompare(b.name))
+}
+
+export interface AchievementProgress {
+  earned: number
+  total?: number
+  gamerscore: number
+  maxGamerscore: number
+}
+
+/** Merges the achievements service's per-title history (contract 2 modern, contract 1 Xbox 360). Exported for tests. */
+export function parseAchievementHistory(modern: unknown[], x360: unknown[]): Map<string, AchievementProgress> {
+  const map = new Map<string, AchievementProgress>()
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0)
+  for (const raw of modern) {
+    const t = raw as { titleId?: number | string; earnedAchievements?: number; currentGamerscore?: number; maxGamerscore?: number }
+    if (t?.titleId === undefined) continue
+    map.set(String(t.titleId), { earned: num(t.earnedAchievements), gamerscore: num(t.currentGamerscore), maxGamerscore: num(t.maxGamerscore) })
+  }
+  for (const raw of x360) {
+    const t = raw as { titleId?: number | string; currentAchievements?: number; totalAchievements?: number; currentGamerscore?: number; totalGamerscore?: number }
+    if (t?.titleId === undefined || map.has(String(t.titleId))) continue
+    map.set(String(t.titleId), { earned: num(t.currentAchievements), total: num(t.totalAchievements) || undefined, gamerscore: num(t.currentGamerscore), maxGamerscore: num(t.totalGamerscore) })
+  }
+  return map
+}
+
+/** MinutesPlayed values from a userstats batch response. Exported for tests. */
+export function parseMinutesPlayed(json: unknown): Map<string, number> {
+  const out = new Map<string, number>()
+  const lists = (json as { statlistscollection?: { stats?: { titleid?: string; name?: string; value?: string }[] }[] })?.statlistscollection ?? []
+  for (const l of lists)
+    for (const s of l.stats ?? []) {
+      const v = Number(s.value)
+      if (s.name === 'MinutesPlayed' && s.titleid && Number.isFinite(v) && v > 0) out.set(String(s.titleid), Math.round(v))
+    }
+  return out
+}
+
+/**
+ * Real numbers for each recent game: achievements from the achievements service (falling back to
+ * title history's own figures), Gamerscore-based progress like the Xbox app, and minutes played.
+ */
+export function mergeTitleProgress(titles: TitleInfo[], progress: Map<string, AchievementProgress>, minutes: Map<string, number>): TitleInfo[] {
+  return titles.map((t) => {
+    const p = progress.get(t.titleId)
+    const hub = t.achievements
+    const ach = p
+      ? { earned: p.earned, total: p.total ?? hub?.total, gamerscore: p.gamerscore, maxGamerscore: p.maxGamerscore || hub?.maxGamerscore || 0 }
+      : hub
+    const pct = ach && ach.maxGamerscore > 0 ? Math.min(100, Math.round((ach.gamerscore / ach.maxGamerscore) * 100)) : t.progress
+    return { ...t, achievements: ach, progress: pct, minutesPlayed: minutes.get(t.titleId) ?? t.minutesPlayed }
+  })
 }
 
 const STORE_ID = /^[0-9A-Z]{12}$/

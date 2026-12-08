@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.36.0 (2026-12-08)
+
+**Profile numbers are now right** (checked game by game against Xbox Live)
+- Achievements per game come from the Xbox achievements service. Before, most games showed 0 because Xbox's title list often leaves those numbers out (it showed "2 of 487"; the real figure is 396 achievements unlocked across your recent games). Xbox 360 games are included.
+- Progress uses Gamerscore, like the Xbox app.
+- **Rarest achievements** works: rarity is now requested from Xbox Live.
+- **Play time on Xbox**: your real hours per game (for example Forza Horizon 5: 248 h). The time streamed with this app is now in its own clearly labelled section, so it isn't mistaken for your Xbox playtime.
+- Achievement icons, friends' pictures and older games' art show correctly. The Xbox Live image service rejected the size the app asked for, so those pictures were broken.
+- Game pages no longer show "9998" for games without a release date.
+
+**On-screen controller**
+- Fixed buttons jumping around when pressed. The D-pad's down button shared a name with the "pressed" state, so pressing anything moved it. All 13 buttons were checked: none move, and each press and release reaches the console.
+
 ## 0.35.0 (2026-12-08)
 
 **On-screen controller fixes**

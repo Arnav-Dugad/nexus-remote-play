@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **140 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **145 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -30,6 +30,8 @@ Run with `npm test` (Vitest). Last run: **140 tests, 6 files, all passing** (202
 | `library` | Library tab, opening a game page from it (shared-element transition), Back, and a game page opened from Home |
 | `latency` | With `NEXUS_DEMO_STREAM=1`: Latency panel and the Game Network Mode status line; the log must show network mode turning on with the stream and restoring when it ends |
 | `tilt` | Moves a real mouse across a game tile: it must tilt while hovered and reset afterwards (`tilt.json`); the `pad` flow shows the gliding focus outline |
+| `vpadjump` | Measures every on-screen button's position before, during and after each press (`moves` must be empty) and records what the loopback console received (`received` must be each button then 0) |
+| `realcheck` | **Read-only, real account.** Run with `NEXUS_USERDATA` pointing at a *copy* of the app's data folder (`Local State`, `credentials.bin`, `settings.json`, `sessions.json`). Compares each recent game's achievement numbers with the achievements service (mismatches must be 0), records playtime coverage and rarity, and checks Profile, Library, a game page and Home for broken images (all must be 0). Delete the copy afterwards |
 | `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |

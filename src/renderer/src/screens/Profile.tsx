@@ -101,13 +101,17 @@ export function ProfileScreen() {
     }
   }, [games])
 
-  const tracked = (games ?? []).filter((g) => g.achievements)
+  // Only games Xbox Live reports achievements for; sorted by how complete they are.
+  const tracked = (games ?? []).filter((g) => g.achievements && g.achievements.maxGamerscore > 0).sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0))
   const earned = tracked.reduce((n, g) => n + (g.achievements?.earned ?? 0), 0)
-  const total = tracked.reduce((n, g) => n + (g.achievements?.total ?? 0), 0)
-  const closest = tracked.filter((g) => (g.progress ?? 0) > 0 && (g.progress ?? 0) < 100).sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0)).slice(0, 6)
+  const closest = tracked.filter((g) => (g.progress ?? 0) > 0 && (g.progress ?? 0) < 100).slice(0, 6)
   const completed = tracked.filter((g) => g.progress === 100).length
-  const topGames = stats.perGame.slice(0, 6)
-  const topMax = Math.max(1, ...topGames.map((g) => g.ms))
+  // Real playtime on the console, from Xbox Live statistics.
+  const played = (games ?? []).filter((g) => (g.minutesPlayed ?? 0) > 0).sort((a, b) => (b.minutesPlayed ?? 0) - (a.minutesPlayed ?? 0))
+  const playedTotal = played.reduce((n, g) => n + (g.minutesPlayed ?? 0), 0)
+  const topGames = played.slice(0, 8)
+  const topMax = Math.max(1, ...topGames.map((g) => g.minutesPlayed ?? 0))
+  const achText = (g: TitleInfo) => `${g.achievements?.earned ?? 0}${g.achievements?.total ? ` / ${g.achievements.total}` : ''} achievements · ${g.achievements?.gamerscore ?? 0} / ${g.achievements?.maxGamerscore ?? 0} G`
 
   if (!account.signedIn)
     return (
@@ -134,7 +138,7 @@ export function ProfileScreen() {
           </div>
           {games && (
             <p className="muted">
-              {games.length} recent games · {earned.toLocaleString()} of {total.toLocaleString()} achievements · {completed} completed
+              {games.length} recent games · {earned.toLocaleString()} achievements unlocked · {completed} completed
             </p>
           )}
         </div>
@@ -152,9 +156,7 @@ export function ProfileScreen() {
                 {g.image ? <img src={artUrl(g.image, 160)} alt="" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
                 <span className="txt">
                   <strong>{g.name}</strong>
-                  <span>
-                    {g.achievements?.earned} / {g.achievements?.total} · {g.achievements?.gamerscore} G
-                  </span>
+                  <span>{achText(g)}</span>
                 </span>
                 <Ring value={g.progress ?? 0} />
               </button>
@@ -191,18 +193,37 @@ export function ProfileScreen() {
         )}
       </section>
 
+      {played.length > 0 && (
+        <section>
+          <h2 className="rail-title">
+            Play time on Xbox <span className="rail-count">{formatDuration(playedTotal * 60_000)} across your recent games</span>
+          </h2>
+          <div className="card most-played">
+            {topGames.map((g) => (
+              <div key={g.titleId} className="mp-row" title={`${g.name}: ${formatDuration((g.minutesPlayed ?? 0) * 60_000)} on Xbox`}>
+                <span className="name">{g.name}</span>
+                <span className="bar">
+                  <i style={{ width: `${((g.minutesPlayed ?? 0) / topMax) * 100}%` }} />
+                </span>
+                <span className="val">{formatDuration((g.minutesPlayed ?? 0) * 60_000)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section>
         <h2 className="rail-title">
-          Play stats <span className="rail-count">last {stats.sessions} sessions</span>
+          Streaming with this app <span className="rail-count">your last {stats.sessions} sessions</span>
         </h2>
         <div className="kpis">
           <div>
             <strong>{formatDuration(stats.totalMs)}</strong>
-            <span>played</span>
+            <span>streamed</span>
           </div>
           <div>
             <strong>{formatDuration(stats.weekMs)}</strong>
-            <span>this week</span>
+            <span>streamed this week</span>
           </div>
           <div>
             <strong>{stats.hdShare === null ? '—' : `${Math.round(stats.hdShare * 100)}%`}</strong>
@@ -223,16 +244,16 @@ export function ProfileScreen() {
             <DailyChart days={stats.days} />
           </div>
           <div className="card">
-            <h3>Most played</h3>
-            {topGames.length === 0 ? (
-              <p className="muted">Play a game and it shows up here.</p>
+            <h3>Most streamed</h3>
+            {stats.perGame.length === 0 ? (
+              <p className="muted">Games you stream with this app show up here.</p>
             ) : (
               <div className="most-played">
-                {topGames.map((g) => (
-                  <div key={g.name} className="mp-row" title={`${g.name}: ${formatDuration(g.ms)}`}>
+                {stats.perGame.slice(0, 6).map((g) => (
+                  <div key={g.name} className="mp-row" title={`${g.name}: ${formatDuration(g.ms)} streamed`}>
                     <span className="name">{g.name}</span>
                     <span className="bar">
-                      <i style={{ width: `${(g.ms / topMax) * 100}%` }} />
+                      <i style={{ width: `${(g.ms / Math.max(1, stats.perGame[0].ms)) * 100}%` }} />
                     </span>
                     <span className="val">{formatDuration(g.ms)}</span>
                   </div>
@@ -246,7 +267,7 @@ export function ProfileScreen() {
       {tracked.length > 0 && (
         <section>
           <h2 className="rail-title">
-            Completion <span className="rail-count">{tracked.length} games with achievements</span>
+            Completion <span className="rail-count">{tracked.length} games, most complete first</span>
           </h2>
           <div className="completion-grid">
             {tracked.map((g) => (
@@ -254,9 +275,7 @@ export function ProfileScreen() {
                 {g.image ? <img src={artUrl(g.image, 96)} alt="" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
                 <span className="txt">
                   <strong>{g.name}</strong>
-                  <span>
-                    {g.achievements?.earned} / {g.achievements?.total} achievements · {g.achievements?.gamerscore} / {g.achievements?.maxGamerscore} G
-                  </span>
+                  <span>{achText(g)}</span>
                 </span>
                 <Ring value={g.progress ?? 0} size={40} />
               </div>

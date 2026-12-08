@@ -75,5 +75,6 @@ export function formatDuration(ms: number): string {
   const mins = Math.round(ms / 60_000)
   if (mins < 60) return `${mins} m`
   const h = Math.floor(mins / 60)
+  if (h >= 10) return `${h.toLocaleString()} h`
   return mins % 60 ? `${h} h ${mins % 60} m` : `${h} h`
 }

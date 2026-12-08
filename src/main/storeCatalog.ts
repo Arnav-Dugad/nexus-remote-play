@@ -59,7 +59,8 @@ export function parseProduct(p: RawProduct): GameDetails | null {
     developer: lp.DeveloperName?.slice(0, 120) || undefined,
     publisher: lp.PublisherName?.slice(0, 120) || undefined,
     genre: p.Properties?.Category?.slice(0, 60) || undefined,
-    released: Number.isFinite(release) && release > 0 ? release : undefined,
+    // The Store uses far-future placeholder dates (year 9998) for unannounced releases.
+    released: Number.isFinite(release) && release > 0 && release < Date.now() + 2 * 365 * 86_400_000 ? release : undefined,
     hero: pick('SuperHeroArt', 'TitledHeroArt', 'Screenshot'),
     titledHero: pick('TitledHeroArt', 'SuperHeroArt'),
     boxArt: pick('BoxArt', 'Poster', 'FeaturePromotionalSquareArt', 'Tile', 'Logo'),

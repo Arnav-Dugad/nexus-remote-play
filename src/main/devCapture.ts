@@ -315,10 +315,10 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(r.x * zoom), y: Math.round(r.y * zoom), button: 'left', clickCount: 1 })
     await wait(200)
     await shot('vp-01-holding-a')
-    const held = await js(`({ pressed: !!document.querySelector('.vp-btn.down'), locked: !!document.pointerLockElement })`)
+    const held = await js(`({ pressed: !!document.querySelector('.vp-btn.is-pressed'), locked: !!document.pointerLockElement })`)
     await win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(r.x * zoom), y: Math.round(r.y * zoom), button: 'left', clickCount: 1 })
     await wait(200)
-    const released = await js(`({ pressed: !!document.querySelector('.vp-btn.down'), locked: !!document.pointerLockElement })`)
+    const released = await js(`({ pressed: !!document.querySelector('.vp-btn.is-pressed'), locked: !!document.pointerLockElement })`)
     // A click on the stream itself must not capture the mouse while the pad is open.
     await win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(300 * zoom), y: Math.round(300 * zoom), button: 'left', clickCount: 1 })
     await win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(300 * zoom), y: Math.round(300 * zoom), button: 'left', clickCount: 1 })
@@ -396,6 +396,87 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(300)
     const after = await js(`document.querySelectorAll('.game .art')[2].classList.contains('tilting')`)
     fs.writeFileSync(path.join(outDir, 'tilt.json'), JSON.stringify({ state, after }))
+    app.quit()
+    return
+  }
+  if (only === 'vpadjump') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', controller: { ...s.controller, kbmMode: 'on' }, display: { ...s.display, startFullscreen: false, overlayLevel: 'off' } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(6000)
+    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
+    await js(`document.querySelector('[aria-label="On-screen controller"]')?.click()`)
+    await wait(600)
+    const zoom = win.webContents.getZoomFactor()
+    const rects = () => js(`[...document.querySelectorAll('.vp-btn')].map((b) => { const r = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), Math.round(r.x), Math.round(r.y), Math.round(r.width)] })`)
+    const before = await rects()
+    const moves: unknown[] = []
+    for (const [label] of before as [string][]) {
+      const c = await js(`(() => { const r = document.querySelector('[aria-label="${label}"].vp-btn').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+      await win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(c.x * zoom), y: Math.round(c.y * zoom), button: 'left', clickCount: 1 })
+      await wait(120)
+      const during = await rects()
+      if (label === 'A') await shot('vj-a-down')
+      await win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(c.x * zoom), y: Math.round(c.y * zoom), button: 'left', clickCount: 1 })
+      await wait(160)
+      const after = (await rects()) as [string, number, number, number][]
+      const diff = [...(during as [string, number, number, number][]).filter((d, i) => d[0] !== label && (Math.abs(d[1] - (before as [string, number, number, number][])[i][1]) > 1 || Math.abs(d[2] - (before as [string, number, number, number][])[i][2]) > 1)), ...after.filter((d, i) => Math.abs(d[1] - (before as [string, number, number, number][])[i][1]) > 1 || Math.abs(d[2] - (before as [string, number, number, number][])[i][2]) > 1).map((d) => ['after-release', ...d])]
+      if (diff.length) moves.push({ pressed: label, moved: diff })
+    }
+    const received = await js(`window.__loopbackButtons || null`)
+    fs.writeFileSync(path.join(outDir, 'vpadjump.json'), JSON.stringify({ before, moves, received }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'realcheck') {
+    // Read-only check against the signed-in account: compares what the Profile page shows with the
+    // achievements service. Writes nothing to settings.
+    await wait(4000)
+    const out = await js(`(async () => {
+      const prof = await window.nexus.profile.get(true)
+      const recent = await window.nexus.titles.recent(true)
+      const titles = recent.ok ? recent.value : []
+      const rows = []
+      for (const t of titles.slice(0, Number(window.__rawLimit || 40))) {
+        const a = await window.nexus.titles.achievements(t.titleId)
+        rows.push({ name: t.name, devices: t.devices, hub: t.achievements || null, hubProgress: t.progress ?? null, minutes: t.minutesPlayed ?? null, api: a.ok ? { earned: a.value.earned, total: a.value.total, gs: a.value.gamerscore, max: a.value.maxGamerscore, withRarity: a.value.list.filter((x) => x.rarity !== undefined).length } : { error: a.error.message } })
+      }
+      return { profile: prof.ok ? { gamerscore: prof.value.gamerscore } : prof.error, count: titles.length, rows }
+    })()`)
+    fs.writeFileSync(path.join(outDir, 'realcheck.json'), JSON.stringify(out, null, 1))
+    await js(`document.querySelector('.avatar-btn')?.click()`)
+    await wait(9000)
+    await shot('real-profile-1')
+    const imgs = await js(`[...document.querySelectorAll('.page img')].map((i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.src.slice(0, 60) }))`)
+    fs.writeFileSync(path.join(outDir, 'images.json'), JSON.stringify({ total: imgs.length, broken: imgs.filter((i: { ok: boolean }) => !i.ok) }, null, 1))
+    await js('document.querySelector(".content").scrollTo(0, 820)')
+    await wait(600)
+    await shot('real-profile-2')
+    await js('document.querySelector(".content").scrollTo(0, 99999)')
+    await wait(600)
+    await shot('real-profile-3')
+    // Lazy images only load when visible: bring each into view, give it time, then check.
+    const broken = async () => {
+      await js(`(async () => { for (const i of document.querySelectorAll('.page img')) { i.scrollIntoView({ block: 'center', inline: 'center' }); await new Promise((r) => setTimeout(r, 120)) } })()`)
+      await wait(2500)
+      return js(`[...document.querySelectorAll('.page img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.src.slice(0, 80))`)
+    }
+    await clickText('.tab', 'Library')
+    await wait(10000)
+    await shot('real-library')
+    const lib = await js(`({ chips: [...document.querySelectorAll('.lib-tools .chip')].map((c) => c.textContent), tiles: document.querySelectorAll('.lib-tile').length, letters: document.querySelectorAll('.lib-art .letter').length })`)
+    const libBroken = await broken()
+    await js(`document.querySelector('.lib-open')?.click()`)
+    await wait(7000)
+    await shot('real-game')
+    const game = await js(`({ title: document.querySelector('.game-hero-text h1')?.textContent, meta: document.querySelector('.game-meta')?.textContent, side: [...document.querySelectorAll('.side-card h3')].map((h) => h.textContent), shots: document.querySelectorAll('.game-shot').length })`)
+    const gameBroken = await broken()
+    await clickText('.tab', 'Home')
+    await wait(6000)
+    await shot('real-home')
+    const homeBroken = await broken()
+    fs.writeFileSync(path.join(outDir, 'pages.json'), JSON.stringify({ lib, libBroken, game, gameBroken, homeBroken }, null, 1))
     app.quit()
     return
   }

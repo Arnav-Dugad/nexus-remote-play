@@ -491,3 +491,39 @@ describe('library classification (real-console report)', async () => {
     expect(parseProduct({ ProductId: '9NKX70BBCDRN', ProductKind: 'Game', LocalizedProperties: [{ ProductTitle: 'X' }] })!.kind).toBe('game')
   })
 })
+
+describe('real achievement numbers and playtime (from a real-account check)', async () => {
+  const { parseAchievementHistory, parseMinutesPlayed, mergeTitleProgress } = await import('../src/main/xbox/xhome')
+  it('merges modern and Xbox 360 history, preferring the modern entry', () => {
+    const m = parseAchievementHistory(
+      [{ titleId: 2154930, earnedAchievements: 95, currentGamerscore: 1740, maxGamerscore: 3000 }],
+      [
+        { titleId: 1297287815, currentAchievements: 2, totalAchievements: 50, currentGamerscore: 35, totalGamerscore: 1000 },
+        { titleId: 2154930, currentAchievements: 1, totalAchievements: 9, currentGamerscore: 1, totalGamerscore: 9 }
+      ]
+    )
+    expect(m.get('2154930')).toEqual({ earned: 95, gamerscore: 1740, maxGamerscore: 3000 })
+    expect(m.get('1297287815')).toEqual({ earned: 2, total: 50, gamerscore: 35, maxGamerscore: 1000 })
+  })
+  it('reads MinutesPlayed and skips titles without a value', () => {
+    const m = parseMinutesPlayed({ statlistscollection: [{ stats: [{ titleid: '1615644955', name: 'MinutesPlayed', value: '1415' }, { titleid: '1560034050', name: 'MinutesPlayed' }] }] })
+    expect([...m]).toEqual([['1615644955', 1415]])
+  })
+  it('replaces missing title-history numbers with the real ones and uses Gamerscore progress', () => {
+    const titles = [
+      { titleId: '1', name: 'Forza', devices: ['XboxSeries'] },
+      { titleId: '2', name: 'Fortnite', devices: ['XboxSeries'], achievements: { earned: 0, total: 45, gamerscore: 0, maxGamerscore: 1000 }, progress: 0 }
+    ]
+    const out = mergeTitleProgress(titles, new Map([['1', { earned: 48, gamerscore: 820, maxGamerscore: 1000 }]]), new Map([['1', 600]]))
+    expect(out[0]).toMatchObject({ achievements: { earned: 48, gamerscore: 820, maxGamerscore: 1000 }, progress: 82, minutesPlayed: 600 })
+    expect(out[1]).toMatchObject({ achievements: { earned: 0, total: 45 }, progress: 0 })
+  })
+})
+
+describe('store placeholder release dates', async () => {
+  const { parseProduct } = await import('../src/main/storeCatalog')
+  it('hides the year-9998 placeholder used for unannounced releases', () => {
+    const d = parseProduct({ ProductId: '9NL3WWNZLZZN', LocalizedProperties: [{ ProductTitle: 'GTA VI' }], MarketProperties: [{ OriginalReleaseDate: '9998-12-30T00:00:00Z' }] })!
+    expect(d.released).toBeUndefined()
+  })
+})

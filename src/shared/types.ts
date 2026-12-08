@@ -206,8 +206,10 @@ export interface TitleInfo {
   productId?: string
   /** Achievement progress 0–100, when the game has achievements. */
   progress?: number
-  /** Achievement counts and Gamerscore for this game, when it has achievements. */
-  achievements?: { earned: number; total: number; gamerscore: number; maxGamerscore: number }
+  /** Achievements unlocked and Gamerscore for this game (total count when Xbox Live reports it). */
+  achievements?: { earned: number; total?: number; gamerscore: number; maxGamerscore: number }
+  /** Minutes played on Xbox, from Xbox Live statistics. */
+  minutesPlayed?: number
 }
 
 /** A wireless or wired Xbox controller's battery as Windows reports it. */

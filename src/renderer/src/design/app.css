@@ -3359,7 +3359,7 @@ html[data-reduced-motion='true'] .ambience img {
     transform 80ms ease,
     background 80ms ease;
 }
-.vp-btn.down {
+.vp-btn.is-pressed {
   transform: scale(0.9);
   background: #3a3a3a;
 }
@@ -4070,7 +4070,7 @@ html[data-reduced-motion='true'] .focus-glider {
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.22);
 }
-.vp-btn.down {
+.vp-btn.is-pressed {
   transform: scale(0.88);
   background: #3a3a3a;
   box-shadow:
