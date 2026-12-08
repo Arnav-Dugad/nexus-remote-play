@@ -120,7 +120,7 @@ export function KeyGuide({ controller, onClose }: { controller: ControllerSettin
         ))}
       </div>
       <div className="faint" style={{ fontSize: 'var(--fs-12)', marginTop: 'var(--s3)' }}>
-        Esc releases the mouse · F2 statistics · F7 record · F8 screenshot · F9 mute · F11 fullscreen · Ctrl+Alt+Q disconnect
+        Esc releases the mouse · F2 statistics · F3 mini player · F7 record · F8 screenshot · F9 mute · F11 fullscreen · Ctrl+Alt+Q disconnect
       </div>
     </div>
   )

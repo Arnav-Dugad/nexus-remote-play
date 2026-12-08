@@ -139,13 +139,31 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   // ----- on-screen controller -----
   const [vpad, setVpad] = useState(false)
   const onVirtual = useCallback((mask: number) => sessionRef.current?.input.setVirtualButtons(mask), [])
-  // The on-screen controller needs a free mouse: opening it releases capture until it closes.
+  // ----- mini player (small always-on-top window) -----
+  const [mini, setMini] = useState(false)
+  const miniRef = useRef(false)
+  const toggleMini = useCallback(async () => {
+    const on = await nx().app.setMiniPlayer(!miniRef.current)
+    miniRef.current = on
+    setMini(on)
+    // The app header and notifications stay out of the small window.
+    document.documentElement.dataset.mini = String(on)
+  }, [])
+  // Leaving the stream always brings the normal window back.
+  useEffect(
+    () => () => {
+      if (miniRef.current) void nx().app.setMiniPlayer(false)
+      delete document.documentElement.dataset.mini
+    },
+    []
+  )
+  // The on-screen controller and the mini player need a free mouse: capture waits until they close.
   useEffect(() => {
     const input = session?.input
     if (!input) return
-    input.setCaptureSuspended(vpad)
+    input.setCaptureSuspended(vpad || mini)
     return () => input.setCaptureSuspended(false)
-  }, [vpad, session])
+  }, [vpad, mini, session])
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
   const [layout, setLayout] = useState(settings.controller.kbmLayout)
@@ -506,6 +524,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         toggleFullscreen()
       // App shortcuts use function keys so they never collide with keyboard & mouse game controls.
       } else if (e.code === 'F2') cycleOverlay()
+      else if (e.code === 'F3') void toggleMini()
       else if (e.ctrlKey && e.altKey && e.code === 'KeyQ') disconnect()
       else if (e.code === 'F8') void screenshot()
       else if (e.code === 'F7') void toggleRecording()
@@ -517,7 +536,15 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggleFullscreen, cycleOverlay, disconnect, screenshot, saveSettings, toggleRecording, recordThat])
+  }, [toggleFullscreen, cycleOverlay, disconnect, screenshot, saveSettings, toggleRecording, recordThat, toggleMini])
+
+  // The mini player shows only the game: open panels and guides close.
+  useEffect(() => {
+    if (!mini) return
+    setPanel(null)
+    setKeyGuide(false)
+    setVpad(false)
+  }, [mini])
 
   const connecting = !['streaming', 'failed', 'ended'].includes(state)
   const stepIndex = STEPS.findIndex((s) => s.state === state)
@@ -533,13 +560,14 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   return (
     <div
-      className="pad-scope"
+      className={`pad-scope ${mini ? 'stream-mini' : ''}`}
       onMouseMove={onMove}
+      onDoubleClick={() => mini && void toggleMini()}
       style={{ position: 'absolute', inset: 0, background: '#000', cursor: streaming && cursorIdle && !toolbar && !panel ? 'none' : 'default', overflow: 'hidden' }}
     >
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
 
-      {session && streaming && (
+      {session && streaming && !mini && (
         <PerformanceOverlay
           session={session}
           level={settings.display.overlayLevel}
@@ -596,7 +624,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       )}
 
       {/* Banners */}
-      {streaming && (suggestion || needsReconnect) && (
+      {streaming && !mini && (suggestion || needsReconnect) && (
         <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 25, width: 'min(640px, 90%)' }}>
           <div className="toast" style={{ alignItems: 'center' }}>
             <Icon name="sparkle" size={16} style={{ color: 'var(--accent)' }} />
@@ -615,7 +643,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       )}
 
       {/* Keyboard & mouse capture prompt */}
-      {streaming && kbm.active && !kbm.captured && !panel && !dialog && !vpad && (
+      {streaming && kbm.active && !kbm.captured && !panel && !dialog && !vpad && !mini && (
         <button
           className={`kbm-prompt ${promptCompact ? 'compact' : ''}`}
           onClick={() => sessionRef.current?.input.captureMouse()}
@@ -639,7 +667,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           )}
         </div>
       )}
-      {streaming && cheat && !keyGuide && (
+      {streaming && cheat && !keyGuide && !mini && (
         <div
           className="cheatsheet"
           role="dialog"
@@ -673,8 +701,29 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </div>
       )}
 
+      {mini && !error && (
+        <div className="mini-chrome">
+          <div className="mini-drag" title="Drag to move · double-click to go back" />
+          <div className="mini-bar" role="toolbar" aria-label="Mini player">
+            <span className="mini-title">
+              {titleArt && <img src={titleArt} alt="" />}
+              {title ?? consoleName}
+            </span>
+            <button className="btn icon sm ghost" aria-label="Back to the full window (F3)" title="Back to the full window (F3)" onClick={() => void toggleMini()}>
+              <Icon name="fullscreen" size={15} />
+            </button>
+            <button className="btn icon sm ghost" aria-label={settings.audio.muted ? 'Unmute (F9)' : 'Mute (F9)'} title={settings.audio.muted ? 'Unmute (F9)' : 'Mute (F9)'} onClick={() => void saveSettings((x) => ({ ...x, audio: { ...x.audio, muted: !x.audio.muted } }))}>
+              <Icon name={settings.audio.muted ? 'mute' : 'volume'} size={15} />
+            </button>
+            <button className="btn icon sm danger" aria-label="Disconnect" title="Disconnect (Ctrl+Alt+Q)" onClick={disconnect}>
+              <Icon name="disconnect" size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Toolbar */}
-      {!connecting && !error && (
+      {!connecting && !error && !mini && (
         <div
           role="toolbar"
           aria-label="Stream controls"
@@ -717,6 +766,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
           <TB icon="pulse" label="Latency" active={panel === 'latency'} onClick={() => setPanel(panel === 'latency' ? null : 'latency')} />
           <TB icon="chart" label={`Statistics: ${settings.display.overlayLevel}`} shortcut="F2" active={settings.display.overlayLevel !== 'off'} onClick={cycleOverlay} />
+          <TB icon="pip" label="Mini player" shortcut="F3" onClick={() => void toggleMini()} />
           <TB icon="camera" label="Screenshot" shortcut="F8" onClick={() => void screenshot()} />
           <button className="btn sm ghost" style={{ height: 36, color: recordingSince ? '#fff' : undefined }} title="Record a clip (F7)" onClick={() => void toggleRecording()}>
             {recordingSince ? <span className="rec-dot" /> : <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid currentColor', display: 'inline-block' }} />}
@@ -747,7 +797,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </>
       )}
 
-      {vpad && streaming && <VirtualPad onChange={onVirtual} onClose={() => setVpad(false)} />}
+      {vpad && streaming && !mini && <VirtualPad onChange={onVirtual} onClose={() => setVpad(false)} />}
 
       {padMenu && !connecting && (
         <div className="button-hints show pad-menu-hints">

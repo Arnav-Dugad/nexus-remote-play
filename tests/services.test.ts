@@ -305,6 +305,18 @@ describe('window placement', () => {
   })
 })
 
+describe('mini player placement', async () => {
+  const { miniBounds } = await import('../src/main/miniPlayer')
+  it('is 16:9 in the bottom-right corner of the work area, 24 px in', () => {
+    expect(miniBounds({ x: 0, y: 0, width: 1920, height: 1040 })).toEqual({ x: 1416, y: 746, width: 480, height: 270 })
+    // Second monitor to the left, with a top taskbar.
+    expect(miniBounds({ x: -1280, y: 40, width: 1280, height: 984 })).toEqual({ x: -504, y: 730, width: 480, height: 270 })
+  })
+  it('never takes more than 60 % of a small screen', () => {
+    expect(miniBounds({ x: 0, y: 0, width: 600, height: 400 }).width).toBe(360)
+  })
+})
+
 describe('title store IDs', () => {
   it('prefers the productId decoration, falls back to the Bing ID, ignores anything malformed', () => {
     const [a, b, c] = parseTitles([

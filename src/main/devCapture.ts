@@ -458,6 +458,51 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'mini') {
+    // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1. Mini player: window size/position, always on top,
+    // video keeps playing, normal window restored (also from full screen and after disconnecting).
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(7000)
+    const b = () => ({ ...win.getBounds(), top: win.isAlwaysOnTop(), full: win.isFullScreen() })
+    const vt = () => js(`document.querySelector('video')?.currentTime ?? -1`)
+    const out: Record<string, unknown> = { before: b() }
+    const key = async (k: string) => {
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k })
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k })
+      await wait(1200)
+    }
+    await key('F3')
+    out.mini = b()
+    const t0 = await vt()
+    await wait(1500)
+    out.videoAdvancing = (await vt()) > t0
+    out.ui = await js(`({ bar: !!document.querySelector('.mini-bar'), toolbar: !!document.querySelector('[aria-label="Stream controls"]'), overlay: !!document.querySelector('.perf-overlay, .overlay') })`)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 200, y: 150 })
+    await wait(500)
+    await shot('mini-01')
+    await key('F3')
+    out.restored = b()
+    win.setFullScreen(true)
+    await wait(1500)
+    await key('F3')
+    out.miniFromFull = b()
+    await key('F3')
+    await wait(800)
+    out.backToFull = b()
+    win.setFullScreen(false)
+    await wait(1500)
+    await key('F3')
+    await js(`document.querySelector('.mini-bar [aria-label="Disconnect"]')?.click()`)
+    await wait(2500)
+    out.afterDisconnect = b()
+    out.windowState = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'window-state.json'), 'utf8'))
+    fs.writeFileSync(path.join(outDir, 'mini.json'), JSON.stringify(out, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'realhunter') {
     // Read-only, real account: time to first game tile (cold vs cached start), now-playing card,
     // achievement hunter ordering checked against the achievements service.

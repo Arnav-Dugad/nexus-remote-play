@@ -13,6 +13,7 @@ import { HistoryStore, SecureStore, SettingsStore } from './stores'
 import { Updater } from './updater'
 import { devCapture, installDemoData } from './devCapture'
 import { devProbe } from './devProbe'
+import { isMini, setMiniPlayer } from './miniPlayer'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -235,7 +236,11 @@ function registerIpc(): void {
   raw(IPC.openExternal, async (url: unknown) => {
     if (isStr(url) && /^https:\/\//.test(url)) await shell.openExternal(url)
   })
-  raw(IPC.setFullscreen, (on: unknown) => mainWindow?.setFullScreen(!!on))
+  raw(IPC.setFullscreen, (on: unknown) => {
+    if (mainWindow && isMini()) setMiniPlayer(mainWindow, false)
+    mainWindow?.setFullScreen(!!on)
+  })
+  raw(IPC.setMiniPlayer, (on: unknown) => (mainWindow ? setMiniPlayer(mainWindow, !!on) : false))
   raw(IPC.takeLaunchAction, () => {
     const a = pendingLaunchAction
     pendingLaunchAction = null

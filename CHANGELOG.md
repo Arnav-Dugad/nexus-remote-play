@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.38.0 (2026-12-08)
+
+**Mini player**
+- Press **F3** (or the new toolbar button) while streaming to shrink the game into a small window that stays on top in the corner of your screen. Handy for waiting in a matchmaking queue, a long download or a cutscene while you do something else.
+- Drag it by its top edge. Hover it for mute, disconnect and a button to go back. Double-click it or press F3 again to return to exactly the window you had before, including full screen.
+- The stream keeps playing at full quality; notifications and overlays stay out of the small window.
+
 ## 0.37.1 (2026-12-08)
 
 - Fixed the stream toolbar's game title and the in-stream Achievements panel, which 0.37.0's new Home and game-page designs had restyled by mistake.

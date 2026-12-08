@@ -48,6 +48,8 @@ export interface NexusApi {
     info(): Promise<{ version: string; platform: string; electron: string; chrome: string; userData: string; isPackaged: boolean; demo?: boolean }>
     openExternal(url: string): Promise<void>
     setFullscreen(on: boolean): Promise<void>
+    /** Mini player on or off; resolves to whether it is on. */
+    setMiniPlayer(on: boolean): Promise<boolean>
     setZoom(factor: number): Promise<void>
     /** Updates the taskbar jump list with one "Play on" task per console. */
     setJumpList(consoles: { serverId: string; name: string }[]): Promise<void>
@@ -162,6 +164,7 @@ export const IPC = {
   appInfo: 'app:info',
   openExternal: 'app:openExternal',
   setFullscreen: 'app:setFullscreen',
+  setMiniPlayer: 'app:setMiniPlayer',
   setZoom: 'app:setZoom',
   setJumpList: 'app:setJumpList',
   takeLaunchAction: 'app:takeLaunchAction',

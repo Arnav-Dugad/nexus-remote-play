@@ -1,6 +1,7 @@
 import { app, screen, type BrowserWindow, type Rectangle } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { isMini } from './miniPlayer'
 
 export interface WindowState {
   x?: number
@@ -49,7 +50,8 @@ export function loadWindowState(): WindowState | null {
 export function trackWindowState(win: BrowserWindow): void {
   let timer: NodeJS.Timeout | undefined
   const save = () => {
-    if (win.isDestroyed() || win.isFullScreen() || win.isMinimized()) return
+    // The mini player's small corner window is never remembered as the normal size.
+    if (win.isDestroyed() || win.isFullScreen() || win.isMinimized() || isMini()) return
     const b = win.getNormalBounds()
     const state: WindowState = { x: b.x, y: b.y, width: b.width, height: b.height, maximized: win.isMaximized() }
     try {
