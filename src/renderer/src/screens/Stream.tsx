@@ -12,7 +12,7 @@ import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
 import { ipcTransport, nx, uiLog } from '../lib/bridge'
 import { useStore } from '../lib/store'
-import { holdTrigger } from '../lib/text'
+import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
 import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
@@ -420,6 +420,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           stepIndex={stepIndex}
           on={state !== 'starting'}
           onCancel={disconnect}
+          game={store.streamGame}
         />
       )}
 
@@ -662,7 +663,7 @@ function AchievementsPanel({ titleId, title }: { titleId: string; title: string 
         {list.length === 0 && <p className="muted">{showUnlocked ? 'Nothing unlocked yet.' : 'Everything unlocked. Nice.'}</p>}
         {list.slice(0, 60).map((a) => (
           <div key={a.id} className={`ach ${a.unlocked ? 'done' : ''}`}>
-            <span className="icon">{a.icon ? <img src={`${a.icon}${a.icon.includes('?') ? '&' : '?'}w=96&h=96`} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+            <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
             <span className="text">
               <strong>{a.name}</strong>
               <span>{a.description}</span>
@@ -707,7 +708,7 @@ function GamesPanel({ consoleId, current, onLaunched }: { consoleId: string; cur
         <div className="games-panel">
           {games.slice(0, 12).map((g) => (
             <button key={g.titleId} className={`game-mini ${g.name === current ? 'current' : ''}`} disabled={!!busy} onClick={() => void open(g)} title={g.name === current ? `${g.name} (playing)` : `Open ${g.name}`}>
-              <span className="art">{g.image ? <img src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=160&h=160`} alt="" /> : g.name.slice(0, 1)}</span>
+              <span className="art">{g.image ? <img src={artUrl(g.image, 160)} alt="" /> : g.name.slice(0, 1)}</span>
               <span className="name">{busy === g.titleId ? 'Opening…' : g.name}</span>
             </button>
           ))}
@@ -818,12 +819,18 @@ function QualityPanel({ compare, setCompare }: { compare: boolean; setCompare: (
 const HERO_FOR: Record<string, 'hero-series-x' | 'hero-series-s' | null> = { tower: 'hero-series-x', compact: 'hero-series-s', classic: null }
 
 /** Full-bleed connecting screen: the console photo behind segmented progress. */
-function ConnectStage(p: { consoleType: string; consoleName: string; reconnecting: boolean; detail?: string; stepIndex: number; on: boolean; onCancel: () => void }) {
+function ConnectStage(p: { consoleType: string; consoleName: string; reconnecting: boolean; detail?: string; stepIndex: number; on: boolean; onCancel: () => void; game?: TitleInfo | null }) {
   const photo = useBrandAsset(HERO_FOR[consoleKind(p.consoleType)])
   const step = STEPS[Math.max(0, p.stepIndex)]
+  const art = p.game?.image ? artUrl(p.game.image, 480) : null
   return (
-    <div className="connect-stage">
-      {photo ? (
+    <div className={`connect-stage ${art ? 'with-game' : ''}`}>
+      {art ? (
+        <div className="game-stage" aria-hidden>
+          <img className="game-stage-blur" src={art} alt="" />
+          <img className="game-stage-cover" src={art} alt="" />
+        </div>
+      ) : photo ? (
         <img className="stage-media" src={photo} alt="" />
       ) : (
         <div className="stage-art">
@@ -834,8 +841,8 @@ function ConnectStage(p: { consoleType: string; consoleName: string; reconnectin
       )}
       <div className="stage-scrim" />
       <div className="connect-content">
-        <span className="status-line">{p.reconnecting ? 'Reconnecting' : 'Connecting'}</span>
-        <h1 className="stage-title">{p.consoleName}</h1>
+        <span className="status-line">{p.reconnecting ? 'Reconnecting' : p.game ? `Connecting to ${p.consoleName}` : 'Connecting'}</span>
+        <h1 className="stage-title">{p.game?.name ?? p.consoleName}</h1>
         <span className="stage-meta">{p.reconnecting ? p.detail : `${step?.label ?? 'Starting'}…`}</span>
         {!p.reconnecting && (
           <div className="connect-steps" aria-label={`Step ${p.stepIndex + 1} of ${STEPS.length}`}>

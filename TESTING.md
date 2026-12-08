@@ -13,6 +13,18 @@ Run with `npm test` (Vitest). Last run: **114 tests, 6 files, all passing** (202
 | `tests/services.test.ts` | **Integration against a mock Microsoft / Xbox Live / gssv backend**: device-code sign-in with `authorization_pending` polling, gamertag resolution, secure-store persistence, sign-out wipe; XBL3.0 header and gssv token exchange; console list merge (streaming + SmartGlass); full session flow (play → Provisioning ×2 → Provisioned → SDP with 204 polling → ICE → keepalive → DELETE); device-profile tiers; console-side failure codes; 401 → token refresh → retry; SmartGlass power envelope; title-history parsing (https, box art, ordering); capture file-name guard; capture names by game (diacritics, trademark symbols, non-Latin fallback, traversal, local time, collisions, mapping back to the game); Store product-ID extraction and the Shell launch command; window placement on changed monitors; friends presence ordering and gamerpic host allow-list; achievement summaries (secret text, ordering, Gamerscore); ES256 request-signing byte layout and verification; `netsh wlan` parsing |
 | `tests/ui-logic.test.ts` | Command-palette fuzzy matching, release-notes extraction for "What's new", the controller-menu hold trigger (fires once, never repeats while held, ignores taps), the weekly play summary (7-day window, partial sessions, most played game), the "Record that" replay buffer (staggered recorders always hold at least half a period, saving keeps the final chunk and keeps buffering) |
 
+### Visual and in-app checks (development builds only)
+
+`npx electron-vite build`, then run Electron with `NEXUS_USERDATA=<temp dir>` (never your real data), `NEXUS_CAPTURE=<output dir>` and `NEXUS_CAPTURE_ONLY=<flow>`; add `NEXUS_DEMO=1` for fictional account, consoles, games and friends. Flows:
+
+| Flow | What it checks |
+|---|---|
+| `demo` | Screenshots of every page, the command palette, the shortcuts sheet, Captures and the connecting screen |
+| `debugstream` | Starts a (demo) stream and writes `debug.json` with the stream area's size. **`contentRect` height must be the window height**: a 0 here is the blank full-screen stream bug fixed in 0.15.0 |
+| `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
+| `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |
+| `clip`, `copy`, `night`, `launch` | Real MP4 clip pipeline, clipboard image round trip, night-mode audio on a WebRTC loopback, taskbar launch action |
+
 `npm run typecheck` runs the TypeScript compiler over the whole project (strict mode).
 
 ## Automated visual and performance checks (development builds)

@@ -16,5 +16,5 @@ export async function playGame(s: Store, primary: ConsoleInfo | null, g: TitleIn
       ? { title: `Opening ${g.name}`, body: `${primary.name} is starting the game while the stream connects.`, tone: 'ok' }
       : { title: 'Starting Remote Play', body: `Open ${g.name} from your console once the stream starts.`, tone: 'info' }
   )
-  s.startStream(primary)
+  s.startStream(primary, g)
 }

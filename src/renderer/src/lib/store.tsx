@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getProfile } from '../../../shared/profiles'
-import type { AccountInfo, ConsoleInfo, HardwareInfo, NetworkProbeResult, SessionRecord, Settings, StreamProfile, UpdateStatus } from '../../../shared/types'
+import type { AccountInfo, ConsoleInfo, HardwareInfo, NetworkProbeResult, SessionRecord, Settings, StreamProfile, TitleInfo, UpdateStatus } from '../../../shared/types'
 import type { DeviceCodePrompt } from '../../../shared/ipc'
 import { nx } from './bridge'
 
@@ -31,6 +31,8 @@ interface Store {
   route: Route
   settingsSection: string
   streamTarget: ConsoleInfo | null
+  /** The game the stream was started for (from a game tile or search), shown while connecting. */
+  streamGame: TitleInfo | null
   deviceCode: DeviceCodePrompt | null
   fullscreen: boolean
   toasts: Toast[]
@@ -44,7 +46,7 @@ interface Store {
   refreshConsoles: (force?: boolean) => Promise<void>
   runProbe: (trace?: boolean) => Promise<NetworkProbeResult>
   refreshHistory: () => Promise<void>
-  startStream: (c: ConsoleInfo) => void
+  startStream: (c: ConsoleInfo, game?: TitleInfo | null) => void
   toast: (t: Omit<Toast, 'id'>) => void
   dismissToast: (id: number) => void
   setDeviceCode: (d: DeviceCodePrompt | null) => void
@@ -73,6 +75,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState<Route>('home')
   const [settingsSection, setSettingsSection] = useState('general')
   const [streamTarget, setStreamTarget] = useState<ConsoleInfo | null>(null)
+  const [streamGame, setStreamGame] = useState<TitleInfo | null>(null)
   const [deviceCode, setDeviceCode] = useState<DeviceCodePrompt | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -169,8 +172,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const startStream = useCallback(
-    (c: ConsoleInfo) => {
+    (c: ConsoleInfo, game: TitleInfo | null = null) => {
       setStreamTarget(c)
+      setStreamGame(game)
       setRoute('stream')
       void saveSettings((s) => ({ ...s, lastConsoleId: c.serverId }))
     },
@@ -195,6 +199,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       route,
       settingsSection,
       streamTarget,
+      streamGame,
       deviceCode,
       fullscreen,
       toasts,
@@ -212,7 +217,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dismissToast,
       setDeviceCode
     }
-  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
+  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, streamGame, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
 
   if (!value) return <div style={{ height: '100%', background: 'var(--bg-1)' }} />
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

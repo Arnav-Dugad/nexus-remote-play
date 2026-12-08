@@ -73,3 +73,9 @@ export function weekSummary(sessions: { startedAt: number; endedAt: number; summ
   const top = [...byTitle.entries()].sort((a, b) => b[1] - a[1])[0]
   return `${time} played this week${top ? ` · mostly ${top[0]}` : ''}`
 }
+
+/** Xbox image URL resized by the image service; other URLs (data:, blob:) are returned unchanged. */
+export function artUrl(url: string, size: number): string {
+  if (!/^https:/i.test(url)) return url
+  return `${url}${url.includes('?') ? '&' : '?'}w=${size}&h=${size}`
+}

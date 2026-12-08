@@ -6,7 +6,7 @@ import { SignInPanel } from '../components/SignIn'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
-import { weekSummary } from '../lib/text'
+import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
 function greeting(): string {
@@ -306,7 +306,7 @@ function FriendsRail() {
         {friends.slice(0, 24).map((f, i) => (
           <div key={f.xuid} className={`friend ${f.online ? 'online' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} title={`${f.gamertag}: ${f.status}`}>
             <span className="pic">
-              {f.picture ? <img src={`${f.picture}${f.picture.includes('?') ? '&' : '?'}w=128&h=128`} alt="" loading="lazy" /> : f.gamertag.slice(0, 1).toUpperCase()}
+              {f.picture ? <img src={artUrl(f.picture, 128)} alt="" loading="lazy" /> : f.gamertag.slice(0, 1).toUpperCase()}
               {f.online && <i className={`presence ${f.playing ? 'playing' : ''}`} />}
               {f.favorite && <Icon name="star" size={11} className="fav" />}
             </span>
@@ -351,8 +351,8 @@ function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
         {games.slice(0, 18).map((g, i) => (
           <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`} aria-label={`Play ${g.name}${g.lastPlayed ? `, last played ${fmt.ago(g.lastPlayed)}` : ''}${g.progress !== undefined ? `, ${g.progress}% of achievements` : ''}`}>
             <div className="art">
-              {i === 0 && g.image && <img className="backdrop" src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" aria-hidden />}
-              {g.image ? <img className="cover" src={`${g.image}${g.image.includes('?') ? '&' : '?'}w=336&h=336`} alt="" loading="lazy" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
+              {i === 0 && g.image && <img className="backdrop" src={artUrl(g.image, 336)} alt="" aria-hidden />}
+              {g.image ? <img className="cover" src={artUrl(g.image, 336)} alt="" loading="lazy" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
               {i === 0 && (
                 <span className="jump-label">
                   <small>Jump back in</small>

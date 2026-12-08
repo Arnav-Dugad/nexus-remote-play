@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 (2026-12-08)
+
+**Important fix**
+- **Streams in full screen could show a blank screen.** Since the 0.4 redesign, when a stream entered full screen (the default) the picture area collapsed to zero height, so the connecting screen and the video were invisible. Fixed; please update.
+
+**New**
+- Starting a game from Recently played or search now shows **that game's art** on the connecting screen, with the game's name and the console it's starting on.
+
 ## 0.14.0 (2026-12-08)
 
 **Record that**

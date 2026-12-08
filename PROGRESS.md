@@ -18,7 +18,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.12.0: audio night mode (verified on real WebRTC loopback audio), WCAG AA text contrast, game tile labels
 - [x] v0.13.0: captures named and filtered by game, local-time file names
 - [x] v0.14.0: Record that (rolling replay buffer, F6)
-- [ ] v0.15.0: further refinements
+- [x] v0.15.0: FIX blank full-screen stream (content in 0-height grid row since v0.4), game-aware connecting screen
+- [ ] v0.16.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

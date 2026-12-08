@@ -104,6 +104,36 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'debugstream') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(1500)
+    const info = await js(`(() => {
+      const c = document.querySelector('.content')
+      const r = c?.getBoundingClientRect()
+      const first = c?.firstElementChild
+      const fr = first?.getBoundingClientRect()
+      const stage = document.querySelector('.connect-stage')
+      return { contentRect: r && [r.x, r.y, r.width, r.height], contentStyle: c && getComputedStyle(c).cssText.length, children: c?.children.length, firstTag: first?.tagName, firstClass: first?.className, firstRect: fr && [fr.x, fr.y, fr.width, fr.height], html: c?.innerHTML.slice(0, 600), stage: !!stage, stageRect: stage && JSON.stringify(stage.getBoundingClientRect()), title: document.querySelector('.stage-title')?.textContent }
+    })()`)
+    fs.writeFileSync(path.join(outDir, 'debug.json'), JSON.stringify(info, null, 1))
+    await shot('dbg')
+    app.quit()
+    return
+  }
+  if (only === 'gameconnect') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await shot('gc-01-home')
+    await js(`document.querySelector('.game.jump')?.click()`)
+    await wait(1800)
+    await shot('gc-02-connecting')
+    app.quit()
+    return
+  }
   if (only === 'night') {
     // Loopback WebRTC audio through the night-mode graph; measures signal with and without the keep-alive element.
     const result = await js(`(async () => {
@@ -301,7 +331,7 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
   if (channels.titlesRecent) {
     ipcMain.removeHandler(channels.titlesRecent)
     const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
-    ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101 })) }))
+    ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101, image: i % 4 === 3 ? undefined : demoArt(i) })) }))
   }
   if (channels.friendsList) {
     ipcMain.removeHandler(channels.friendsList)
@@ -346,4 +376,23 @@ function seedDemoScreenshots(): void {
     const when = new Date(Date.now() - i * 86_400_000)
     fs.utimesSync(file, when, when)
   })
+}
+
+/** Abstract gradient "box art" for demo titles (data: URLs, so nothing is fetched). */
+function demoArt(i: number): string {
+  const size = 160
+  const hues = [[200, 60, 40], [40, 90, 200], [30, 150, 90], [170, 120, 30], [120, 40, 160], [20, 130, 150], [180, 50, 110], [90, 90, 90]]
+  const [r, g, b] = hues[i % hues.length]
+  const buf = Buffer.alloc(size * size * 4)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const o = (y * size + x) * 4
+      const t = (x + y) / (2 * size)
+      const ring = Math.abs(Math.hypot(x - size * 0.62, y - size * 0.38) - size * 0.22) < 6 ? 60 : 0
+      buf[o] = Math.min(255, Math.round(b * (1 - t) + 15 * t) + ring)
+      buf[o + 1] = Math.min(255, Math.round(g * (1 - t) + 15 * t) + ring)
+      buf[o + 2] = Math.min(255, Math.round(r * (1 - t) + 15 * t) + ring)
+      buf[o + 3] = 255
+    }
+  return nativeImage.createFromBitmap(buf, { width: size, height: size }).toDataURL()
 }
