@@ -155,6 +155,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiSounds: true,
   friendAlerts: 'favorites',
   keepRunning: false,
+  tips: { show: true, dismissed: [] },
   startWithWindows: false,
   replayBuffer: false,
   gameNetworkMode: true,
@@ -297,6 +298,10 @@ export function sanitizeSettings(raw: unknown): Settings {
     uiSounds: bool(r.uiSounds, d.uiSounds),
     friendAlerts: pick(r.friendAlerts, ['off', 'favorites', 'all'] as const, d.friendAlerts),
     keepRunning: bool(r.keepRunning, false),
+    tips: {
+      show: bool((r.tips as { show?: unknown } | undefined)?.show, true),
+      dismissed: Array.isArray((r.tips as { dismissed?: unknown } | undefined)?.dismissed) ? ((r.tips as { dismissed: unknown[] }).dismissed.filter((x) => typeof x === 'string' && x.length < 40) as string[]).slice(0, 50) : []
+    },
     startWithWindows: bool(r.keepRunning, false) && bool(r.startWithWindows, false),
     replayBuffer: bool(r.replayBuffer, false),
     gameNetworkMode: bool(r.gameNetworkMode, true),

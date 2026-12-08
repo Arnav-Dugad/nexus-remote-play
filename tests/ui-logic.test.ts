@@ -314,3 +314,13 @@ describe('What\'s new highlights', async () => {
     for (const s of notesSince(md, v, '0.30.0', 80).sections) expect(noteHighlights(s.notes).length, s.version).toBeGreaterThan(0)
   })
 })
+
+describe('tips', async () => {
+  const { TIPS, nextTip } = await import('../src/renderer/src/lib/tips')
+  it('shows tips in order, skipping dismissed ones, then none', () => {
+    expect(nextTip([])?.id).toBe(TIPS[0].id)
+    expect(nextTip([TIPS[0].id])?.id).toBe(TIPS[1].id)
+    expect(nextTip(TIPS.map((t) => t.id))).toBeNull()
+    expect(new Set(TIPS.map((t) => t.id)).size).toBe(TIPS.length)
+  })
+})

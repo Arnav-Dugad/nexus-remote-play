@@ -13,6 +13,7 @@ import { allProfiles } from '../../../shared/profiles'
 import { focusFriend } from '../lib/friends'
 import { renderSessionCard, saveCard } from '../lib/shareCard'
 import { recordPlaytime } from '../lib/playLog'
+import { nextTip } from '../lib/tips'
 import { clearBaselines, newUnlocks, sessionBaselines } from '../lib/sessionUnlocks'
 import { runningOn, streamingIssues, useFriends, useNowPlaying, useRecentTitles, useXboxStatus, XBOX_STATUS_PAGE } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
@@ -108,6 +109,7 @@ export function HomeScreen() {
 
       {account.signedIn && <RecentGames primary={primary} onLoaded={(g) => setLead(g[0] ?? null)} />}
       {account.signedIn && <FriendsRail />}
+      {account.signedIn && settings.tips.show && <TipCard />}
 
       <section>
         <h2 className="rail-title">
@@ -514,5 +516,38 @@ function XboxStatusBanner() {
         Xbox status
       </button>
     </div>
+  )
+}
+
+/** One tip at a time about features behind shortcuts or settings; "Next" dismisses it for good. */
+function TipCard() {
+  const s = useStore()
+  const tip = nextTip(s.settings.tips.dismissed)
+  if (!tip) return null
+  // Dismisses the tip that is current when the change is saved, so quick repeated clicks move on
+  // one tip each instead of dismissing the same one twice.
+  const dismiss = () =>
+    void s.saveSettings((x) => {
+      const cur = nextTip(x.tips.dismissed)
+      return cur ? { ...x, tips: { ...x.tips, dismissed: [...x.tips.dismissed, cur.id] } } : x
+    })
+  return (
+    <aside className="tip-card" aria-label="Tip">
+      <span className="tip-icon" aria-hidden>
+        <Icon name="sparkle" size={16} />
+      </span>
+      <span className="tip-text">{tip.text}</span>
+      {tip.action && (
+        <button className="btn sm secondary" onClick={() => (dismiss(), s.navigate(tip.action!.route, tip.action!.section ? { section: tip.action!.section } : undefined))}>
+          {tip.action.label}
+        </button>
+      )}
+      <button className="btn sm ghost" onClick={dismiss}>
+        Next tip
+      </button>
+      <button className="btn icon sm ghost" aria-label="Turn off tips" title="Turn off tips" onClick={() => void s.saveSettings((x) => ({ ...x, tips: { ...x.tips, show: false } }))}>
+        <Icon name="close" size={14} />
+      </button>
+    </aside>
   )
 }

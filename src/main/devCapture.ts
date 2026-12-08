@@ -853,6 +853,37 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'tips') {
+    // Home tips: next tip, an action that opens a page, and turning tips off.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}', tips: { show: true, dismissed: [] } }))`)
+    await js('location.reload()')
+    await wait(3000)
+    const tip = () => js(`document.querySelector('.tip-card .tip-text')?.textContent ?? null`)
+    const first = await tip()
+    await js(`document.querySelector('.tip-card')?.scrollIntoView({ block: 'center' })`)
+    await wait(400)
+    await shot('tips-01')
+    await clickText('.tip-card button', 'Next tip')
+    await wait(500)
+    const second = await tip()
+    await clickText('.tip-card button', 'Next tip')
+    await clickText('.tip-card button', 'Next tip')
+    await wait(500)
+    const fourth = await tip()
+    await clickText('.tip-card button', 'Settings')
+    await wait(800)
+    const openedSettings = await js(`!!document.querySelector('.settings-nav [aria-current="page"]') && document.querySelector('.settings-nav [aria-current="page"]').textContent`)
+    await clickText('.tab', 'Home')
+    await wait(800)
+    const afterAction = await tip()
+    await js(`document.querySelector('.tip-card [aria-label="Turn off tips"]')?.click()`)
+    await wait(500)
+    const gone = await js(`!document.querySelector('.tip-card')`)
+    const saved = await js(`window.nexus.settings.get().then((s) => s.tips)`)
+    fs.writeFileSync(path.join(outDir, 'tips.json'), JSON.stringify({ first, second, fourth, openedSettings, afterAction, gone, saved }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)

@@ -157,6 +157,8 @@ export interface Settings {
   uiSounds: boolean
   /** Windows notifications when friends come online or start a game (never during a stream). */
   friendAlerts: 'off' | 'favorites' | 'all'
+  /** Tips on Home: shown until dismissed; ids of the ones already seen. */
+  tips: { show: boolean; dismissed: string[] }
   /** Closing the window keeps the app running in the notification area (tray). */
   keepRunning: boolean
   /** Start (hidden, in the tray) when Windows starts. Needs keepRunning. */

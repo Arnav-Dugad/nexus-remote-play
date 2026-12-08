@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.64.0 (2026-12-08)
+
+- **Tips on Home**: one short tip at a time about features you might not have found yet (the mini player, search, typing with a controller, Record that and more). "Next tip" moves on, and the × turns tips off.
+
 ## 0.63.1 (2026-12-08)
 
 - While you stream, the app no longer checks your friends list in the background, so all of your connection goes to the game.
