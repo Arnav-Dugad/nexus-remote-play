@@ -685,6 +685,25 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       return { head, days, ui, api, same: JSON.stringify(ui) === JSON.stringify(api) }
     })()`)
     fs.writeFileSync(path.join(outDir, 'feed.json'), JSON.stringify(feed, null, 1))
+    // Easy wins on screen vs. an independent computation from the achievements service.
+    const easy = await js(`(async () => {
+      const ui = [...document.querySelectorAll('.easy-card strong')].map((e) => e.textContent)
+      const r = await window.nexus.titles.recent()
+      const games = r.ok ? r.value.filter((g) => g.achievements && g.achievements.earned > 0).slice(0, 6) : []
+      const all = []
+      for (const g of games) { const a = await window.nexus.titles.achievements(g.titleId); if (a.ok) all.push(...a.value.list.filter((x) => !x.unlocked && x.rarity !== undefined).map((x) => ({ ...x, t: g.titleId }))) }
+      all.sort((a, b) => b.rarity - a.rarity || b.gamerscore - a.gamerscore)
+      const per = {}, api = []
+      for (const x of all) { if ((per[x.t] ?? 0) >= 2) continue; per[x.t] = (per[x.t] ?? 0) + 1; api.push(x.name); if (api.length >= 6) break }
+      return { ui, api, same: JSON.stringify(ui) === JSON.stringify(api) }
+    })()`)
+    await js(`document.querySelector('.easy-card')?.click()`)
+    await wait(4000)
+    const easyOpened = await js(`({ title: document.querySelector('.game-hero-text h1')?.textContent ?? null, hunter: !!document.querySelector('.ach-hunter') })`)
+    await shot('real-easy-game')
+    fs.writeFileSync(path.join(outDir, 'easy.json'), JSON.stringify({ ...easy, easyOpened }, null, 1))
+    await js(`document.querySelector('.avatar-btn')?.click()`)
+    await wait(2500)
     const imgs = await js(`[...document.querySelectorAll('.page img')].map((i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.src.slice(0, 60) }))`)
     fs.writeFileSync(path.join(outDir, 'images.json'), JSON.stringify({ total: imgs.length, broken: imgs.filter((i: { ok: boolean }) => !i.ok) }, null, 1))
     await js('document.querySelector(".content").scrollTo(0, 820)')

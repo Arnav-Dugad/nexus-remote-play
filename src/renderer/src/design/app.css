@@ -4857,3 +4857,22 @@ html[data-reduced-motion='true'] .osk,
 html[data-reduced-motion='true'] .osk-caret {
   animation: none;
 }
+
+/* Profile: easy wins (locked achievements most players have) */
+.easy-card {
+  cursor: pointer;
+  transition:
+    transform var(--t-med) var(--ease),
+    background var(--t-fast, 120ms) ease;
+}
+.easy-card:hover {
+  background: #1d1d1d;
+  transform: translateY(-2px);
+}
+.easy-card .icon img {
+  filter: grayscale(1) brightness(0.7);
+}
+.easy-card .rarity {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-2);
+}

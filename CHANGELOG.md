@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.45.0 (2026-12-08)
+
+**Easy wins** (Profile)
+- The locked achievements in your recent games that most players already have: the quickest Gamerscore you can pick up. At most two per game, so there's variety. Select one to open that game's page and its full achievement list.
+
 ## 0.44.0 (2026-12-08)
 
 **Type with your controller**

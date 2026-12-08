@@ -166,3 +166,16 @@ describe('friend notifications', async () => {
     expect(friendChanges(before, after, 'favorites').map((a) => a.xuid)).toEqual(['2'])
   })
 })
+
+describe('easy wins', () => {
+  it('picks the most commonly unlocked locked achievements, at most two per game', async () => {
+    const { easyWins } = await import('../src/renderer/src/lib/achievements')
+    const a = (id: string, rarity: number | undefined, unlocked = false, gamerscore = 10) => ({ id, name: id, description: '', unlocked, rarity, gamerscore })
+    const games = [
+      { name: 'A', titleId: '1', list: [a('a1', 90), a('a2', 80), a('a3', 70), a('a4', 99, true)] },
+      { name: 'B', titleId: '2', list: [a('b1', 85), a('b2', undefined), a('b3', 85, false, 50)] }
+    ]
+    expect(easyWins(games, 6).map((x) => x.id)).toEqual(['a1', 'b3', 'b1', 'a2'])
+    expect(easyWins(games, 2).map((x) => x.game)).toEqual(['A', 'B'])
+  })
+})

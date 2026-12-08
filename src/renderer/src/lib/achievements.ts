@@ -82,3 +82,23 @@ export function recentUnlocks(all: GameUnlock[], now = Date.now(), limit = 12): 
   const inMonth = dated.filter((a) => a.unlockedAt! >= monthStart && a.unlockedAt! <= now)
   return { days, month: { count: inMonth.length, gamerscore: inMonth.reduce((n, a) => n + a.gamerscore, 0) } }
 }
+
+/**
+ * "Easy wins": locked achievements across several games that most players already have
+ * (highest rarity percentage first), at most `perGame` from any one game so the list stays varied.
+ */
+export function easyWins(games: { name: string; titleId: string; list: AchievementInfo[] }[], limit = 6, perGame = 2): GameUnlock[] {
+  const all = games
+    .flatMap((g) => g.list.filter((a) => !a.unlocked && a.rarity !== undefined).map((a) => ({ ...a, game: g.name, titleId: g.titleId })))
+    .sort((a, b) => b.rarity! - a.rarity! || b.gamerscore - a.gamerscore)
+  const used = new Map<string, number>()
+  const out: GameUnlock[] = []
+  for (const a of all) {
+    const n = used.get(a.titleId) ?? 0
+    if (n >= perGame) continue
+    used.set(a.titleId, n + 1)
+    out.push(a)
+    if (out.length >= limit) break
+  }
+  return out
+}

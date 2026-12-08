@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AchievementSummary, TitleInfo } from '../../../shared/types'
+import type { AchievementInfo, AchievementSummary, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { cachedAchievements, loadAchievements, useProfile, useRecentTitles } from '../lib/xbl'
 import { nx } from '../lib/bridge'
@@ -7,7 +7,8 @@ import { playGame } from '../lib/play'
 import { formatDuration, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
-import { formatRarity, recentUnlocks, unlockedAcross, type GameUnlock } from '../lib/achievements'
+import { easyWins, formatRarity, recentUnlocks, unlockedAcross, type GameUnlock } from '../lib/achievements'
+import { openGame } from '../lib/gameNav'
 
 /** Circular completion ring in the game's theme colour. */
 function Ring({ value, size = 46 }: { value: number; size?: number }) {
@@ -79,7 +80,7 @@ export function ProfileScreen() {
   const profile = useProfile(account.signedIn).data ?? null
   const recent = useRecentTitles(account.signedIn)
   const games = recent.data ?? (recent.loading ? null : [])
-  const [unlocked, setUnlocked] = useState<GameUnlock[] | null>(null)
+  const [lists, setLists] = useState<{ name: string; titleId: string; list: AchievementInfo[] }[] | null>(null)
   const stats = useMemo(() => playStats(history), [history])
   const primary = primaryConsole(consoles, settings)
 
@@ -88,15 +89,17 @@ export function ProfileScreen() {
   useEffect(() => {
     if (!recent.data) return
     const withAch = recent.data.filter((g) => g.achievements && g.achievements.earned > 0).slice(0, 6)
-    const build = (lists: (AchievementSummary | undefined)[]) => unlockedAcross(withAch.map((g, i) => ({ name: g.name, titleId: g.titleId, list: lists[i]?.list ?? [] })))
+    const build = (got: (AchievementSummary | undefined)[]) => withAch.map((g, i) => ({ name: g.name, titleId: g.titleId, list: got[i]?.list ?? [] }))
     const cached = withAch.map((g) => cachedAchievements(g.titleId))
-    if (cached.some(Boolean)) setUnlocked(build(cached))
+    if (cached.some(Boolean)) setLists(build(cached))
     let live = true
-    void Promise.all(withAch.map((g) => loadAchievements(g.titleId).catch(() => undefined))).then((lists) => live && setUnlocked(build(lists)))
+    void Promise.all(withAch.map((g) => loadAchievements(g.titleId).catch(() => undefined))).then((got) => live && setLists(build(got)))
     return () => {
       live = false
     }
   }, [recent.data])
+  const unlocked = useMemo<GameUnlock[] | null>(() => (lists ? unlockedAcross(lists) : null), [lists])
+  const easy = useMemo(() => (lists ? easyWins(lists) : []), [lists])
   const rare = useMemo(() => (unlocked ? unlocked.filter((a) => a.rarity !== undefined).sort((a, b) => (a.rarity ?? 100) - (b.rarity ?? 100)).slice(0, 8) : null), [unlocked])
   const timeline = useMemo(() => (unlocked ? recentUnlocks(unlocked) : null), [unlocked])
 
@@ -160,6 +163,40 @@ export function ProfileScreen() {
                 <Ring value={g.progress ?? 0} />
               </button>
             ))}
+          </div>
+        </section>
+      )}
+
+      {easy.length > 0 && (
+        <section>
+          <h2 className="rail-title">
+            Easy wins <span className="rail-count">locked achievements most players already have</span>
+          </h2>
+          <div className="rare-grid stagger">
+            {easy.map((a, i) => {
+              const g = recent.data?.find((t) => t.titleId === a.titleId)
+              return (
+                <button
+                  key={`${a.titleId}-${a.id}`}
+                  className="rare-card easy-card"
+                  style={{ ['--i' as string]: i }}
+                  onClick={() => openGame(s, { name: a.game, titleId: a.titleId, productId: g?.productId, image: g?.image })}
+                  title={`${a.description} (${a.game})`}
+                >
+                  <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" /> : <Icon name="trophy" size={20} />}</span>
+                  <span className="txt">
+                    <strong>{a.name}</strong>
+                    <span>
+                      {a.game}
+                      {a.gamerscore ? ` · ${a.gamerscore} G` : ''}
+                    </span>
+                  </span>
+                  <span className="rarity" title={`${formatRarity(a.rarity ?? 0)} of players have this`}>
+                    {formatRarity(a.rarity ?? 0)}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </section>
       )}
