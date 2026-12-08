@@ -32,10 +32,14 @@ Run with `npm test` (Vitest). Last run: **145 tests, 6 files, all passing** (202
 | `tilt` | Moves a real mouse across a game tile: it must tilt while hovered and reset afterwards (`tilt.json`); the `pad` flow shows the gliding focus outline |
 | `vpadjump` | Measures every on-screen button's position before, during and after each press (`moves` must be empty) and records what the loopback console received (`received` must be each button then 0) |
 | `realcheck` | **Read-only, real account.** Run with `NEXUS_USERDATA` pointing at a *copy* of the app's data folder (`Local State`, `credentials.bin`, `settings.json`, `sessions.json`). Compares each recent game's achievement numbers with the achievements service (mismatches must be 0), records playtime coverage and rarity, and checks Profile, Library, a game page and Home for broken images (all must be 0). Delete the copy afterwards |
+| `realhunter` | **Read-only, real account** (same data-copy rule). Records `firstTileMs` (time from page load to the first game tile; run twice to compare a cold start with a cached one), the now-playing card, and the achievement hunter on a real game page: *Easiest next* must be in falling rarity order, *Rarest unlocked* in rising order; broken images must be 0 |
+| `realfriends` | **Read-only, real account** (same data-copy rule). Opens Friends from the Home rail and every friend in turn: each must show games or the privacy message; opens a shared game's page (broken images must be 0) |
 | `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |
 | `clip`, `copy`, `night`, `launch` | Real MP4 clip pipeline, clipboard image round trip, night-mode audio on a WebRTC loopback, taskbar launch action |
+
+**Checking an Xbox Live answer before building on it.** `NEXUS_PROBE_IN=<probes.json> NEXUS_PROBE_OUT=<out.json> NEXUS_USERDATA=<data copy> npx electron .` (unpackaged builds only) runs read-only requests listed as `[{ "name", "url", "method"?, "contract"?, "body"?, "raw"? }]` and writes the *shape* of each answer (keys, types, URL hosts). `{xuid}` is the signed-in user; `{friend}` is a friend. Delete the output afterwards: answers about friends can contain personal details.
 
 `npm run typecheck` runs the TypeScript compiler over the whole project (strict mode).
 

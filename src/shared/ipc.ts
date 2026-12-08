@@ -1,5 +1,6 @@
 import type {
   AccountInfo,
+  NowPlaying,
   CaptureFile,
   AchievementSummary,
   BackupSummary,
@@ -103,9 +104,13 @@ export interface NexusApi {
   }
   friends: {
     list(force?: boolean): Promise<IpcResult<FriendInfo[]>>
+    /** A friend's recently played games with their achievement progress. */
+    games(xuid: string): Promise<IpcResult<TitleInfo[]>>
   }
   titles: {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
+    /** Games running on the user's consoles right now. */
+    nowPlaying(): Promise<IpcResult<NowPlaying[]>>
     lookup(titleId: string): Promise<IpcResult<TitleInfo | null>>
     achievements(titleId: string, force?: boolean): Promise<IpcResult<AchievementSummary>>
     /** The game's theme colour, taken from its box art. */
@@ -185,7 +190,9 @@ export const IPC = {
   netmodeBegin: 'netmode:begin',
   netmodeEnd: 'netmode:end',
   titlesRecent: 'titles:recent',
+  titlesNowPlaying: 'titles:nowPlaying',
   friendsList: 'friends:list',
+  friendsGames: 'friends:games',
   profileGet: 'profile:get',
   batteriesGet: 'controllers:batteries',
   backupExport: 'backup:export',

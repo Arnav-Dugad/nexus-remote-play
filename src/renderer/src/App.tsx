@@ -20,6 +20,7 @@ import { CapturesScreen } from './screens/Captures'
 import { ProfileScreen } from './screens/Profile'
 import { LibraryScreen } from './screens/Library'
 import { GameScreen } from './screens/Game'
+import { FriendsScreen } from './screens/Friends'
 import { HomeScreen } from './screens/Home'
 import { NetworkLab } from './screens/NetworkLab'
 import { Onboarding } from './screens/Onboarding'
@@ -241,6 +242,7 @@ export function App() {
         {route === 'profile' && <ProfileScreen />}
         {route === 'library' && <LibraryScreen />}
         {route === 'game' && <GameScreen />}
+        {route === 'friends' && <FriendsScreen />}
         {route === 'studio' && <QualityStudio />}
         {route === 'network' && <NetworkLab />}
         {route === 'settings' && <SettingsScreen />}

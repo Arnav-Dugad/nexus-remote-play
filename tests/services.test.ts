@@ -441,6 +441,8 @@ describe('store catalog and console library', async () => {
           DeveloperName: 'Playground Games',
           Images: [
             { ImagePurpose: 'Screenshot', Uri: '//store-images.s-microsoft.com/image/a', Width: 3840 },
+            // The same screenshot again for the other platform (as the real catalog lists it).
+            { ImagePurpose: 'Screenshot', Uri: '//store-images.s-microsoft.com/image/a', Width: 3840 },
             { ImagePurpose: 'SuperHeroArt', Uri: '//store-images.s-microsoft.com/image/b', Width: 3840 },
             { ImagePurpose: 'BoxArt', Uri: 'https://evil.example/x.png', Width: 1080 },
             { ImagePurpose: 'Poster', Uri: '//store-images.s-microsoft.com/image/c', Width: 720 }

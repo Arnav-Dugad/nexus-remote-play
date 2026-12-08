@@ -25,7 +25,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
   const clickText = (sel: string, text: string) =>
     js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim().includes(${JSON.stringify(text)})); el && el.click(); return !!el })()`)
 
-  await wait(1500)
+  if (only !== 'realhunter') await wait(1500)
   if (only === 'bench') {
     // GPU cost of the full enhancement chain at several output resolutions (1280x720 animated source).
     const results: Record<string, unknown> = {}
@@ -429,6 +429,62 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'realfriends') {
+    // Read-only, real account: Friends page and a friend's games compared with yours.
+    await wait(5000)
+    await js(`document.querySelector('.friend-rail .friend')?.click()`)
+    await wait(8000)
+    await shot('rf-friends')
+    const page = await js(`({ header: document.querySelector('.page-header p')?.textContent, rows: document.querySelectorAll('.friend-row').length, chips: [...document.querySelectorAll('.chip-row .chip')].map((c) => c.textContent), selected: document.querySelector('.friend-row.on strong')?.textContent ? 'yes' : 'no', hero: document.querySelector('.friend-facts')?.textContent ? 'facts' : 'none', games: document.querySelectorAll('.vs-row').length, shared: document.querySelectorAll('.vs-row.shared').length, common: document.querySelector('.friend-detail .row .muted')?.textContent ?? null, msg: document.querySelector('.friend-detail p.muted')?.textContent ? 'message' : null })`)
+    // Check each friend's games load (or show the privacy message) and nothing renders broken.
+    const per: unknown[] = []
+    const n = await js(`document.querySelectorAll('.friend-row').length`)
+    for (let i = 0; i < Math.min(n, 9); i++) {
+      await js(`document.querySelectorAll('.friend-row')[${i}].click()`)
+      await wait(3500)
+      per.push(await js(`({ games: document.querySelectorAll('.vs-row').length, shared: document.querySelectorAll('.vs-row.shared').length, bars: document.querySelectorAll('.vs-bar').length, msg: !!document.querySelector('.friend-detail p.muted') })`))
+    }
+    await shot('rf-friends-last')
+    await clickText('.chip-row .chip', 'Online')
+    await wait(500)
+    const onlineRows = await js(`document.querySelectorAll('.friend-row').length`)
+    await clickText('.chip-row .chip', 'All')
+    await js(`document.querySelector('.vs-row')?.click()`)
+    await wait(6000)
+    await shot('rf-game')
+    const game = await js(`document.querySelector('.game-hero-text h1')?.textContent ?? null`)
+    const broken = await js(`[...document.querySelectorAll('.page img')].filter((i) => i.complete && i.naturalWidth === 0).length`)
+    fs.writeFileSync(path.join(outDir, 'realfriends.json'), JSON.stringify({ page, per, onlineRows, game, brokenOnGame: broken }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'realhunter') {
+    // Read-only, real account: time to first game tile (cold vs cached start), now-playing card,
+    // achievement hunter ordering checked against the achievements service.
+    const firstTile = await js(`(async () => { for (let i = 0; i < 1500 && !document.querySelector('.game-rail .game img.cover, .game-rail .game .letter'); i++) await new Promise((r) => setTimeout(r, 20)); return Math.round(performance.now()) })()`)
+    await wait(6000)
+    await shot('rh-home')
+    const home = await js(`({ np: document.querySelector('.now-playing')?.innerText ?? null, play: document.querySelector('.stage .btn.primary')?.innerText, tiles: document.querySelectorAll('.game-rail .game').length, friends: document.querySelectorAll('.friend').length })`)
+    const opened = await js(`(() => { const b = [...document.querySelectorAll('.game-rail .game:not(.jump)')].find((x) => /% of achievements/.test(x.getAttribute('aria-label') || '')); b && b.click(); return b ? b.getAttribute('aria-label') : null })()`)
+    await wait(7000)
+    await js(`document.querySelector('.ach-hunter')?.scrollIntoView({ block: 'start' })`)
+    await wait(1500)
+    await shot('rh-game-hunter')
+    const ui = await js(`[...document.querySelectorAll('.ach-row')].map((r) => ({ name: r.querySelector('strong')?.textContent, rarity: r.querySelector('.ach-rarity')?.textContent ?? null, locked: r.classList.contains('locked') }))`)
+    const header = await js(`document.querySelector('.ach-hunter .rail-count')?.textContent ?? null`)
+    const side = await js(`[...document.querySelectorAll('.up-next li')].map((l) => l.innerText.split(String.fromCharCode(10)).join(' | '))`)
+    await clickText('.ach-filters .chip', 'Rarest unlocked')
+    await wait(800)
+    await shot('rh-game-rarest')
+    const rarest = await js(`[...document.querySelectorAll('.ach-row')].slice(0, 5).map((r) => r.querySelector('.ach-rarity')?.textContent ?? null)`)
+    await js(`(() => { const i = document.querySelector('.ach-hunter input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'the'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await wait(600)
+    const searched = await js(`[...document.querySelectorAll('.ach-row strong')].map((s) => s.textContent)`)
+    const imgs = await js(`(async () => { for (const i of document.querySelectorAll('.page img')) { i.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 80)) } await new Promise((r) => setTimeout(r, 2500)); return [...document.querySelectorAll('.page img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.src.slice(0, 80)) })()`)
+    fs.writeFileSync(path.join(outDir, 'realhunter.json'), JSON.stringify({ firstTileMs: firstTile, home, opened, header, side, ui, rarest, searched, brokenImages: imgs }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'realcheck') {
     // Read-only check against the signed-in account: compares what the Profile page shows with the
     // achievements service. Writes nothing to settings.
@@ -669,7 +725,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string; consolesInstalled?: string; storeProducts?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; titlesNowPlaying?: string; friendsList?: string; friendsGames?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string; consolesInstalled?: string; storeProducts?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -685,7 +741,7 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
     timeline
   })
   ipcMain.removeHandler(channels.authGet)
-  ipcMain.handle(channels.authGet, () => ({ signedIn: true, gamertag: 'DemoPlayer', method: 'xal' }))
+  ipcMain.handle(channels.authGet, () => ({ signedIn: true, gamertag: 'DemoPlayer', xuid: '2533274800000000', method: 'xal' }))
   ipcMain.removeHandler(channels.consolesList)
   ipcMain.handle(channels.consolesList, () => ({
     ok: true,
@@ -700,6 +756,10 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
     const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
     const titles = names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'], progress: i % 3 === 2 ? undefined : (i * 37 + 12) % 101, achievements: i % 3 === 2 ? undefined : { earned: Math.round((((i * 37 + 12) % 101) / 100) * 50), total: 50, gamerscore: Math.round((((i * 37 + 12) % 101) / 100) * 1000), maxGamerscore: 1000 }, image: i % 4 === 3 ? undefined : demoArt(i), productId: `9DEMO${String(i).padStart(7, '0')}` }))
     ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: titles }))
+    if (channels.titlesNowPlaying) {
+      ipcMain.removeHandler(channels.titlesNowPlaying)
+      ipcMain.handle(channels.titlesNowPlaying, () => ({ ok: true, value: process.env.NEXUS_DEMO_IDLE ? [] : [{ titleId: '1001', name: 'Sample Quest', detail: 'Chapter 3: The Lighthouse', family: 'series', since: now - 1_500_000 }] }))
+    }
     if (channels.titlesLookup) {
       ipcMain.removeHandler(channels.titlesLookup)
       ipcMain.handle(channels.titlesLookup, (_e, id: string) => ({ ok: true, value: titles.find((t) => t.titleId === String(id)) ?? null }))
@@ -721,10 +781,19 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
   }
   if (channels.friendsList) {
     ipcMain.removeHandler(channels.friendsList)
-    const f = (gamertag: string, online: boolean, status: string, playing?: string, favorite = false) => ({ xuid: String(9000 + gamertag.length), gamertag, online, favorite, status, playing })
+    let n = 0
+    const f = (gamertag: string, online: boolean, status: string, playing?: string, favorite = false) => ({ xuid: String(9000 + ++n), gamertag, online, favorite, status, playing, gamerscore: 1000 + n * 4321, friendsSince: now - n * 40 * 86_400_000 })
     ipcMain.handle(channels.friendsList, () => ({
       ok: true,
       value: [f('NovaPilot', true, 'Demo Racer', 'Demo Racer', true), f('QuietFalcon', true, 'Test Arena', 'Test Arena'), f('MapleKnight', true, 'Online'), f('Copperleaf', false, 'Last seen 2h ago: Xbox App'), f('SunnyByte', false, 'Last seen 1d ago')]
+    }))
+  }
+  if (channels.friendsGames) {
+    ipcMain.removeHandler(channels.friendsGames)
+    const names = ['Demo Racer', 'Test Arena', 'Sample Quest', 'Another Game']
+    ipcMain.handle(channels.friendsGames, (_e, xuid: string) => ({
+      ok: true,
+      value: names.map((name, i) => ({ titleId: String(name === 'Another Game' ? 7777 : [1000, 1002, 1001][i]), name, lastPlayed: now - i * 3 * 86_400_000, devices: ['XboxSeries'], image: i === 3 ? undefined : demoArt([0, 2, 1][i]), achievements: { earned: 10 + i * 7 + (Number(xuid) % 5), total: 50, gamerscore: 200 + i * 150, maxGamerscore: 1000 }, progress: 20 + i * 15 }))
     }))
   }
   if (channels.consolesInstalled) {

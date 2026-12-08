@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.37.0 (2026-12-08)
+
+**Starts instantly**
+- Your games, profile, friends and consoles appear immediately when the app opens, then refresh in the background. On this PC with a real account, the first game tile went from 4.9 seconds to 0.17 seconds.
+- Screens no longer ask Xbox Live for the same thing several times at once.
+
+**What's running on your Xbox**
+- Home shows the game running on your console right now, with what you're doing in it (the game's own status line, such as the mission you're on), and the Play button becomes **Resume**.
+
+**Achievement hunter** (on every game page)
+- All of a game's achievements, with **Easiest next** (the locked ones most players already have), **Most Gamerscore**, **Recently unlocked** and **Rarest unlocked**, plus search.
+- Rare and ultra-rare achievements are marked, and the side panel shows your four likeliest next unlocks.
+
+**Friends page**
+- Everyone on your friends list, with filters for online, playing and favourites, and search by gamertag or game.
+- Select a friend to see their Gamerscore, when you became friends, their recent games, and your progress next to theirs in the games you both play. Select a game to open its page.
+- "Last seen 1276d ago" now reads "Last seen 3y ago".
+
+**Fixes**
+- Game pages showed every Store screenshot twice.
+- Rarity percentages look the same everywhere, and a rare achievement no longer reads "10%".
+
 ## 0.36.0 (2026-12-08)
 
 **Profile numbers are now right** (checked game by game against Xbox Live)

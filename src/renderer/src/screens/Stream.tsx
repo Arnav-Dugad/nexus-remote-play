@@ -11,6 +11,7 @@ import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components
 import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
 import { autoTransport, nx, uiLog } from '../lib/bridge'
+import { useRecentTitles } from '../lib/xbl'
 import { useStore } from '../lib/store'
 import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
@@ -895,13 +896,9 @@ function LatencyPanel({ samples, refreshHz }: { samples: React.MutableRefObject<
 /** Recent games, opened on the console being streamed without leaving the stream. */
 function GamesPanel({ consoleId, current, onLaunched }: { consoleId: string; current: string | null; onLaunched: () => void }) {
   const { toast } = useStore()
-  const [games, setGames] = useState<TitleInfo[] | null>(null)
+  const recent = useRecentTitles()
+  const games = recent.data ? recent.data.filter((g) => g.productId) : recent.loading ? null : []
   const [busy, setBusy] = useState<string | null>(null)
-  useEffect(() => {
-    void nx()
-      .titles.recent()
-      .then((r) => setGames(r.ok ? r.value.filter((g) => g.productId) : []))
-  }, [])
   const open = async (g: TitleInfo) => {
     if (!g.productId) return
     setBusy(g.titleId)

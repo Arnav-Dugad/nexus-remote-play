@@ -298,6 +298,18 @@ export interface AchievementSummary {
   list: AchievementInfo[]
 }
 
+/** A game in the foreground on one of the user's consoles right now (Xbox Live presence). Never logged. */
+export interface NowPlaying {
+  titleId: string
+  name: string
+  /** The game's own status line ("Story Mission in Chapter 2"), when it reports one. */
+  detail?: string
+  /** Console family: Xbox Series X|S or Xbox One. */
+  family: 'series' | 'one'
+  /** When the presence last changed (ms). */
+  since?: number
+}
+
 /** A friend and what they are doing right now (peoplehub). Never logged or stored. */
 export interface FriendInfo {
   xuid: string
@@ -310,6 +322,10 @@ export interface FriendInfo {
   status: string
   /** Set when the friend is in a game. */
   playing?: string
+  /** Their Gamerscore, when Xbox Live shares it. */
+  gamerscore?: number
+  /** When you became friends (ms). */
+  friendsSince?: number
 }
 
 /** A screenshot or clip saved by the app. */

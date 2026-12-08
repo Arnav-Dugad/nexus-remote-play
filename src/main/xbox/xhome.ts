@@ -8,6 +8,7 @@ import type {
   AchievementSummary,
   PlayerProfile,
   FriendInfo,
+  NowPlaying,
   InstalledApp,
   TitleInfo,
   PowerCommand,
@@ -229,6 +230,43 @@ export class XHomeClient {
     const list = parseFriends(res.json?.people ?? [])
     this.friendCache = { at: Date.now(), list }
     log.info(`Friends: ${list.length} (${list.filter((f) => f.online).length} online)`)
+    return list
+  }
+
+  private playerTitleCache = new Map<string, { at: number; list: TitleInfo[] }>()
+
+  /**
+   * Another player's (a friend's) recently played games with achievement progress, on any device.
+   * What Xbox Live returns depends on their privacy settings. Cached for five minutes per player.
+   */
+  async playerTitles(xuid: string): Promise<TitleInfo[]> {
+    if (!/^\d{1,20}$/.test(xuid)) throw new Error('Invalid player')
+    const hit = this.playerTitleCache.get(xuid)
+    if (hit && Date.now() - hit.at < 300_000) return hit.list
+    const auth = await this.auth.webAuthorizationHeader()
+    const [res, progress] = await Promise.all([
+      request<{ titles?: RawTitle[] }>(`https://titlehub.xboxlive.com/users/xuid(${xuid})/titles/titlehistory/decoration/image,productId,achievement?maxItems=30`, {
+        headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US' }
+      }),
+      this.achievementProgress(xuid).catch(() => new Map<string, AchievementProgress>())
+    ])
+    const list = mergeTitleProgress(parseTitles(res.json?.titles ?? []), progress, new Map())
+    if (this.playerTitleCache.size > 30) this.playerTitleCache.clear()
+    this.playerTitleCache.set(xuid, { at: Date.now(), list })
+    return list
+  }
+
+  private presenceCache: { at: number; list: NowPlaying[] } | null = null
+
+  /** Games in the foreground on the user's consoles (their own presence). Cached for 20 seconds. */
+  async nowPlaying(): Promise<NowPlaying[]> {
+    if (this.presenceCache && Date.now() - this.presenceCache.at < 20_000) return this.presenceCache.list
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<unknown>('https://userpresence.xboxlive.com/users/me?level=all', {
+      headers: { Authorization: auth, 'x-xbl-contract-version': '3', 'Accept-Language': 'en-US' }
+    })
+    const list = parsePresence(res.json)
+    this.presenceCache = { at: Date.now(), list }
     return list
   }
 
@@ -534,6 +572,8 @@ interface RawPerson {
   presenceState?: string
   presenceText?: string
   presenceDetails?: { IsGame?: boolean; IsPrimary?: boolean; PresenceText?: string; RichPresenceText?: string; State?: string }[]
+  gamerScore?: string | number
+  friendedDateTimeUtc?: string
 }
 
 interface RawAchievement {
@@ -604,6 +644,52 @@ function safeGamerpic(u?: string): string | undefined {
   }
 }
 
+/** The console Home screen's title ID (always running in the background; not a game). */
+const HOME_TITLE_ID = '750323071'
+
+/**
+ * Foreground games on the user's consoles from their own presence (userpresence, contract 3).
+ * Only console devices (Scarlett = Series X|S, XboxOne/Durango = Xbox One); the Home screen,
+ * background apps and unnamed titles are skipped; one entry per title. Exported for tests.
+ */
+export function parsePresence(json: unknown): NowPlaying[] {
+  const devices = (json as { devices?: unknown })?.devices
+  if (!Array.isArray(devices)) return []
+  const out: NowPlaying[] = []
+  for (const d of devices as { type?: unknown; titles?: unknown }[]) {
+    const type = typeof d?.type === 'string' ? d.type : ''
+    const family = /^scarlett$/i.test(type) ? 'series' : /^(xboxone|durango)$/i.test(type) ? 'one' : null
+    if (!family || !Array.isArray(d.titles)) continue
+    for (const t of d.titles as { id?: unknown; name?: unknown; placement?: unknown; state?: unknown; lastModified?: unknown; activity?: { richPresence?: unknown } }[]) {
+      const id = typeof t?.id === 'string' || typeof t?.id === 'number' ? String(t.id) : ''
+      const name = typeof t?.name === 'string' ? t.name.trim() : ''
+      if (!/^\d{1,12}$/.test(id) || id === HOME_TITLE_ID || !name) continue
+      if (!/^(full|fill)$/i.test(String(t.placement ?? '')) || !/^active$/i.test(String(t.state ?? 'Active'))) continue
+      if (out.some((o) => o.titleId === id)) continue
+      const rich = typeof t.activity?.richPresence === 'string' ? t.activity.richPresence.trim().slice(0, 120) : ''
+      const since = typeof t.lastModified === 'string' ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(t.lastModified) ? t.lastModified : `${t.lastModified}Z`) : NaN
+      out.push({ titleId: id, name: name.slice(0, 120), ...(rich ? { detail: rich } : {}), family, ...(Number.isFinite(since) ? { since } : {}) })
+    }
+  }
+  return out
+}
+
+/**
+ * Xbox's "Last seen 1276d ago: Home" made readable ("Last seen 3y ago: Home"); a trailing empty
+ * app name ("Last seen 312d ago:") is dropped. Exported for tests.
+ */
+export function tidyStatus(text: string): string {
+  return text
+    .trim()
+    .replace(/(\d+)d ago/i, (m, d: string) => {
+      const days = Number(d)
+      if (days >= 365) return `${Math.floor(days / 365)}y ago`
+      if (days >= 60) return `${Math.floor(days / 30)}mo ago`
+      return m
+    })
+    .replace(/:\s*$/, '')
+}
+
 /** Normalises peoplehub friends: online first (players before idlers), then favourites, then by name. Exported for tests. */
 export function parseFriends(raw: RawPerson[]): FriendInfo[] {
   return raw
@@ -612,14 +698,20 @@ export function parseFriends(raw: RawPerson[]): FriendInfo[] {
       const online = /^online$/i.test(p.presenceState ?? '')
       const game = online ? p.presenceDetails?.find((d) => d.IsGame && /active/i.test(d.State ?? 'Active')) : undefined
       const playing = game?.PresenceText?.trim() || undefined
+      const gsNum = Number(p.gamerScore)
+      const gs = p.gamerScore !== undefined && p.gamerScore !== '' && Number.isFinite(gsNum) && gsNum >= 0 ? Math.round(gsNum) : undefined
+      const sinceMs = p.friendedDateTimeUtc ? Date.parse(p.friendedDateTimeUtc) : NaN
+      const since = Number.isFinite(sinceMs) && sinceMs > 0 ? sinceMs : undefined
       return {
         xuid: p.xuid as string,
         gamertag: String(p.modernGamertag ?? p.gamertag).slice(0, 32),
         picture: safeGamerpic(p.displayPicRaw),
         online,
         favorite: p.isFavorite === true,
-        status: (playing ?? p.presenceText ?? (online ? 'Online' : 'Offline')).slice(0, 80),
-        playing
+        status: tidyStatus(playing ?? p.presenceText ?? (online ? 'Online' : 'Offline')).slice(0, 80),
+        playing,
+        ...(gs !== undefined ? { gamerscore: gs } : {}),
+        ...(since !== undefined ? { friendsSince: since } : {})
       }
     })
     .sort((a, b) => Number(b.online) - Number(a.online) || Number(!!b.playing) - Number(!!a.playing) || Number(b.favorite) - Number(a.favorite) || a.gamertag.localeCompare(b.gamertag))

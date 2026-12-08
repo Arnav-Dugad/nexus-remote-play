@@ -44,7 +44,8 @@ const api: NexusApi = {
     installed: (id) => invoke(IPC.consolesInstalled, id)
   },
   friends: {
-    list: (force) => invoke(IPC.friendsList, force)
+    list: (force) => invoke(IPC.friendsList, force),
+    games: (xuid) => invoke(IPC.friendsGames, xuid)
   },
   profile: {
     get: (force) => invoke(IPC.profileGet, force)
@@ -67,6 +68,7 @@ const api: NexusApi = {
   },
   titles: {
     recent: (force) => invoke(IPC.titlesRecent, force),
+    nowPlaying: () => invoke(IPC.titlesNowPlaying),
     lookup: (id) => invoke(IPC.titlesLookup, id),
     achievements: (id, force) => invoke(IPC.titlesAchievements, id, force),
     color: (url) => invoke(IPC.titlesColor, url)

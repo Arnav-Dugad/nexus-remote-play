@@ -12,6 +12,7 @@ import { closeLog, log, logDir, logger, recentLogs } from './log'
 import { HistoryStore, SecureStore, SettingsStore } from './stores'
 import { Updater } from './updater'
 import { devCapture, installDemoData } from './devCapture'
+import { devProbe } from './devProbe'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -375,6 +376,10 @@ function registerIpc(): void {
 
   // Friends (presence of the user's own friends; never logged or stored)
   handle(IPC.friendsList, (force: unknown) => xhome.friends(!!force))
+  handle(IPC.friendsGames, (xuid: unknown) => {
+    if (!isStr(xuid, 20) || !/^\d+$/.test(xuid)) throw new Error('Invalid player')
+    return xhome.playerTitles(xuid)
+  })
   handle(IPC.profileGet, (force: unknown) => xhome.profile(!!force))
   let batteries: PadBattery[] = []
   raw(IPC.batteriesGet, () => batteries)
@@ -388,6 +393,10 @@ function registerIpc(): void {
     const xuid = auth.account().xuid
     if (!xuid) throw new AuthError('signed-out', 'Sign in to see your games.')
     return xhome.recentTitles(xuid, !!force)
+  })
+  handle(IPC.titlesNowPlaying, () => {
+    if (!auth.account().xuid) throw new AuthError('signed-out', 'Sign in to see what is playing.')
+    return xhome.nowPlaying()
   })
   raw(IPC.titlesColor, (url: unknown) => (isStr(url, 200_000) ? artColor(url).catch(() => null) : null))
   handle(IPC.titlesAchievements, (id: unknown, force: unknown) => {
@@ -538,8 +547,9 @@ app.whenReady().then(() => {
     if (!fs.existsSync(file)) return new Response(null, { status: 404 })
     return net.fetch(pathToFileURL(file).toString())
   })
+  if (!app.isPackaged && process.env.NEXUS_PROBE_IN) return void devProbe(auth)
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {

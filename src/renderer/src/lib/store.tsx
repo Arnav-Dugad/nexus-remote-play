@@ -5,6 +5,7 @@ import type { DeviceCodePrompt } from '../../../shared/ipc'
 import { nx } from './bridge'
 import { allProfiles } from '../../../shared/profiles'
 import { networkKey } from './network'
+import { peek, remember, setCacheScope } from './swr'
 
 /** Enough to open a game page: from recently played, the console library or search. */
 export interface GameRef {
@@ -16,7 +17,7 @@ export interface GameRef {
   image?: string
 }
 
-export type Route = 'home' | 'consoles' | 'controls' | 'captures' | 'profile' | 'library' | 'game' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
+export type Route = 'home' | 'consoles' | 'controls' | 'captures' | 'profile' | 'friends' | 'library' | 'game' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
 
 export interface Toast {
   id: number
@@ -113,6 +114,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void (async () => {
       const [s, a, u, h] = await Promise.all([nx().settings.get(), nx().auth.getAccount(), nx().updates.status(), nx().session.history()])
       setSettings(s)
+      setCacheScope(a.signedIn ? a.xuid : undefined)
       setAccount(a)
       setUpdate(u)
       setHistory(h)
@@ -124,7 +126,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const offs = [
       nx().settings.onChange(setSettings),
       nx().auth.onEvent((e) => {
-        if (e.account) setAccount(e.account)
+        if (e.account) {
+          setCacheScope(e.account.signedIn ? e.account.xuid : undefined)
+          setAccount(e.account)
+        }
         if (e.type === 'device-code' && e.deviceCode) setDeviceCode(e.deviceCode)
         if (e.type === 'status') setDeviceCode(null)
       }),
@@ -164,14 +169,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setConsolesError(null)
     }
     const r = await nx().consoles.list(force)
-    if (r.ok) setConsoles(r.value)
+    if (r.ok) {
+      setConsoles(r.value)
+      remember('consoles', r.value)
+    }
     else if (!silent) setConsolesError(r.error.message)
     if (!silent) setConsolesLoading(false)
   }, [])
 
   useEffect(() => {
-    if (account.signedIn) void refreshConsoles()
-    else setConsoles([])
+    if (account.signedIn) {
+      // Last known consoles draw at once (status shows as checking until the fresh answer).
+      const cached = peek<ConsoleInfo[]>('consoles')
+      if (cached?.length) setConsoles(cached)
+      void refreshConsoles()
+    } else setConsoles([])
   }, [account.signedIn, refreshConsoles])
 
   const runProbe = useCallback(async (trace = false) => {

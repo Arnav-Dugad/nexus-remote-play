@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AchievementInfo, PlayerProfile, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
+import { useProfile, useRecentTitles } from '../lib/xbl'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
 import { formatDuration, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
+import { formatRarity } from '../lib/achievements'
 
 /** Circular completion ring in the game's theme colour. */
 function Ring({ value, size = 46 }: { value: number; size?: number }) {
@@ -74,24 +76,17 @@ function DailyChart({ days }: { days: { date: string; label: string; ms: number 
 export function ProfileScreen() {
   const s = useStore()
   const { account, history, navigate, settings, consoles } = s
-  const [profile, setProfile] = useState<PlayerProfile | null>(null)
-  const [games, setGames] = useState<TitleInfo[] | null>(null)
+  const profile = useProfile(account.signedIn).data ?? null
+  const recent = useRecentTitles(account.signedIn)
+  const games = recent.data ?? (recent.loading ? null : [])
   const [rare, setRare] = useState<(AchievementInfo & { game: string })[] | null>(null)
   const stats = useMemo(() => playStats(history), [history])
   const primary = primaryConsole(consoles, settings)
 
-  useEffect(() => {
-    if (!account.signedIn) return
-    void nx().profile.get().then((r) => r.ok && setProfile(r.value))
-    void nx()
-      .titles.recent()
-      .then((r) => setGames(r.ok ? r.value : []))
-  }, [account.signedIn])
-
   // Rarest unlocked achievements across the six most recent games that have achievements.
   useEffect(() => {
-    if (!games) return
-    const withAch = games.filter((g) => g.achievements && g.achievements.earned > 0).slice(0, 6)
+    if (!recent.data) return
+    const withAch = recent.data.filter((g) => g.achievements && g.achievements.earned > 0).slice(0, 6)
     let live = true
     void Promise.all(withAch.map((g) => nx().titles.achievements(g.titleId).then((r) => (r.ok ? r.value.list.filter((a) => a.unlocked && a.rarity !== undefined).map((a) => ({ ...a, game: g.name })) : [])))).then((lists) => {
       if (live) setRare(lists.flat().sort((a, b) => (a.rarity ?? 100) - (b.rarity ?? 100)).slice(0, 8))
@@ -99,7 +94,7 @@ export function ProfileScreen() {
     return () => {
       live = false
     }
-  }, [games])
+  }, [recent.data])
 
   // Only games Xbox Live reports achievements for; sorted by how complete they are.
   const tracked = (games ?? []).filter((g) => g.achievements && g.achievements.maxGamerscore > 0).sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0))
@@ -184,8 +179,8 @@ export function ProfileScreen() {
                   <strong>{a.name}</strong>
                   <span>{a.game}</span>
                 </span>
-                <span className="rarity" title={`${a.rarity}% of players have this`}>
-                  {(a.rarity ?? 0) < 1 ? (a.rarity ?? 0).toFixed(1) : Math.round(a.rarity ?? 0)}%
+                <span className="rarity" title={`${formatRarity(a.rarity ?? 0)} of players have this`}>
+                  {formatRarity(a.rarity ?? 0)}
                 </span>
               </div>
             ))}

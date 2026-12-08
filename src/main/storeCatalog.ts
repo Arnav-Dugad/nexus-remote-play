@@ -65,11 +65,15 @@ export function parseProduct(p: RawProduct): GameDetails | null {
     titledHero: pick('TitledHeroArt', 'SuperHeroArt'),
     boxArt: pick('BoxArt', 'Poster', 'FeaturePromotionalSquareArt', 'Tile', 'Logo'),
     kind: /^game$/i.test(p.ProductKind ?? '') ? 'game' : p.ProductKind ? 'app' : undefined,
-    screenshots: imgs
-      .filter((i) => i.ImagePurpose === 'Screenshot')
-      .map((i) => https(i.Uri))
-      .filter((u): u is string => !!u)
-      .slice(0, 12)
+    // Each screenshot is listed once per platform (Desktop and Xbox) with the same address.
+    screenshots: [
+      ...new Set(
+        imgs
+          .filter((i) => i.ImagePurpose === 'Screenshot')
+          .map((i) => https(i.Uri))
+          .filter((u): u is string => !!u)
+      )
+    ].slice(0, 12)
   }
 }
 

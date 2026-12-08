@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allProfiles } from '../../../shared/profiles'
 import type { TitleInfo } from '../../../shared/types'
+import { useRecentTitles } from '../lib/xbl'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
 import { primaryConsole, useStore } from '../lib/store'
@@ -24,14 +25,8 @@ export function CommandPalette() {
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
-  const [games, setGames] = useState<TitleInfo[]>([])
-  // Recent games join the search once per opening (served from the 5-minute main-process cache).
-  useEffect(() => {
-    if (!paletteOpen || !s.account.signedIn) return
-    void nx()
-      .titles.recent()
-      .then((r) => r.ok && setGames(r.value))
-  }, [paletteOpen, s.account.signedIn])
+  // Recent games join the search (cached answer first, refreshed when the palette opens).
+  const games = useRecentTitles(paletteOpen && s.account.signedIn).data ?? []
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -80,6 +75,7 @@ export function CommandPalette() {
       ['library', 'Library', 'grid', 'installed games apps console storage'],
       ['captures', 'Captures', 'camera', 'screenshots clips videos gallery'],
       ['profile', 'Profile & stats', 'user', 'achievements gamerscore play time statistics me'],
+      ['friends', 'Friends', 'user', 'people online playing compare gamertag'],
       ['studio', 'Picture', 'sparkle', 'quality upscaling sharpening fsr'],
       ['network', 'Network', 'pulse', 'latency ping lab diagnostics'],
       ['settings', 'Settings', 'settings', 'preferences options']

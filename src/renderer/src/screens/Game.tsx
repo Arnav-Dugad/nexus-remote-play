@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AchievementSummary, FriendInfo, GameDetails, TitleInfo } from '../../../shared/types'
+import type { AchievementInfo, GameDetails } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
@@ -7,45 +7,40 @@ import { formatDuration, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
 import { withViewTransition } from '../lib/transition'
+import { useSwr } from '../lib/swr'
+import { useAchievements, useFriends, useRecentTitles } from '../lib/xbl'
+import { achievementView, formatRarity, rarityTier, type AchievementFilter } from '../lib/achievements'
 
 /** A game's own page: Store art and story, your progress, friends playing it, and Play. */
 export function GameScreen() {
   const s = useStore()
   const g = s.game
-  const [details, setDetails] = useState<GameDetails | null>(null)
-  const [title, setTitle] = useState<TitleInfo | null>(null)
-  const [ach, setAch] = useState<AchievementSummary | null>(null)
-  const [friends, setFriends] = useState<FriendInfo[]>([])
   const [slide, setSlide] = useState(0)
   const [shot, setShot] = useState<number | null>(null)
   const [more, setMore] = useState(false)
   const [accent, setAccent] = useState<string | null>(null)
+  const [achFilter, setAchFilter] = useState<AchievementFilter>('easiest')
+  const [achQuery, setAchQuery] = useState('')
+  const [achAll, setAchAll] = useState(false)
   const primary = primaryConsole(s.consoles, s.settings)
 
+  // Everything comes from the instant cache first and refreshes in the background.
+  // Recently played gives the title ID, Store ID and progress; the Store gives art and story.
+  const recent = useRecentTitles(!!g)
+  const title = useMemo(() => (g && recent.data?.find((x) => (g.titleId && x.titleId === g.titleId) || (g.productId && x.productId === g.productId))) || null, [g, recent.data])
+  const pid = g?.productId ?? title?.productId
+  const store = useSwr<Record<string, GameDetails>>(pid ? `store.${pid}` : null, () => nx().store.products([pid!]))
+  const details = (pid && store.data?.[pid]) || null
+  const tid = g?.titleId ?? title?.titleId
+  const ach = useAchievements(tid && (title?.achievements?.maxGamerscore ?? 1) > 0 ? tid : null).data ?? null
+  const allFriends = useFriends(!!g).data
+  const friends = useMemo(() => (g && allFriends ? allFriends.filter((f) => f.playing && f.playing.toLowerCase() === g.name.toLowerCase()) : []), [g, allFriends])
+
   useEffect(() => {
-    if (!g) return
-    let live = true
-    setDetails(null)
-    setAch(null)
     setSlide(0)
-    // Recently played gives the title ID, Store ID and progress; the Store gives art and story.
-    void nx()
-      .titles.recent()
-      .then((r) => {
-        if (!live || !r.ok) return
-        const t = r.value.find((x) => (g.titleId && x.titleId === g.titleId) || (g.productId && x.productId === g.productId)) ?? null
-        setTitle(t)
-        const pid = g.productId ?? t?.productId
-        if (pid) void nx().store.products([pid]).then((d) => live && d.ok && setDetails(d.value[pid] ?? null))
-        const tid = g.titleId ?? t?.titleId
-        if (tid && (t?.achievements?.maxGamerscore ?? 1) > 0) void nx().titles.achievements(tid).then((a) => live && a.ok && setAch(a.value))
-      })
-    void nx()
-      .friends.list()
-      .then((r) => live && r.ok && setFriends(r.value.filter((f) => f.playing && f.playing.toLowerCase() === g.name.toLowerCase())))
-    return () => {
-      live = false
-    }
+    setAchFilter('easiest')
+    setAchQuery('')
+    setAchAll(false)
   }, [g])
 
   // Hero slideshow: the key art, then each screenshot, cross-fading every seven seconds.
@@ -83,7 +78,10 @@ export function GameScreen() {
   // The full list (when Xbox Live has one for this game) gives exact counts; Xbox 360 games use the summary.
   const counts = ach && ach.total > 0 ? { earned: ach.earned, total: ach.total, gamerscore: ach.gamerscore, maxGamerscore: ach.maxGamerscore } : title?.achievements
   const progress = counts && counts.maxGamerscore > 0 ? Math.round((counts.gamerscore / counts.maxGamerscore) * 100) : title?.progress
-  const nextUp = ach?.list.filter((a) => !a.unlocked).slice(0, 5) ?? []
+  // The likeliest next unlocks: locked achievements most players already have.
+  const nextUp = ach ? achievementView(ach.list, 'easiest').slice(0, 4) : []
+  const achList = ach ? achievementView(ach.list, achFilter, achQuery) : []
+  const hasRarity = !!ach?.list.some((a) => a.rarity !== undefined)
   const year = details?.released ? new Date(details.released).getFullYear() : null
   const back = () =>
     withViewTransition(
@@ -193,6 +191,47 @@ export function GameScreen() {
               </div>
             </section>
           )}
+          {ach && ach.list.length > 0 && (
+            <section className="ach-hunter" aria-label="Achievements">
+              <div className="row between" style={{ alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+                <h2 className="rail-title" style={{ margin: 0 }}>
+                  Achievements <span className="rail-count">{ach.earned} of {ach.list.length} unlocked</span>
+                </h2>
+                <div className="lib-search">
+                  <Icon name="search" size={15} />
+                  <input className="input" placeholder="Search achievements" value={achQuery} onChange={(e) => setAchQuery(e.target.value)} aria-label="Search achievements" />
+                </div>
+              </div>
+              <div className="chip-row ach-filters" role="group" aria-label="Show">
+                {(
+                  [
+                    ['easiest', hasRarity ? 'Easiest next' : 'Locked first'],
+                    ['locked', 'Most Gamerscore'],
+                    ['unlocked', 'Recently unlocked'],
+                    ['rarest', 'Rarest unlocked']
+                  ] as [AchievementFilter, string][]
+                ).map(([k, label]) => (
+                  <button key={k} aria-pressed={achFilter === k} className={`chip ${achFilter === k ? 'on' : ''}`} onClick={() => { setAchFilter(k); setAchAll(false) }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {achList.length === 0 ? (
+                <p className="muted ach-empty">{achQuery ? `No achievements match "${achQuery}".` : achFilter === 'unlocked' || achFilter === 'rarest' ? 'No achievements unlocked yet.' : 'Every achievement is unlocked. Nice work!'}</p>
+              ) : (
+                <ul className="ach-list stagger">
+                  {(achAll ? achList : achList.slice(0, 12)).map((a, i) => (
+                    <AchievementRow key={a.id} a={a} i={i} />
+                  ))}
+                </ul>
+              )}
+              {!achAll && achList.length > 12 && (
+                <button className="btn ghost sm" onClick={() => setAchAll(true)}>
+                  Show all {achList.length}
+                </button>
+              )}
+            </section>
+          )}
           {!details && !g.productId && !title?.productId && <p className="muted">This game has no Store listing to show.</p>}
         </div>
 
@@ -216,7 +255,7 @@ export function GameScreen() {
               </div>
               {nextUp.length > 0 && (
                 <>
-                  <h4>Up next</h4>
+                  <h4>{hasRarity ? 'Easiest next' : 'Up next'}</h4>
                   <ul className="up-next">
                     {nextUp.map((a) => (
                       <li key={a.id}>
@@ -225,7 +264,10 @@ export function GameScreen() {
                           <strong>{a.name}</strong>
                           <span>{a.description}</span>
                         </span>
-                        {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
+                        <span className="up-next-end">
+                          {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
+                          {a.rarity !== undefined && <small>{formatRarity(a.rarity)} have it</small>}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -300,5 +342,28 @@ export function GameScreen() {
         </div>
       )}
     </div>
+  )
+}
+
+function AchievementRow({ a, i }: { a: AchievementInfo; i: number }) {
+  const tier = rarityTier(a.rarity)
+  return (
+    <li className={`ach-row ${a.unlocked ? 'unlocked' : 'locked'}`} style={{ ['--i' as string]: Math.min(i, 10) }}>
+      <span className="ach-icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+      <span className="ach-txt">
+        <strong>{a.name}</strong>
+        <span>{a.description}</span>
+      </span>
+      <span className="ach-end">
+        {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
+        {a.rarity !== undefined && (
+          <span className={`ach-rarity ${tier ?? ''}`} title={`${formatRarity(a.rarity)} of players have this`}>
+            {tier === 'ultra' ? 'Ultra rare · ' : tier === 'rare' ? 'Rare · ' : ''}
+            {formatRarity(a.rarity)}
+          </span>
+        )}
+        {a.unlocked && a.unlockedAt ? <small>{new Date(a.unlockedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</small> : null}
+      </span>
+    </li>
   )
 }

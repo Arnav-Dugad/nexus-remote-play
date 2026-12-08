@@ -10,6 +10,8 @@ import { playGame } from '../lib/play'
 import { gameKey, openGame } from '../lib/gameNav'
 import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
+import { focusFriend } from '../lib/friends'
+import { sameFamily, useFriends, useNowPlaying, useRecentTitles } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
@@ -37,7 +39,20 @@ export function HomeScreen() {
   const { account, settings, consoles, consolesLoading, consolesError, history, probe } = s
   const primary = primaryConsole(consoles, settings)
   const week = useMemo(() => weekSummary(history), [history])
-  const [lead, setLead] = useState<TitleInfo | null>(null)
+  const [recentLead, setLead] = useState<TitleInfo | null>(null)
+  // What is running on the console right now (its own presence), refreshed every 30 seconds.
+  const nowPlaying = useNowPlaying(account.signedIn).data
+  const recentTitles = useRecentTitles(account.signedIn).data
+  const running = useMemo<TitleInfo | null>(() => {
+    if (!primary || primary.powerState !== 'On') return null
+    const np = nowPlaying?.find((n) => sameFamily(primary.consoleType, n.family))
+    if (!np) return null
+    // With two consoles of the same family switched on, presence cannot say which one it is.
+    if (consoles.filter((x) => x.powerState === 'On' && sameFamily(x.consoleType, np.family)).length > 1) return null
+    const known = recentTitles?.find((t) => t.titleId === np.titleId)
+    return { ...(known ?? { titleId: np.titleId, name: np.name, devices: [] }), name: known?.name ?? np.name, detail: np.detail } as TitleInfo & { detail?: string }
+  }, [primary, consoles, nowPlaying, recentTitles])
+  const lead = running ?? recentLead
 
   useEffect(() => {
     if (account.signedIn && !probe && !s.probing) void s.runProbe(false)
@@ -67,7 +82,7 @@ export function HomeScreen() {
           </div>
         </section>
       ) : primary ? (
-        <Stage c={primary} />
+        <Stage c={primary} running={running} />
       ) : (
         <section className="stage">
           <StageMedia consoleType="XboxSeriesX" on={false} />
@@ -181,7 +196,7 @@ function Tile({ slot, icon, title, sub, to, i = 0 }: { slot: BrandSlot; icon: Ic
   )
 }
 
-function Stage({ c }: { c: ConsoleInfo }) {
+function Stage({ c, running }: { c: ConsoleInfo; running: (TitleInfo & { detail?: string }) | null }) {
   const s = useStore()
   const on = c.powerState === 'On'
   const p = powerLabel(c.powerState)
@@ -199,9 +214,21 @@ function Stage({ c }: { c: ConsoleInfo }) {
       <div className="stage-scrim" />
       <div className="stage-content">
         <span className="status-line">
-          <span className={`dot ${p.tone}`} />
-          {p.label}
+          <span className={`dot ${s.consolesLoading ? '' : p.tone}`} />
+          {s.consolesLoading ? 'Checking status…' : p.label}
         </span>
+        {running && (
+          <div className="now-playing" role="status">
+            <span className="np-art">{running.image ? <img src={artUrl(running.image, 160)} alt="" /> : running.name.slice(0, 1)}</span>
+            <span className="np-text">
+              <small>
+                <i className="np-live" aria-hidden /> Playing now on this Xbox
+              </small>
+              <strong>{running.name}</strong>
+              {running.detail && <span>{running.detail}</span>}
+            </span>
+          </div>
+        )}
         <h1 className="stage-title">{c.name}</h1>
         <p className="stage-meta">{meta}</p>
         {!c.remotePlayEnabled && (
@@ -210,8 +237,8 @@ function Stage({ c }: { c: ConsoleInfo }) {
           </p>
         )}
         <div className="row wrap" style={{ marginTop: 6 }}>
-          <button className="btn primary xl" disabled={!canStream} onClick={() => s.startStream(c)} autoFocus>
-            <Icon name="play" size={18} /> Play
+          <button className="btn primary xl" disabled={!canStream} onClick={() => s.startStream(c, running)} autoFocus title={running ? `Stream ${running.name} from ${c.name}` : undefined}>
+            <Icon name="play" size={18} /> {running ? 'Resume' : 'Play'}
           </button>
           {!on && c.wakeSupported && (
             <button className="btn secondary xl" onClick={() => void wake()}>
@@ -310,30 +337,32 @@ function SummarySheet() {
 /** The user's recently played console games (Xbox title history). Hidden when unavailable. */
 /** Who is online and what they are playing; refreshed every minute while Home is open. */
 function FriendsRail() {
-  const [friends, setFriends] = useState<FriendInfo[] | null>(null)
-  useEffect(() => {
-    let live = true
-    const load = (force: boolean) =>
-      void nx()
-        .friends.list(force)
-        .then((r) => live && setFriends(r.ok ? r.value : []))
-    load(false)
-    const t = setInterval(() => load(true), 60_000)
-    return () => {
-      live = false
-      clearInterval(t)
-    }
-  }, [])
+  const { navigate } = useStore()
+  const friends = useFriends(true, 60_000).data
   if (!friends?.length) return null
   const online = friends.filter((f) => f.online).length
   return (
     <section>
-      <h2 className="rail-title">
-        Friends <span className="rail-count">{online ? `${online} online` : 'nobody online'}</span>
-      </h2>
+      <div className="row between">
+        <h2 className="rail-title">
+          Friends <span className="rail-count">{online ? `${online} online` : 'nobody online'}</span>
+        </h2>
+        <button className="btn sm ghost" onClick={() => navigate('friends')}>
+          See all
+        </button>
+      </div>
       <div className="friend-rail stagger">
         {friends.slice(0, 24).map((f, i) => (
-          <div key={f.xuid} className={`friend ${f.online ? 'online' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} title={`${f.gamertag}: ${f.status}`}>
+          <button
+            key={f.xuid}
+            className={`friend ${f.online ? 'online' : ''}`}
+            style={{ ['--i' as string]: Math.min(i, 10) }}
+            title={`${f.gamertag}: ${f.status}`}
+            onClick={() => {
+              focusFriend(f.xuid)
+              navigate('friends')
+            }}
+          >
             <span className="pic">
               {f.picture ? <img src={artUrl(f.picture, 128)} alt="" loading="lazy" /> : f.gamertag.slice(0, 1).toUpperCase()}
               {f.online && <i className={`presence ${f.playing ? 'playing' : ''}`} />}
@@ -341,7 +370,7 @@ function FriendsRail() {
             </span>
             <strong>{f.gamertag}</strong>
             <span className={f.playing ? 'playing' : ''}>{f.status}</span>
-          </div>
+          </button>
         ))}
       </div>
     </section>
@@ -350,21 +379,11 @@ function FriendsRail() {
 
 function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoaded: (games: TitleInfo[]) => void }) {
   const s = useStore()
-  const [games, setGames] = useState<TitleInfo[] | null>(null)
+  const recent = useRecentTitles()
+  const games = recent.data ?? (recent.loading ? null : [])
   useEffect(() => {
-    let live = true
-    void nx()
-      .titles.recent()
-      .then((r) => {
-        if (!live) return
-        const list = r.ok ? r.value : []
-        setGames(list)
-        onLoaded(list)
-      })
-    return () => {
-      live = false
-    }
-  }, [])
+    if (recent.data) onLoaded(recent.data)
+  }, [recent.data])
   if (games === null)
     return (
       <section>
