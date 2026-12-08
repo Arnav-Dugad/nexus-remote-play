@@ -6,6 +6,8 @@ import { gameKey, openGame } from '../lib/gameNav'
 import { playGame } from '../lib/play'
 import { orderedConsoles, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
+import { useRecentTitles } from '../lib/xbl'
+import { formatDuration } from '../lib/stats'
 
 const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(b >= 1e11 ? 0 : 1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`)
 
@@ -21,7 +23,10 @@ export function LibraryScreen() {
   // Pictures for items without a Store listing (built-in apps), from their Xbox Live title.
   const [titleArt, setTitleArt] = useState<Record<string, string>>({})
   const [kind, setKind] = useState<'games' | 'apps'>('games')
-  const [sort, setSort] = useState<'recent' | 'name' | 'size'>('recent')
+  const [sort, setSort] = useState<'recent' | 'played' | 'progress' | 'name' | 'size'>('recent')
+  // Your progress and Xbox playtime, for installed games you've played recently.
+  const recent = useRecentTitles(s.account.signedIn).data
+  const mine = useMemo(() => new Map((recent ?? []).map((t) => [t.titleId, t])), [recent])
   const [query, setQuery] = useState('')
 
   useEffect(() => {
@@ -62,8 +67,10 @@ export function LibraryScreen() {
     const list = (apps ?? []).filter((a) => (kind === 'games' ? isGame(a) : !isGame(a)) && (!q || a.name.toLowerCase().includes(q)))
     if (sort === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name))
     if (sort === 'size') return [...list].sort((a, b) => b.sizeBytes - a.sizeBytes)
+    if (sort === 'played') return [...list].sort((a, b) => (mine.get(b.titleId)?.minutesPlayed ?? -1) - (mine.get(a.titleId)?.minutesPlayed ?? -1))
+    if (sort === 'progress') return [...list].sort((a, b) => (mine.get(b.titleId)?.progress ?? -1) - (mine.get(a.titleId)?.progress ?? -1))
     return list
-  }, [apps, kind, sort, query, art])
+  }, [apps, kind, sort, query, art, mine])
   const totals = useMemo(() => ({ games: (apps ?? []).filter(isGame).length, apps: (apps ?? []).filter((a) => !isGame(a)).length }), [apps, art])
   const st = target?.storage
 
@@ -114,6 +121,8 @@ export function LibraryScreen() {
           </div>
           <select className="select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
             <option value="recent">Recently played</option>
+            <option value="played">Most played</option>
+            <option value="progress">Achievement progress</option>
             <option value="name">Name</option>
             <option value="size">Size</option>
           </select>
@@ -143,6 +152,7 @@ export function LibraryScreen() {
             const d = a.productId ? art[a.productId] : undefined
             const img = d?.boxArt ?? titleArt[a.titleId]
             const ref = { name: d?.title ?? a.name, titleId: a.titleId, productId: a.productId, image: img }
+            const t = mine.get(a.titleId)
             return (
               <div key={a.titleId + a.name} className="lib-tile" style={{ ['--i' as string]: Math.min(i, 14) }}>
                 <button className="lib-open" onClick={(e) => openGame(s, ref, e.currentTarget.querySelector<HTMLElement>('.lib-art'))}>
@@ -150,6 +160,16 @@ export function LibraryScreen() {
                     {img ? <img src={artUrl(img, 360)} alt="" loading="lazy" /> : <span className="letter">{a.name.slice(0, 1)}</span>}
                   </span>
                   <strong>{a.name}</strong>
+                  {t && (t.progress !== undefined || (t.minutesPlayed ?? 0) > 0) && (
+                    <span className="lib-mine">
+                      {t.progress !== undefined && (
+                        <span className="lib-progress" aria-hidden>
+                          <i style={{ width: `${t.progress}%` }} />
+                        </span>
+                      )}
+                      {[t.progress !== undefined ? `${t.progress}%` : null, (t.minutesPlayed ?? 0) > 0 ? `${formatDuration(t.minutesPlayed! * 60_000)} played` : null].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                   <span className="muted">{[a.sizeBytes ? gb(a.sizeBytes) : null, a.lastActive ? `played ${new Date(a.lastActive).toLocaleDateString()}` : null].filter(Boolean).join(' · ')}</span>
                   <span className="sr-only">, open game page</span>
                 </button>

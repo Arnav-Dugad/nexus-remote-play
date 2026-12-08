@@ -727,7 +727,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await clickText('.tab', 'Library')
     await wait(10000)
     await shot('real-library')
-    const lib = await js(`({ chips: [...document.querySelectorAll('.lib-tools .chip')].map((c) => c.textContent), tiles: document.querySelectorAll('.lib-tile').length, letters: document.querySelectorAll('.lib-art .letter').length })`)
+    const lib = await js(`({ chips: [...document.querySelectorAll('.lib-tools .chip')].map((c) => c.textContent), tiles: document.querySelectorAll('.lib-tile').length, letters: document.querySelectorAll('.lib-art .letter').length, mine: [...document.querySelectorAll('.lib-tile')].filter((t) => t.querySelector('.lib-mine')).map((t) => t.querySelector('strong').textContent + ': ' + t.querySelector('.lib-mine').textContent) })`)
     const libBroken = await broken()
     await js(`document.querySelector('.lib-open')?.click()`)
     await wait(7000)

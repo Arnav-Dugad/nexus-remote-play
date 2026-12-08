@@ -4919,3 +4919,26 @@ html[data-reduced-motion='true'] .osk-caret {
   margin: 10px 0 0;
   font-size: 12.5px;
 }
+
+/* Library: your progress and playtime on each installed game */
+.lib-mine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.lib-progress {
+  width: 46px;
+  height: 4px;
+  flex: none;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.lib-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent-text);
+}

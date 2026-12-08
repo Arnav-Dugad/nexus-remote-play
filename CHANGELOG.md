@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.48.0 (2026-12-08)
+
+**Library**
+- Each installed game you've played recently shows your achievement progress and how long you've played it on Xbox.
+- Two new ways to sort: **Most played** and **Achievement progress**.
+
 ## 0.47.0 (2026-12-08)
 
 **What each game supports**
