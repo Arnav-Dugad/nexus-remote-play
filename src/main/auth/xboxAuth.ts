@@ -58,6 +58,10 @@ interface Credentials {
   sisu?: SisuToken
   gamertag?: string
   xuid?: string
+  /** The Xbox Live web token (valid for hours), kept so a restart needn't wait for a new one. */
+  web?: XToken
+  /** The streaming (gssv) token and its regions, kept for the same reason. */
+  gssv?: GssvToken
 }
 
 export interface GssvRegion {
@@ -113,6 +117,8 @@ export class XboxAuth {
   private creds: Credentials | null = null
   private key: SigningKey | null = null
   private webToken: XToken | null = null
+  private webInflight: Promise<XToken> | null = null
+  private gssvInflight: Promise<GssvToken> | null = null
   private gssvXsts: XToken | null = null
   private gssv: GssvToken | null = null
   private refreshing: Promise<void> | null = null
@@ -133,6 +139,9 @@ export class XboxAuth {
     this.loaded = true
     this.creds = this.store.load<Credentials>()
     if (this.creds?.version !== 1) this.creds = null
+    // A saved web token is reused while it has a comfortable margin left.
+    if (this.creds?.web?.Token && secondsLeft(this.creds.web.NotAfter) > 600) this.webToken = this.creds.web
+    if (this.creds?.gssv?.gsToken && this.creds.gssv.expiresAt - Date.now() > 600_000 && Array.isArray(this.creds.gssv.regions)) this.gssv = this.creds.gssv
     if (this.creds?.jwk) {
       try {
         this.key = importSigningKey(this.creds.jwk)
@@ -466,6 +475,7 @@ export class XboxAuth {
           c.user = { access_token: tok.json.access_token, refresh_token: tok.json.refresh_token ?? c.user.refresh_token, expires_at: Date.now() + tok.json.expires_in * 1000 }
         }
         this.webToken = null
+        c.web = undefined
         this.gssvXsts = null
         this.persist()
         log.info('Tokens refreshed')
@@ -529,9 +539,23 @@ export class XboxAuth {
 
   /** XSTS token for http://xboxlive.com (console list, power commands, profile). */
   async getWebToken(): Promise<XToken> {
+    this.ensureLoaded()
     if (this.webToken && secondsLeft(this.webToken.NotAfter) > 120) return this.webToken
-    this.webToken = await this.xsts('http://xboxlive.com')
-    return this.webToken
+    // Single-flight: everything that starts at once shares one request.
+    const owner = this.creds
+    this.webInflight ??= this.xsts('http://xboxlive.com')
+      .then((t) => {
+        // Signed out (or into another account) meanwhile: hand the token back, keep nothing.
+        if (!owner || this.creds !== owner) return t
+        this.webToken = t
+        owner.web = t
+        this.persist()
+        return t
+      })
+      .finally(() => {
+        this.webInflight = null
+      })
+    return this.webInflight
   }
 
   async webAuthorizationHeader(): Promise<string> {
@@ -542,7 +566,17 @@ export class XboxAuth {
 
   /** Streaming (gssv) token for the xHome offering, with its region list. */
   async getGssvToken(force = false): Promise<GssvToken> {
+    this.ensureLoaded()
     if (!force && this.gssv && this.gssv.expiresAt - Date.now() > 120_000) return this.gssv
+    if (!force && this.gssvInflight) return this.gssvInflight
+    const p = this.fetchGssvToken(force).finally(() => {
+      if (this.gssvInflight === p) this.gssvInflight = null
+    })
+    this.gssvInflight = p
+    return p
+  }
+
+  private async fetchGssvToken(force: boolean): Promise<GssvToken> {
     if (force || !this.gssvXsts || secondsLeft(this.gssvXsts.NotAfter) < 120) this.gssvXsts = await this.xsts('http://gssv.xboxlive.com/')
     const res = await request<{
       gsToken: string
@@ -561,6 +595,10 @@ export class XboxAuth {
       market: res.json.market
     }
     log.info(`Streaming token acquired (${this.gssv.regions.length} region(s))`)
+    if (this.creds) {
+      this.creds.gssv = this.gssv
+      this.persist()
+    }
     return this.gssv
   }
 
@@ -580,7 +618,22 @@ export class XboxAuth {
     return res.json.access_token
   }
 
+  /** Forgets the web token (memory and saved copy). Returns false if there was none to forget. */
+  invalidateWebToken(): boolean {
+    const had = !!this.webToken
+    this.webToken = null
+    if (this.creds?.web) {
+      this.creds.web = undefined
+      this.persist()
+    }
+    return had
+  }
+
   invalidateStreamingToken(): void {
     this.gssv = null
+    if (this.creds?.gssv) {
+      this.creds.gssv = undefined
+      this.persist()
+    }
   }
 }

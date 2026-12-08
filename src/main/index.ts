@@ -113,7 +113,15 @@ function describeSessionFailure(code: string, message: string): string {
 function handle<A extends unknown[], T>(channel: string, fn: (...args: A) => Promise<T> | T): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]): Promise<IpcResult<T>> => {
     try {
-      return { ok: true, value: await fn(...(args as A)) }
+      try {
+        return { ok: true, value: await fn(...(args as A)) }
+      } catch (e) {
+        // A saved Xbox Live web token that the service no longer accepts (password change,
+        // revoked sign-in): get a new one and try once more. A 401 means nothing was done.
+        if (!(e instanceof HttpError && e.status === 401 && isXboxWebHost(e.url) && auth.invalidateWebToken())) throw e
+        mlog.info(`${channel}: web token rejected; retrying with a new one`)
+        return { ok: true, value: await fn(...(args as A)) }
+      }
     } catch (e) {
       const err = toUserError(e)
       mlog.warn(`${channel} failed: ${err.code}`, e)
@@ -124,6 +132,16 @@ function handle<A extends unknown[], T>(channel: string, fn: (...args: A) => Pro
 
 function raw<A extends unknown[], T>(channel: string, fn: (...args: A) => Promise<T> | T): void {
   ipcMain.handle(channel, async (_e, ...args: unknown[]) => fn(...(args as A)))
+}
+
+/** Xbox Live services that use the web token (not the streaming service or sign-in hosts). */
+function isXboxWebHost(url: string): boolean {
+  try {
+    const h = new URL(url).hostname
+    return h.endsWith('.xboxlive.com') && !h.includes('gssv') && !h.endsWith('auth.xboxlive.com')
+  } catch {
+    return false
+  }
 }
 
 const isStr = (v: unknown, max = 4096): v is string => typeof v === 'string' && v.length <= max

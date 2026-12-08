@@ -52,6 +52,8 @@ export function App() {
     setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null)
   }, [])
   useLayoutEffect(measurePill, [route, immersive, fullscreen, settings?.uiScale, measurePill])
+  useEffect(() => void performance.mark('nx-first-commit'), [])
+  useLayoutEffect(() => void performance.mark('nx-layout'), [])
   useEffect(() => {
     window.addEventListener('resize', measurePill)
     void document.fonts?.ready.then(measurePill)

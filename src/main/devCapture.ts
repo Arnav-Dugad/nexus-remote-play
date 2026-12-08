@@ -458,6 +458,54 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'profile') {
+    // CPU profile of a page load (Chrome DevTools protocol): self time per function, top 30.
+    const dbg = win.webContents.debugger
+    dbg.attach('1.3')
+    await dbg.sendCommand('Profiler.enable')
+    await dbg.sendCommand('Profiler.setSamplingInterval', { interval: 100 })
+    // Cold start: no compiled-code or HTTP cache.
+    await win.webContents.session.clearCache()
+    await win.webContents.session.clearCodeCaches({})
+    await dbg.sendCommand('Network.enable')
+    await dbg.sendCommand('Network.setCacheDisabled', { cacheDisabled: true })
+    await dbg.sendCommand('Profiler.start')
+    await js('location.reload()')
+    await wait(2500)
+    const marks = await js(`(() => { const m = (n) => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? -1); return { eval: m('nx-eval'), layout: m('nx-layout'), commit: m('nx-first-commit'), fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? -1) } })()`)
+    const { profile } = (await dbg.sendCommand('Profiler.stop')) as { profile: { nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; hitCount?: number }[]; samples: number[]; timeDeltas: number[] } }
+    const self = new Map<number, number>()
+    profile.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (profile.timeDeltas[i] ?? 0)))
+    const byFn = new Map<string, number>()
+    for (const n of profile.nodes) {
+      const us = self.get(n.id) ?? 0
+      if (!us) continue
+      const k = `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').pop()}:${n.callFrame.lineNumber + 1}`
+      byFn.set(k, (byFn.get(k) ?? 0) + us)
+    }
+    const top = [...byFn].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, us]) => `${(us / 1000).toFixed(1)} ms  ${k}`)
+    fs.writeFileSync(path.join(outDir, 'profile.txt'), `${JSON.stringify(marks)}\n${top.join('\n')}`)
+    dbg.detach()
+    app.quit()
+    return
+  }
+  if (only === 'startup') {
+    // Renderer startup cost: bundle evaluation and first React commit, median of 7 reloads.
+    const first = await js(`(() => { const m = (n) => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? -1); return { eval: m('nx-eval'), layout: m('nx-layout'), paint: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? -1), commit: m('nx-first-commit'), sinceProcessStart: Math.round(performance.timeOrigin + (performance.getEntriesByName('nx-first-commit')[0]?.startTime ?? 0)) } })()`)
+    first.sinceProcessStart -= Math.round(Date.now() - process.uptime() * 1000)
+    const runs: { eval: number; commit: number; tile: number; dcl: number }[] = []
+    for (let i = 0; i < 8; i++) {
+      await js('location.reload()')
+      await wait(2500)
+      const r = await js(`(() => { const m = (n) => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? -1); const nav = performance.getEntriesByType('navigation')[0]; return { eval: m('nx-eval'), commit: m('nx-first-commit'), tile: -1, dcl: Math.round(nav?.domContentLoadedEventEnd ?? -1) } })()`)
+      if (i > 0) runs.push(r)
+    }
+    const med = (k: 'eval' | 'commit' | 'dcl') => runs.map((r) => r[k]).sort((a, b) => a - b)[Math.floor(runs.length / 2)]
+    const assets = fs.readdirSync(path.join(__dirname, '../renderer/assets')).map((f) => ({ f, kb: Math.round(fs.statSync(path.join(__dirname, '../renderer/assets', f)).size / 1024) }))
+    fs.writeFileSync(path.join(outDir, 'startup.json'), JSON.stringify({ first, median: { eval: med('eval'), commit: med('commit'), dcl: med('dcl') }, runs, assets }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'mini') {
     // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1. Mini player: window size/position, always on top,
     // video keeps playing, normal window restored (also from full screen and after disconnecting).

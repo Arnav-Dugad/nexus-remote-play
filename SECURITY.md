@@ -12,7 +12,7 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 
 ## Credential storage
 
-* Only what is needed to stay signed in is persisted: refresh token, the device signing key, the latest SISU token, gamertag and XUID.
+* Only what is needed to stay signed in is persisted: refresh token, the device signing key, the latest SISU token, gamertag and XUID, plus the current Xbox Live web token and streaming token (both short-lived; kept so a restart needn't fetch new ones, dropped on sign-out, refresh, or when a service rejects them).
 * Stored in `%APPDATA%\NEXUS\credentials.bin` (the data folder keeps the app's original name so data survives the rename), encrypted with Electron `safeStorage`, which uses **Windows DPAPI** bound to the current Windows user.
 * If OS encryption is unavailable, Arnav Xbox Streaming refuses to persist credentials instead of writing plain text.
 * Short-lived service tokens (XSTS, gssv) live only in main-process memory.

@@ -30,6 +30,19 @@ Enhanced presentation also adds roughly **one display refresh** of latency (≈6
 | Gamepad polling | 4 ms timer (≈ 250 Hz); measured live in Settings › Controller › Input tester | — |
 | Installer size | 122 MB (NSIS), 111 MB (portable) | — |
 
+### Time to real data after launch (real account, development build, 2026-12-08)
+
+Measured from the main-process log (`starting` → first successful response):
+
+| | Before 0.39.0 | 0.39.0 |
+|---|---|---|
+| Token requests to Xbox sign-in per launch | 6 (5 identical ones in parallel) | 0 (saved tokens still valid) |
+| Console found | 3.8–4.7 s | 1.4 s |
+| Recently played games from Xbox Live | 3.1–3.6 s | 1.6–2.7 s |
+| First game tile on screen | 4.9 s | 0.17 s (cached answer, refreshed in the background; since 0.37.0) |
+
+Renderer start (demo data, `startup` and `profile` capture flows): bundle evaluated about 40 ms after navigation, first React commit about 150 ms on a cold process launch and 25–50 ms on a reload; a reload with code and HTTP caches cleared paints in about 76 ms. Minifying the renderer bundle halved it (1.19 MB → 0.6 MB) but changed none of these numbers, so it stays unminified to keep log stack traces readable.
+
 ### Not yet measured (requires a real console)
 
 Decode time, client pipeline latency (receive → display), dropped frames, network RTT and multi-hour stability are measured **live** by the app (overlay and Network Lab) but have not been recorded in this document yet because no console was reachable during development. Fill in using the methodology below.

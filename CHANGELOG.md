@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.39.0 (2026-12-08)
+
+**Faster start**
+- The app used to ask Xbox's sign-in service for the same token five times at once every time it opened. It now asks once, and keeps the token (encrypted, like your sign-in) so the next start needn't ask at all.
+- Your console now appears about 1.4 seconds after opening the app instead of about 4 seconds, and your games arrive sooner too (measured with a real account).
+- If Xbox stops accepting a saved token (for example after a password change), the app gets a new one by itself instead of asking you to sign in again.
+
 ## 0.38.0 (2026-12-08)
 
 **Mini player**

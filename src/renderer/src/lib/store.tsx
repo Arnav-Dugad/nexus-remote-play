@@ -112,14 +112,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void (async () => {
-      const [s, a, u, h] = await Promise.all([nx().settings.get(), nx().auth.getAccount(), nx().updates.status(), nx().session.history()])
+      const [s, a, u, h, fs] = await Promise.all([nx().settings.get(), nx().auth.getAccount(), nx().updates.status(), nx().session.history(), nx().app.isFullscreen()])
       setSettings(s)
       setCacheScope(a.signedIn ? a.xuid : undefined)
       setAccount(a)
       setUpdate(u)
       setHistory(h)
       setRoute(s.onboardingComplete ? 'home' : 'onboarding')
-      setFullscreen(await nx().app.isFullscreen())
+      setFullscreen(fs)
       setReady(true)
       void nx().app.hardware().then(setHardware)
     })()

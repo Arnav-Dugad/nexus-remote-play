@@ -151,6 +151,29 @@ describe('authentication (device code flow against a mock Microsoft backend)', (
     expect(auth.account()).toMatchObject({ signedIn: true, gamertag: 'Saved' })
   })
 
+  it('shares one web token request between everything that starts at once', async () => {
+    const { auth } = await signedInAuth()
+    ;(auth as unknown as { webToken: null }).webToken = null
+    const before = calls.filter((c) => c.url.includes('xsts.auth.xboxlive.com')).length
+    const headers = await Promise.all([1, 2, 3, 4, 5].map(() => auth.webAuthorizationHeader()))
+    expect(new Set(headers)).toEqual(new Set(['XBL3.0 x=UHS;WEB']))
+    expect(calls.filter((c) => c.url.includes('xsts.auth.xboxlive.com')).length - before).toBe(1)
+  })
+
+  it('keeps the web token across a restart (in the secure store) and drops it when it is nearly expired', async () => {
+    const { auth, store } = await signedInAuth()
+    await auth.webAuthorizationHeader()
+    expect((store.peek() as { web?: { Token: string } }).web?.Token).toBe('WEB')
+    const restarted = new XboxAuth(store as never)
+    const before = calls.length
+    expect(await restarted.webAuthorizationHeader()).toBe('XBL3.0 x=UHS;WEB')
+    expect(calls.length).toBe(before) // no network at all
+    ;(store.peek() as { web: { NotAfter: string } }).web.NotAfter = new Date(Date.now() + 60_000).toISOString()
+    const again = new XboxAuth(store as never)
+    await again.webAuthorizationHeader()
+    expect(calls.length).toBeGreaterThan(before)
+  })
+
   it('signs out and wipes credentials', async () => {
     const { auth, store } = await signedInAuth()
     auth.signOut()
@@ -539,5 +562,29 @@ describe('store placeholder release dates', async () => {
   it('hides the year-9998 placeholder used for unannounced releases', () => {
     const d = parseProduct({ ProductId: '9NL3WWNZLZZN', LocalizedProperties: [{ ProductTitle: 'GTA VI' }], MarketProperties: [{ OriginalReleaseDate: '9998-12-30T00:00:00Z' }] })!
     expect(d.released).toBeUndefined()
+  })
+})
+
+describe('saved tokens', () => {
+  it('forgets a rejected web token so the next request gets a new one', async () => {
+    const { auth, store } = await signedInAuth()
+    await auth.webAuthorizationHeader()
+    expect(auth.invalidateWebToken()).toBe(true)
+    expect((store.peek() as { web?: unknown }).web).toBeUndefined()
+    expect(auth.invalidateWebToken()).toBe(false) // nothing left: the caller must not loop
+    const before = calls.filter((c) => c.url.includes('xsts.auth.xboxlive.com')).length
+    await auth.webAuthorizationHeader()
+    expect(calls.filter((c) => c.url.includes('xsts.auth.xboxlive.com')).length).toBe(before + 1)
+  })
+
+  it('keeps the streaming token across a restart', async () => {
+    const { auth, store } = await signedInAuth()
+    await auth.getGssvToken()
+    const restarted = new XboxAuth(store as never)
+    const before = calls.length
+    expect((await restarted.getGssvToken()).gsToken).toBe('GS')
+    expect(calls.length).toBe(before)
+    restarted.invalidateStreamingToken()
+    expect((store.peek() as { gssv?: unknown }).gssv).toBeUndefined()
   })
 })
