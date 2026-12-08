@@ -55,7 +55,10 @@ jobs:
           v=$(node -p "require('./package.json').version")
           assets=$(gh release view "v$v" --json assets --jq '[.assets[].name] | join(" ")')
           echo "Assets: $assets"
-          for f in latest.yml "NEXUS-Setup-$v.exe" "NEXUS-Portable-$v.exe"; do
-            [[ " $assets " == *" $f "* ]] || { echo "Missing asset $f"; exit 1; }
+          # Expected files come from the build output, so renaming the product cannot break this check.
+          installer=$(node -p "require('fs').readFileSync('release/latest.yml','utf8').match(/^path: (.+)$/m)[1]")
+          portable=$(cd release && ls *Portable*.exe | head -1)
+          for f in latest.yml "$installer" "$portable"; do
+            [[ -n "$f" && " $assets " == *" $f "* ]] || { echo "Missing asset $f"; exit 1; }
           done
           gh release edit "v$v" --draft=false --latest
