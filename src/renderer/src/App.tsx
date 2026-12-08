@@ -17,6 +17,8 @@ import { ConsolesScreen } from './screens/Consoles'
 import { ControlsScreen } from './screens/Controls'
 import { CapturesScreen } from './screens/Captures'
 import { ProfileScreen } from './screens/Profile'
+import { LibraryScreen } from './screens/Library'
+import { GameScreen } from './screens/Game'
 import { HomeScreen } from './screens/Home'
 import { NetworkLab } from './screens/NetworkLab'
 import { Onboarding } from './screens/Onboarding'
@@ -28,6 +30,7 @@ export const APP_NAME = 'Arnav Xbox Streaming'
 
 const NAV: { route: Route; label: string }[] = [
   { route: 'home', label: 'Home' },
+  { route: 'library', label: 'Library' },
   { route: 'consoles', label: 'Consoles' },
   { route: 'controls', label: 'Keyboard & mouse' },
   { route: 'captures', label: 'Captures' },
@@ -234,6 +237,8 @@ export function App() {
         {route === 'controls' && <ControlsScreen />}
         {route === 'captures' && <CapturesScreen />}
         {route === 'profile' && <ProfileScreen />}
+        {route === 'library' && <LibraryScreen />}
+        {route === 'game' && <GameScreen />}
         {route === 'studio' && <QualityStudio />}
         {route === 'network' && <NetworkLab />}
         {route === 'settings' && <SettingsScreen />}

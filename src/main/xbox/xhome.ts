@@ -8,6 +8,7 @@ import type {
   AchievementSummary,
   PlayerProfile,
   FriendInfo,
+  InstalledApp,
   TitleInfo,
   PowerCommand,
   ProvisionState,
@@ -301,6 +302,15 @@ export class XHomeClient {
     log.info(`Power command ${command} sent`)
   }
 
+  /** Games and apps installed on a console (SmartGlass), most recently used first. */
+  async installedApps(serverId: string): Promise<InstalledApp[]> {
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{ result?: RawInstalled[] }>(`https://xccs.xboxlive.com/lists/installedApps?deviceId=${encodeURIComponent(serverId)}`, { headers: this.smartglassHeaders(auth) })
+    const list = parseInstalled(res.json?.result ?? [])
+    log.info(`Installed on console: ${list.length} item(s)`)
+    return list
+  }
+
   /** Asks the console to open a game or app by its Store product ID (needs Remote features on the console). */
   async launchTitle(serverId: string, productId: string): Promise<void> {
     if (!STORE_ID.test(productId)) throw new Error('Invalid product ID')
@@ -572,6 +582,35 @@ export function parseFriends(raw: RawPerson[]): FriendInfo[] {
       }
     })
     .sort((a, b) => Number(b.online) - Number(a.online) || Number(!!b.playing) - Number(!!a.playing) || Number(b.favorite) - Number(a.favorite) || a.gamertag.localeCompare(b.gamertag))
+}
+
+interface RawInstalled {
+  name?: string
+  titleId?: number | string
+  oneStoreProductId?: string
+  isGame?: boolean
+  contentType?: string
+  sizeInBytes?: number
+  lastActiveTime?: string
+  parentId?: string | null
+}
+
+/** Normalises installed apps: real titles only (no add-ons), most recently used first. Exported for tests. */
+export function parseInstalled(raw: RawInstalled[]): InstalledApp[] {
+  return raw
+    .filter((a) => a && typeof a.name === 'string' && a.name.trim() && a.titleId !== undefined && !a.parentId && (a.contentType ?? 'Game') !== 'Dlc')
+    .map((a) => {
+      const last = a.lastActiveTime ? Date.parse(a.lastActiveTime) : NaN
+      return {
+        name: (a.name as string).slice(0, 140),
+        titleId: String(a.titleId),
+        productId: typeof a.oneStoreProductId === 'string' && /^[0-9A-Z]{12}$/.test(a.oneStoreProductId) ? a.oneStoreProductId : undefined,
+        isGame: a.isGame === true,
+        sizeBytes: typeof a.sizeInBytes === 'number' && a.sizeInBytes > 0 ? a.sizeInBytes : 0,
+        lastActive: Number.isFinite(last) && last > 0 ? last : undefined
+      }
+    })
+    .sort((a, b) => (b.lastActive ?? 0) - (a.lastActive ?? 0) || a.name.localeCompare(b.name))
 }
 
 const STORE_ID = /^[0-9A-Z]{12}$/

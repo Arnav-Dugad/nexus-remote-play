@@ -77,6 +77,7 @@ export function CommandPalette() {
       ['home', 'Home', 'home', 'start'],
       ['consoles', 'Consoles', 'console', 'xbox devices'],
       ['controls', 'Keyboard & mouse', 'keyboard', 'keys controls layout driving'],
+      ['library', 'Library', 'grid', 'installed games apps console storage'],
       ['captures', 'Captures', 'camera', 'screenshots clips videos gallery'],
       ['profile', 'Profile & stats', 'user', 'achievements gamerscore play time statistics me'],
       ['studio', 'Picture', 'sparkle', 'quality upscaling sharpening fsr'],

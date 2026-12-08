@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.32.0 (2026-12-08)
+
+**Your console's library**
+- New **Library** tab: every game and app installed on your Xbox, with Store art, sizes and when you last played. Search, sort by recently played, name or size, switch between Games and Apps, and see how full the console is. Press Play on a game to start it from here.
+
+**Game pages**
+- Select a game (in Library, or any game except "Jump back in" on Home) to open its page: big Store artwork that slowly cycles through the game's screenshots, the description, developer and release date, a screenshot gallery, **your progress** with the achievements most likely to come next, **friends playing it right now**, and how long you've streamed it.
+- Each page takes its colour from the game's art.
+
+**Smooth transitions**
+- The game's picture glides from the tile into the game page and back again. Reduce motion turns this off.
+
 ## 0.31.0 (2026-12-08)
 
 **On-screen controller**

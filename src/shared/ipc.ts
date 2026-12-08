@@ -4,6 +4,8 @@ import type {
   AchievementSummary,
   BackupSummary,
   FriendInfo,
+  GameDetails,
+  InstalledApp,
   PadBattery,
   PlayerProfile,
   TitleInfo,
@@ -73,10 +75,15 @@ export interface NexusApi {
     list(force?: boolean): Promise<IpcResult<ConsoleInfo[]>>
     power(serverId: string, command: PowerCommand): Promise<IpcResult<void>>
     launch(serverId: string, productId: string): Promise<IpcResult<void>>
+    installed(serverId: string): Promise<IpcResult<InstalledApp[]>>
   }
   controllers: {
     batteries(): Promise<PadBattery[]>
     onBatteries(cb: (list: PadBattery[]) => void): () => void
+  }
+  store: {
+    /** Public Store details for up to 60 product IDs, keyed by product ID. */
+    products(ids: string[]): Promise<IpcResult<Record<string, GameDetails>>>
   }
   backup: {
     /** Saves the whole setup to a file the user picks; returns its path, or null if cancelled. */
@@ -168,6 +175,8 @@ export const IPC = {
   consolesList: 'consoles:list',
   consolesPower: 'consoles:power',
   consolesLaunch: 'consoles:launch',
+  consolesInstalled: 'consoles:installed',
+  storeProducts: 'store:products',
   titlesRecent: 'titles:recent',
   friendsList: 'friends:list',
   profileGet: 'profile:get',

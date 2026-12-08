@@ -323,6 +323,30 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'library') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '9.9.9' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Library')
+    await wait(1200)
+    await shot('lib-01-library')
+    await js(`document.querySelector('.lib-open')?.click()`)
+    await wait(1500)
+    await shot('lib-02-game')
+    await js('document.querySelector(".content").scrollTo(0, 520)')
+    await shot('lib-03-game-scrolled')
+    await js('document.querySelector(".content").scrollTo(0, 0)')
+    await clickText('button', 'Back')
+    await wait(1000)
+    await shot('lib-04-back')
+    await clickText('.tab', 'Home')
+    await wait(800)
+    await js(`document.querySelectorAll('.game')[1]?.click()`)
+    await wait(1500)
+    await shot('lib-05-game-from-home')
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')
@@ -512,7 +536,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string; consolesInstalled?: string; storeProducts?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -570,6 +594,41 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
       value: [f('NovaPilot', true, 'Demo Racer', 'Demo Racer', true), f('QuietFalcon', true, 'Test Arena', 'Test Arena'), f('MapleKnight', true, 'Online'), f('Copperleaf', false, 'Last seen 2h ago: Xbox App'), f('SunnyByte', false, 'Last seen 1d ago')]
     }))
   }
+  if (channels.consolesInstalled) {
+    ipcMain.removeHandler(channels.consolesInstalled)
+    const games = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey', 'Imaginary Tactics', 'Model Football 26']
+    ipcMain.handle(channels.consolesInstalled, () => ({
+      ok: true,
+      value: [
+        ...games.map((name, i) => ({ name, titleId: String(1000 + i), productId: `9DEMO${String(i).padStart(7, '0')}`, isGame: true, sizeBytes: (12 + ((i * 37) % 90)) * 1e9, lastActive: i < 8 ? now - i * 86_400_000 : undefined })),
+        { name: 'Demo Video App', titleId: '2001', isGame: false, sizeBytes: 0.3e9 }
+      ]
+    }))
+  }
+  if (channels.storeProducts) {
+    ipcMain.removeHandler(channels.storeProducts)
+    ipcMain.handle(channels.storeProducts, (_e, ids: string[]) => {
+      const out: Record<string, unknown> = {}
+      for (const id of ids) {
+        const i = Number(id.slice(5))
+        if (!id.startsWith('9DEMO') || !Number.isFinite(i)) continue
+        out[id] = {
+          productId: id,
+          title: ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey', 'Imaginary Tactics', 'Model Football 26'][i] ?? 'Demo Game',
+          shortDescription: 'A fictional game used to preview this page. Nothing here is real.',
+          description: 'This is demo text for the game page. In the real app this comes from the public Microsoft Store listing: the story, the modes, what makes the game special.\n\nScreenshots, the developer and the release date also come from the Store.',
+          developer: 'Demo Studio',
+          publisher: 'Demo Publisher',
+          genre: ['Racing & flying', 'Adventure', 'Shooter', 'Racing & flying', 'Role playing', 'Fighting', 'Racing & flying', 'Adventure', 'Strategy', 'Sports'][i] ?? 'Action',
+          released: Date.UTC(2024, i % 12, 10),
+          hero: demoArt(i, 64),
+          boxArt: i % 4 === 3 ? undefined : demoArt(i),
+          screenshots: [0, 1, 2, 3].map((k) => demoArt(i + k * 3, 64))
+        }
+      }
+      return { ok: true, value: out }
+    })
+  }
   if (channels.profileGet) {
     ipcMain.removeHandler(channels.profileGet)
     ipcMain.handle(channels.profileGet, () => ({ ok: true, value: { gamertag: 'DemoPlayer', gamerscore: 24680 } }))
@@ -612,8 +671,7 @@ function seedDemoScreenshots(): void {
 }
 
 /** Abstract gradient "box art" for demo titles (data: URLs, so nothing is fetched). */
-function demoArt(i: number): string {
-  const size = 160
+function demoArt(i: number, size = 160): string {
   const hues = [[200, 60, 40], [40, 90, 200], [30, 150, 90], [170, 120, 30], [120, 40, 160], [20, 130, 150], [180, 50, 110], [90, 90, 90]]
   const [r, g, b] = hues[i % hues.length]
   const buf = Buffer.alloc(size * size * 4)

@@ -18,6 +18,7 @@ import { loadWindowState, trackWindowState } from './windowState'
 import { parseLaunchAction } from './launchAction'
 import { applyWindowsGpuPreference } from './gpuPreference'
 import { artColor } from './artColor'
+import { storeProducts } from './storeCatalog'
 import { watchBatteries, type PadBattery } from './battery'
 import { buildBackup, mergeImportedSettings, parseBackup, summarize, BRAND_FILE, type BackupFile } from './backup'
 
@@ -356,6 +357,14 @@ function registerIpc(): void {
     if (!isStr(id, 64) || !['WakeUp', 'TurnOff', 'Reboot'].includes(String(cmd))) throw new Error('Invalid power command')
     return xhome.power(id, cmd as PowerCommand)
   })
+  handle(IPC.consolesInstalled, (id: unknown) => {
+    if (!isStr(id, 64)) throw new Error('Invalid console')
+    return xhome.installedApps(id)
+  })
+  handle(IPC.storeProducts, (ids: unknown) => {
+    const list = Array.isArray(ids) ? ids.filter((x): x is string => isStr(x, 12)).slice(0, 60) : []
+    return storeProducts(list, 'US', settings.get().locale)
+  })
   handle(IPC.consolesLaunch, (id: unknown, productId: unknown) => {
     if (!isStr(id, 64) || !isStr(productId, 12)) throw new Error('Invalid launch command')
     return xhome.launchTitle(id, productId)
@@ -527,7 +536,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString())
   })
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {

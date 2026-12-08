@@ -215,6 +215,33 @@ export interface PadBattery {
   level: 0 | 1 | 2 | 3 | null
 }
 
+/** A game's public Store listing, for game pages and the library. */
+export interface GameDetails {
+  productId: string
+  title: string
+  shortDescription?: string
+  description?: string
+  developer?: string
+  publisher?: string
+  genre?: string
+  released?: number
+  /** Wide key art (HTTPS, Store image host). */
+  hero?: string
+  titledHero?: string
+  boxArt?: string
+  screenshots: string[]
+}
+
+/** A game or app installed on a console. */
+export interface InstalledApp {
+  name: string
+  titleId: string
+  productId?: string
+  isGame: boolean
+  sizeBytes: number
+  lastActive?: number
+}
+
 /** What a setup file contains, shown before importing it. */
 export interface BackupSummary {
   appVersion: string

@@ -40,13 +40,17 @@ const api: NexusApi = {
   consoles: {
     list: (force) => invoke(IPC.consolesList, force),
     power: (id, cmd) => invoke(IPC.consolesPower, id, cmd),
-    launch: (id, productId) => invoke(IPC.consolesLaunch, id, productId)
+    launch: (id, productId) => invoke(IPC.consolesLaunch, id, productId),
+    installed: (id) => invoke(IPC.consolesInstalled, id)
   },
   friends: {
     list: (force) => invoke(IPC.friendsList, force)
   },
   profile: {
     get: (force) => invoke(IPC.profileGet, force)
+  },
+  store: {
+    products: (ids) => invoke(IPC.storeProducts, ids)
   },
   backup: {
     export: (opts) => invoke(IPC.backupExport, opts),

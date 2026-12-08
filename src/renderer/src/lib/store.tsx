@@ -6,7 +6,17 @@ import { nx } from './bridge'
 import { allProfiles } from '../../../shared/profiles'
 import { networkKey } from './network'
 
-export type Route = 'home' | 'consoles' | 'controls' | 'captures' | 'profile' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
+/** Enough to open a game page: from recently played, the console library or search. */
+export interface GameRef {
+  name: string
+  /** The page to return to. */
+  from?: Route
+  titleId?: string
+  productId?: string
+  image?: string
+}
+
+export type Route = 'home' | 'consoles' | 'controls' | 'captures' | 'profile' | 'library' | 'game' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
 
 export interface Toast {
   id: number
@@ -35,6 +45,9 @@ interface Store {
   streamTarget: ConsoleInfo | null
   /** The game the stream was started for (from a game tile or search), shown while connecting. */
   streamGame: TitleInfo | null
+  /** The game whose page is open. */
+  game: GameRef | null
+  setGame: (g: GameRef | null) => void
   /** Private key of the current network ('ethernet' or a hashed Wi-Fi name), null when unknown. */
   netKey: string | null
   deviceCode: DeviceCodePrompt | null
@@ -80,6 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settingsSection, setSettingsSection] = useState('general')
   const [streamTarget, setStreamTarget] = useState<ConsoleInfo | null>(null)
   const [streamGame, setStreamGame] = useState<TitleInfo | null>(null)
+  const [game, setGame] = useState<GameRef | null>(null)
   const [deviceCode, setDeviceCode] = useState<DeviceCodePrompt | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -222,6 +236,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settingsSection,
       streamTarget,
       streamGame,
+      game,
+      setGame,
       netKey,
       deviceCode,
       fullscreen,
@@ -240,7 +256,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dismissToast,
       setDeviceCode
     }
-  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, streamGame, netKey, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
+  }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, streamGame, game, netKey, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
 
   if (!value) return <div style={{ height: '100%', background: 'var(--bg-1)' }} />
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

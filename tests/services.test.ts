@@ -427,3 +427,45 @@ describe('player profile', () => {
     expect(parseProfile([{ id: 'Gamerscore', value: 'lots' }])).toMatchObject({ gamerscore: 0, picture: undefined })
   })
 })
+
+describe('store catalog and console library', async () => {
+  const { parseProduct } = await import('../src/main/storeCatalog')
+  const { parseInstalled } = await import('../src/main/xbox/xhome')
+  it('reads a Store listing with HTTPS art from the Store image host only', () => {
+    const d = parseProduct({
+      ProductId: '9NKX70BBCDRN',
+      LocalizedProperties: [
+        {
+          ProductTitle: 'Forza Horizon 5 Standard Edition',
+          ShortDescription: 'Drive.',
+          DeveloperName: 'Playground Games',
+          Images: [
+            { ImagePurpose: 'Screenshot', Uri: '//store-images.s-microsoft.com/image/a', Width: 3840 },
+            { ImagePurpose: 'SuperHeroArt', Uri: '//store-images.s-microsoft.com/image/b', Width: 3840 },
+            { ImagePurpose: 'BoxArt', Uri: 'https://evil.example/x.png', Width: 1080 },
+            { ImagePurpose: 'Poster', Uri: '//store-images.s-microsoft.com/image/c', Width: 720 }
+          ]
+        }
+      ],
+      Properties: { Category: 'Racing & flying' },
+      MarketProperties: [{ OriginalReleaseDate: '2021-11-09T05:00:00Z' }]
+    })!
+    expect(d.title).toBe('Forza Horizon 5')
+    expect(d.hero).toBe('https://store-images.s-microsoft.com/image/b')
+    expect(d.boxArt).toBe('https://store-images.s-microsoft.com/image/c')
+    expect(d.screenshots).toEqual(['https://store-images.s-microsoft.com/image/a'])
+    expect(new Date(d.released!).getUTCFullYear()).toBe(2021)
+    expect(parseProduct({ ProductId: 'X' })).toBeNull()
+  })
+  it('lists installed games without add-ons, most recently used first', () => {
+    const list = parseInstalled([
+      { name: 'Old', titleId: 1, isGame: true, sizeInBytes: 5e9, lastActiveTime: '2026-01-01T00:00:00Z', oneStoreProductId: '9NKX70BBCDRN' },
+      { name: 'New', titleId: 2, isGame: true, sizeInBytes: 9e9, lastActiveTime: '2026-06-01T00:00:00Z', oneStoreProductId: 'bad' },
+      { name: 'Expansion', titleId: 3, isGame: true, contentType: 'Dlc', parentId: 'x' },
+      { name: '', titleId: 4 }
+    ])
+    expect(list.map((a) => a.name)).toEqual(['New', 'Old'])
+    expect(list[0].productId).toBeUndefined()
+    expect(list[1]).toMatchObject({ titleId: '1', productId: '9NKX70BBCDRN', sizeBytes: 5e9 })
+  })
+})

@@ -7,6 +7,7 @@ import { GameAmbience } from '../components/GameAmbience'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
+import { gameKey, openGame } from '../lib/gameNav'
 import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
 import { artUrl, weekSummary } from '../lib/text'
@@ -382,8 +383,8 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
       <h2 className="rail-title">Recently played</h2>
       <div className="game-rail stagger">
         {games.slice(0, 18).map((g, i) => (
-          <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={() => void play(g)} title={`Play ${g.name}`} aria-label={`Play ${g.name}${g.lastPlayed ? `, last played ${fmt.ago(g.lastPlayed)}` : ''}${g.progress !== undefined ? `, ${g.progress}% of achievements` : ''}`}>
-            <div className="art">
+          <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={(e) => (i === 0 ? void play(g) : openGame(s, { name: g.name, titleId: g.titleId, productId: g.productId, image: g.image }, e.currentTarget.querySelector<HTMLElement>('.art')))} title={i === 0 ? `Play ${g.name}` : `${g.name}: open game page`} aria-label={`${i === 0 ? "Play" : "Open"} ${g.name}${g.lastPlayed ? `, last played ${fmt.ago(g.lastPlayed)}` : ''}${g.progress !== undefined ? `, ${g.progress}% of achievements` : ''}`}>
+            <div className="art" data-game-art={gameKey(g)}>
               {i === 0 && g.image && <img className="backdrop" src={artUrl(g.image, 336)} alt="" aria-hidden />}
               {g.image ? <img className="cover" src={artUrl(g.image, 336)} alt="" loading="lazy" /> : <span className="letter">{g.name.slice(0, 1)}</span>}
               {i === 0 && (
