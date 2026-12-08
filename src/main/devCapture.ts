@@ -164,6 +164,44 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'streamui2') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', replayBuffer: true }))`)
+    await js('location.reload()')
+    await wait(2500)
+    // A fake controller: its buttons can be held from the page.
+    await js(`(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
+      const pad = { id: 'Fake Xbox Controller', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 }
+      navigator.getGamepads = () => [pad]
+      window.__hold = (ids, ms) => new Promise((r) => { ids.forEach((i) => (buttons[i].pressed = true)); setTimeout(() => { ids.forEach((i) => (buttons[i].pressed = false)); setTimeout(r, 120) }, ms) })
+    })()`)
+    await clickText('button', 'Play')
+    await wait(9000)
+    const key = (code: string, modifiers: ('control' | 'alt' | 'shift')[] = []) => win.webContents.sendInputEvent({ type: 'keyDown', keyCode: code, modifiers })
+    await key('F6')
+    await wait(2500)
+    await shot('s2-01-record-that')
+    await key('F7')
+    await wait(3000)
+    await key('F7')
+    await wait(2000)
+    await js(`window.__hold([4, 5, 8], 900)`)
+    await wait(400)
+    await shot('s2-02-pad-menu')
+    fs.writeFileSync(path.join(outDir, 'focus.json'), JSON.stringify(await js(`({ active: document.activeElement?.outerHTML.slice(0, 160), input: document.documentElement.dataset.input, hasFocus: document.hasFocus(), outline: document.activeElement ? getComputedStyle(document.activeElement).outlineStyle : null })`)))
+    await js(`window.__hold([1], 150)`)
+    await wait(600)
+    await key('F1')
+    await shot('s2-03-key-guide')
+    await key('F1')
+    const files = await js(`window.nexus.captures.list().then((l) => l.map((f) => ({ name: f.name, kind: f.kind, size: f.size, game: f.game })))`)
+    await key('Q', ['control', 'alt'])
+    await wait(2500)
+    await shot('s2-04-after-disconnect')
+    fs.writeFileSync(path.join(outDir, 'streamui2.json'), JSON.stringify({ files }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0 (2026-12-08)
+
+- **Fixed:** the stream toolbar lost keyboard and controller focus about once a second, so Tab and the controller menu could not move through its buttons. Focus now stays put.
+- **Quieter streams:** the Adaptive Engine adjusts silently. Its notes appear only when the statistics overlay is set to Detailed or Engineering, and they replace each other instead of piling up. Problems that need you (a resolution recommendation, no video) still show.
+- The controller menu's button hints sit in the top-right corner, clear of the toolbar at any window size.
+- Verified end to end on the loopback demo console: Record that (F6) saves a playable MP4 named after the game, F7 clips, the controller menu, the key guide and the session summary after disconnecting.
+
 ## 0.18.0 (2026-12-08)
 
 - During a stream, **notifications appear at the top** so they never cover the stream controls.

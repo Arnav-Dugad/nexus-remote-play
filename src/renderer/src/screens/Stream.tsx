@@ -50,6 +50,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [pads, setPads] = useState<ConnectedPad[]>([])
   const [dialog, setDialog] = useState<{ id: string; title: string; text: string; buttons: string[] } | null>(null)
   const [suggestion, setSuggestion] = useState<AdaptiveDecision | null>(null)
+  // Routine Adaptive Engine adjustments are silent unless the overlay is in a detailed mode.
+  const verboseAdaptive = useRef(false)
+  verboseAdaptive.current = settings.display.overlayLevel === 'detailed' || settings.display.overlayLevel === 'engineering'
   const [needsReconnect, setNeedsReconnect] = useState(false)
   const [mic, setMic] = useState(false)
   const [compare, setCompare] = useState(false)
@@ -121,7 +124,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       }),
       s.on('decision', (d) => {
         if (d.action === 'suggest-tier') setSuggestion(d)
-        else if (d.action !== 'keyframe' || d.explanation.startsWith('No new video')) toast({ title: `Adaptive Engine · ${d.action === 'recovered' ? 'Recovered' : d.action === 'detected' ? 'Condition detected' : 'Adjusted'}`, body: d.explanation, tone: d.action === 'recovered' ? 'ok' : 'info' })
+        else if (d.explanation.startsWith('No new video') || (verboseAdaptive.current && d.action !== 'keyframe')) toast({ title: `Adaptive Engine · ${d.action === 'recovered' ? 'Recovered' : d.action === 'detected' ? 'Condition detected' : 'Adjusted'}`, body: d.explanation, tone: d.action === 'recovered' ? 'ok' : 'info', key: 'adaptive' })
       })
     ]
     if (settings.display.startFullscreen) void nx().app.setFullscreen(true)
@@ -392,12 +395,6 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     setMic(on)
     log.info(`microphone ${on ? 'on' : 'off'}`)
   }
-
-  const TB = ({ icon, label, onClick, active, shortcut }: { icon: IconName; label: string; onClick: () => void; active?: boolean; shortcut?: string }) => (
-    <button className="btn icon ghost" aria-label={label} title={shortcut ? `${label} (${shortcut})` : label} onClick={onClick} style={{ color: active ? 'var(--accent)' : 'var(--text-1)' }} aria-pressed={active}>
-      <Icon name={icon} />
-    </button>
-  )
 
   return (
     <div
@@ -841,6 +838,15 @@ function QualityPanel({ compare, setCompare }: { compare: boolean; setCompare: (
 const HERO_FOR: Record<string, 'hero-series-x' | 'hero-series-s' | null> = { tower: 'hero-series-x', compact: 'hero-series-s', classic: null }
 
 /** Full-bleed connecting screen: the console photo behind segmented progress. */
+/** Stream toolbar button. Defined at module level so React keeps the same DOM node across renders (and focus with it). */
+function TB({ icon, label, onClick, active, shortcut }: { icon: IconName; label: string; onClick: () => void; active?: boolean; shortcut?: string }) {
+  return (
+    <button className="btn icon ghost" aria-label={label} title={shortcut ? `${label} (${shortcut})` : label} onClick={onClick} style={{ color: active ? 'var(--accent)' : 'var(--text-1)' }} aria-pressed={active}>
+      <Icon name={icon} />
+    </button>
+  )
+}
+
 function ErrorBackdrop({ consoleType }: { consoleType: string }) {
   const photo = useBrandAsset(HERO_FOR[consoleKind(consoleType)])
   return photo ? <img className="error-backdrop" src={photo} alt="" aria-hidden /> : null

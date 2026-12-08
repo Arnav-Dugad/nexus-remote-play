@@ -22,7 +22,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.16.0: plain-language reconnecting, error screen on console photo
 - [x] v0.17.0: screenshot flash + thumbnail card; full audit of Settings, onboarding and stream error/reconnect screens
 - [x] v0.18.0: loopback demo console for in-stream UI checks; stream toasts at top; honest codec label; switcher grid fix
-- [ ] v0.19.0: further refinements
+- [x] v0.19.0: FIX stream toolbar focus (component remounted every render); quiet Adaptive Engine; pad hint placement
+- [ ] v0.20.0: further refinements
 
 ## 2026-12-08: v0.3.1
 

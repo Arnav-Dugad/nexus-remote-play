@@ -2504,14 +2504,9 @@ html[data-reduced-motion='true'] .button-hints {
   background: transparent;
 }
 .pad-menu-hints {
-  left: 50%;
-  right: auto;
+  z-index: 32;
   top: 24px;
   bottom: auto;
-  transform: translateX(-50%);
-}
-.pad-menu-hints.show {
-  transform: translateX(-50%);
 }
 
 /* "Jump back in": the most recent game as a wide featured tile */
