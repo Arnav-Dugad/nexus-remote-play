@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ButtonBit, type XboxButton } from '../../../engine/protocol/inputPacket'
 import { Icon } from './Icon'
 
@@ -14,6 +14,40 @@ export function VirtualPad({ onChange, onClose }: { onChange: (mask: number) => 
     onChange(mask)
   }, [onChange])
   const root = useRef<HTMLDivElement>(null)
+  // Draggable: the pad can sit wherever it doesn't cover the game's own on-screen hints.
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('nx.vpadPos') ?? 'null') as { x: number; y: number } | null
+      return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null
+    } catch {
+      return null
+    }
+  })
+  const clamp = (x: number, y: number) => {
+    const el = root.current
+    const parent = el?.offsetParent as HTMLElement | null
+    const maxX = (parent?.clientWidth ?? window.innerWidth) - (el?.offsetWidth ?? 300) - 8
+    const maxY = (parent?.clientHeight ?? window.innerHeight) - (el?.offsetHeight ?? 220) - 8
+    return { x: Math.max(8, Math.min(maxX, x)), y: Math.max(8, Math.min(maxY, y)) }
+  }
+  const startDrag = (e: React.PointerEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const el = root.current
+    if (!el) return
+    const start = { px: e.clientX, py: e.clientY, x: el.offsetLeft, y: el.offsetTop }
+    const move = (ev: PointerEvent) => setPos(clamp(start.x + ev.clientX - start.px, start.y + ev.clientY - start.py))
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setPos((p) => {
+        if (p) localStorage.setItem('nx.vpadPos', JSON.stringify(p))
+        return p
+      })
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
   const release = useCallback(
     (pointerId?: number) => {
       if (pointerId === undefined) held.current.clear()
@@ -71,7 +105,10 @@ export function VirtualPad({ onChange, onClose }: { onChange: (mask: number) => 
   )
 
   return (
-    <div ref={root} className="vpad" role="group" aria-label="On-screen controller" onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={root} className="vpad" role="group" aria-label="On-screen controller" onMouseDown={(e) => e.stopPropagation()} style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}>
+      <div className="vp-grip" onPointerDown={startDrag} title="Drag to move" aria-hidden>
+        <span />
+      </div>
       <div className="vp-top">
         {btn('LeftShoulder', 'LB', 'pill', 'Left bumper')}
         {btn('View', <span className="vp-view" />, 'small', 'View')}

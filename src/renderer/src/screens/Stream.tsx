@@ -138,6 +138,13 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   // ----- on-screen controller -----
   const [vpad, setVpad] = useState(false)
   const onVirtual = useCallback((mask: number) => sessionRef.current?.input.setVirtualButtons(mask), [])
+  // The on-screen controller needs a free mouse: opening it releases capture until it closes.
+  useEffect(() => {
+    const input = session?.input
+    if (!input) return
+    input.setCaptureSuspended(vpad)
+    return () => input.setCaptureSuspended(false)
+  }, [vpad, session])
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
   const [layout, setLayout] = useState(settings.controller.kbmLayout)
@@ -607,7 +614,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       )}
 
       {/* Keyboard & mouse capture prompt */}
-      {streaming && kbm.active && !kbm.captured && !panel && !dialog && (
+      {streaming && kbm.active && !kbm.captured && !panel && !dialog && !vpad && (
         <button
           className={`kbm-prompt ${promptCompact ? 'compact' : ''}`}
           onClick={() => sessionRef.current?.input.captureMouse()}

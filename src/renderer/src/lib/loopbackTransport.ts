@@ -1,5 +1,6 @@
 import type { SignalingTransport } from '../../../engine/streamSession'
 import type { RemoteIceCandidate } from '../../../shared/types'
+import { decodeInputReport } from '../../../engine/protocol/inputPacket'
 
 /**
  * Development demo only (NEXUS_DEMO=1 in an unpackaged build): a "console" that lives in this page.
@@ -73,6 +74,21 @@ export function createLoopbackTransport(): SignalingTransport {
       const { video, audio } = scene()
       pc.ondatachannel = (e) => {
         const dc = e.channel
+        if (dc.label === 'input') {
+          // Like a console: read the controller reports, kept for development checks.
+          dc.binaryType = 'arraybuffer'
+          const seen: number[] = ((window as unknown as { __loopbackButtons: number[] }).__loopbackButtons = [])
+          dc.onmessage = (m) => {
+            try {
+              const r = decodeInputReport(m.data as ArrayBuffer)
+              const b = r.gamepads.find((g) => g.index === 0)?.buttons
+              if (b !== undefined && seen[seen.length - 1] !== b) seen.push(b)
+            } catch {
+              /* metadata-only report */
+            }
+          }
+          return
+        }
         if (dc.label !== 'message') return
         // Like a console: acknowledge the client's handshake, then report what is being played.
         dc.onmessage = (m) => {

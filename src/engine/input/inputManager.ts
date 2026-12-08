@@ -77,6 +77,13 @@ export class InputManager {
     this.stopAllRumble()
   }
 
+  private captureSuspended = false
+  /** While the on-screen controller is open the mouse stays free: clicks never capture it. */
+  setCaptureSuspended(on: boolean): void {
+    this.captureSuspended = on
+    if (on && this.isMouseCaptured()) document.exitPointerLock()
+  }
+
   private virtualButtons = 0
   /** Buttons held on the on-screen controller; merged into controller 1. */
   setVirtualButtons(mask: number): void {
@@ -337,6 +344,7 @@ export class InputManager {
   private onMouseDown = (e: MouseEvent) => {
     if (!this.isKbmActive()) return
     if (!this.isMouseCaptured()) {
+      if (this.captureSuspended) return
       // The first click only captures the mouse; it is not sent to the game.
       e.preventDefault()
       this.captureMouse()

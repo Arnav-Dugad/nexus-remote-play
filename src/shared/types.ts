@@ -239,6 +239,8 @@ export interface GameDetails {
   titledHero?: string
   boxArt?: string
   screenshots: string[]
+  /** The Store's own classification. */
+  kind?: 'game' | 'app'
 }
 
 /** A game or app installed on a console. */

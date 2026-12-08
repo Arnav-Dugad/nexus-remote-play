@@ -4053,3 +4053,27 @@ html[data-reduced-motion='true'] .focus-glider {
 .tilting::after {
   opacity: 1;
 }
+.vp-grip {
+  height: 14px;
+  margin: -8px -4px 6px;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.vp-grip:active {
+  cursor: grabbing;
+}
+.vp-grip span {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.vp-btn.down {
+  transform: scale(0.88);
+  background: #3a3a3a;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-text),
+    0 0 18px rgba(69, 210, 122, 0.45);
+}

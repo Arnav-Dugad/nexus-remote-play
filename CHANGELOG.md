@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.0 (2026-12-08)
+
+**On-screen controller fixes**
+- With keyboard & mouse on, a click on the stream used to capture and hide the mouse, so you couldn't reach the on-screen controller. Now opening the controller frees the mouse, and clicks on the stream won't capture it until you close the controller.
+- **Drag it anywhere** by the handle at the top, so it doesn't cover the game's own button hints. It remembers where you put it.
+- Pressed buttons now light up clearly, and every press and release was checked arriving at a console.
+
+**Library fixes**
+- Games are recognised correctly. They could all appear under Apps (for example "Games 0"); now the Store's own classification is used too.
+- Built-in apps like YouTube, Media Player and Movies & TV now show their pictures.
+- The console's placeholder "played" date for apps you've never opened (the same date on every app) is no longer shown.
+
 ## 0.34.0 (2026-12-08)
 
 **Feels like a console**

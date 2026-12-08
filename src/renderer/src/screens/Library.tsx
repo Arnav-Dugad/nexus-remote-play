@@ -18,6 +18,8 @@ export function LibraryScreen() {
   const [apps, setApps] = useState<InstalledApp[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [art, setArt] = useState<Record<string, GameDetails>>({})
+  // Pictures for items without a Store listing (built-in apps), from their Xbox Live title.
+  const [titleArt, setTitleArt] = useState<Record<string, string>>({})
   const [kind, setKind] = useState<'games' | 'apps'>('games')
   const [sort, setSort] = useState<'recent' | 'name' | 'size'>('recent')
   const [query, setQuery] = useState('')
@@ -34,21 +36,35 @@ export function LibraryScreen() {
         if (!r.ok) return setError(r.error.message)
         setApps(r.value)
         const ids = r.value.map((a) => a.productId).filter((x): x is string => !!x)
-        for (let i = 0; i < ids.length; i += 60) void nx().store.products(ids.slice(i, i + 60)).then((d) => live && d.ok && setArt((m) => ({ ...m, ...d.value })))
+        const batches: Promise<Record<string, GameDetails>>[] = []
+        for (let i = 0; i < ids.length; i += 60) batches.push(nx().store.products(ids.slice(i, i + 60)).then((d) => (d.ok ? d.value : {})))
+        void Promise.all(batches).then(async (parts) => {
+          const found: Record<string, GameDetails> = Object.assign({}, ...parts)
+          if (!live) return
+          setArt(found)
+          const missing = r.value.filter((a) => !(a.productId && found[a.productId]?.boxArt)).slice(0, 30)
+          for (const a of missing) {
+            const t = await nx().titles.lookup(a.titleId)
+            if (!live) return
+            if (t.ok && t.value?.image) setTitleArt((m) => ({ ...m, [a.titleId]: t.value!.image! }))
+          }
+        })
       })
     return () => {
       live = false
     }
   }, [target?.serverId])
 
+  // A game when the console says so, or when the Store lists it as a game.
+  const isGame = (a: InstalledApp) => a.isGame || (!!a.productId && art[a.productId]?.kind === 'game')
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = (apps ?? []).filter((a) => (kind === 'games' ? a.isGame : !a.isGame) && (!q || a.name.toLowerCase().includes(q)))
+    const list = (apps ?? []).filter((a) => (kind === 'games' ? isGame(a) : !isGame(a)) && (!q || a.name.toLowerCase().includes(q)))
     if (sort === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name))
     if (sort === 'size') return [...list].sort((a, b) => b.sizeBytes - a.sizeBytes)
     return list
-  }, [apps, kind, sort, query])
-  const totals = useMemo(() => ({ games: (apps ?? []).filter((a) => a.isGame).length, apps: (apps ?? []).filter((a) => !a.isGame).length }), [apps])
+  }, [apps, kind, sort, query, art])
+  const totals = useMemo(() => ({ games: (apps ?? []).filter(isGame).length, apps: (apps ?? []).filter((a) => !isGame(a)).length }), [apps, art])
   const st = target?.storage
 
   return (
@@ -125,7 +141,7 @@ export function LibraryScreen() {
         <div className="lib-grid stagger">
           {shown.map((a, i) => {
             const d = a.productId ? art[a.productId] : undefined
-            const img = d?.boxArt
+            const img = d?.boxArt ?? titleArt[a.titleId]
             const ref = { name: d?.title ?? a.name, titleId: a.titleId, productId: a.productId, image: img }
             return (
               <div key={a.titleId + a.name} className="lib-tile" style={{ ['--i' as string]: Math.min(i, 14) }}>
@@ -136,7 +152,7 @@ export function LibraryScreen() {
                   <strong>{a.name}</strong>
                   <span className="muted">{[a.sizeBytes ? gb(a.sizeBytes) : null, a.lastActive ? `played ${new Date(a.lastActive).toLocaleDateString()}` : null].filter(Boolean).join(' · ')}</span>
                 </button>
-                {a.isGame && a.productId && (
+                {isGame(a) && a.productId && (
                   <button className="lib-play" aria-label={`Play ${a.name}`} onClick={() => void playGame(s, target ?? null, { titleId: a.titleId, name: a.name, image: img, productId: a.productId, devices: [] })}>
                     <Icon name="play" size={16} />
                   </button>

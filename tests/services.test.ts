@@ -469,3 +469,25 @@ describe('store catalog and console library', async () => {
     expect(list[1]).toMatchObject({ titleId: '1', productId: '9NKX70BBCDRN', sizeBytes: 5e9 })
   })
 })
+
+describe('library classification (real-console report)', async () => {
+  const { parseInstalled } = await import('../src/main/xbox/xhome')
+  const { parseProduct } = await import('../src/main/storeCatalog')
+  it('treats content type Game as a game and hides the shared placeholder date', () => {
+    const d = '2019-12-13T10:00:00Z'
+    const list = parseInstalled([
+      { name: 'GTA', titleId: 1, contentType: 'Game', lastActiveTime: '2026-11-28T20:00:00Z' },
+      { name: 'YouTube', titleId: 2, contentType: 'App', lastActiveTime: d },
+      { name: 'Netflix', titleId: 3, contentType: 'App', lastActiveTime: d },
+      { name: 'Spotify', titleId: 4, contentType: 'App', lastActiveTime: d }
+    ])
+    expect(list[0]).toMatchObject({ name: 'GTA', isGame: true })
+    expect(list.filter((a) => !a.isGame).every((a) => a.lastActive === undefined)).toBe(true)
+  })
+  it('reads the Store kind and falls back to tile or logo art for apps', () => {
+    const app = parseProduct({ ProductId: '9WZDNCRF0083', ProductKind: 'Application', LocalizedProperties: [{ ProductTitle: 'Messenger', Images: [{ ImagePurpose: 'Logo', Uri: '//store-images.s-microsoft.com/image/logo' }] }] })!
+    expect(app.kind).toBe('app')
+    expect(app.boxArt).toBe('https://store-images.s-microsoft.com/image/logo')
+    expect(parseProduct({ ProductId: '9NKX70BBCDRN', ProductKind: 'Game', LocalizedProperties: [{ ProductTitle: 'X' }] })!.kind).toBe('game')
+  })
+})

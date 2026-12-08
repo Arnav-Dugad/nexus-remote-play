@@ -319,7 +319,21 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(r.x * zoom), y: Math.round(r.y * zoom), button: 'left', clickCount: 1 })
     await wait(200)
     const released = await js(`({ pressed: !!document.querySelector('.vp-btn.down'), locked: !!document.pointerLockElement })`)
-    fs.writeFileSync(path.join(outDir, 'vpad.json'), JSON.stringify({ held, released }))
+    // A click on the stream itself must not capture the mouse while the pad is open.
+    await win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(300 * zoom), y: Math.round(300 * zoom), button: 'left', clickCount: 1 })
+    await win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(300 * zoom), y: Math.round(300 * zoom), button: 'left', clickCount: 1 })
+    await wait(300)
+    const lockedAfterStreamClick = await js(`!!document.pointerLockElement`)
+    // Drag the grip 200 px left.
+    const g = await js(`(() => { const b = document.querySelector('.vp-grip').getBoundingClientRect(); const p = document.querySelector('.vpad').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, left: p.left } })()`)
+    await win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(g.x * zoom), y: Math.round(g.y * zoom), button: 'left', clickCount: 1 })
+    for (let k = 1; k <= 5; k++) await win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round((g.x - k * 40) * zoom), y: Math.round(g.y * zoom) })
+    await win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round((g.x - 200) * zoom), y: Math.round(g.y * zoom), button: 'left', clickCount: 1 })
+    await wait(300)
+    const leftAfter = await js(`document.querySelector('.vpad').getBoundingClientRect().left`)
+    await shot('vp-02-moved')
+    const consoleSaw = await js(`window.__loopbackButtons || null`)
+    fs.writeFileSync(path.join(outDir, 'vpad.json'), JSON.stringify({ held, released, consoleSaw, lockedAfterStreamClick, moved: Math.round(g.left - leftAfter) }))
     app.quit()
     return
   }

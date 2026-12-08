@@ -597,15 +597,19 @@ interface RawInstalled {
 
 /** Normalises installed apps: real titles only (no add-ons), most recently used first. Exported for tests. */
 export function parseInstalled(raw: RawInstalled[]): InstalledApp[] {
+  // The console reports one placeholder date for apps never opened since setup: a date shared by
+  // three or more entries is treated as unknown rather than shown as "played".
+  const seen = new Map<string, number>()
+  for (const a of raw) if (a?.lastActiveTime) seen.set(a.lastActiveTime.slice(0, 10), (seen.get(a.lastActiveTime.slice(0, 10)) ?? 0) + 1)
   return raw
     .filter((a) => a && typeof a.name === 'string' && a.name.trim() && a.titleId !== undefined && !a.parentId && (a.contentType ?? 'Game') !== 'Dlc')
     .map((a) => {
-      const last = a.lastActiveTime ? Date.parse(a.lastActiveTime) : NaN
+      const last = a.lastActiveTime && (seen.get(a.lastActiveTime.slice(0, 10)) ?? 0) < 3 ? Date.parse(a.lastActiveTime) : NaN
       return {
         name: (a.name as string).slice(0, 140),
         titleId: String(a.titleId),
         productId: typeof a.oneStoreProductId === 'string' && /^[0-9A-Z]{12}$/.test(a.oneStoreProductId) ? a.oneStoreProductId : undefined,
-        isGame: a.isGame === true,
+        isGame: a.isGame === true || /^game$/i.test(a.contentType ?? ''),
         sizeBytes: typeof a.sizeInBytes === 'number' && a.sizeInBytes > 0 ? a.sizeInBytes : 0,
         lastActive: Number.isFinite(last) && last > 0 ? last : undefined
       }

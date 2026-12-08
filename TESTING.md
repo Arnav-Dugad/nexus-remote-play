@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **138 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **140 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -26,7 +26,7 @@ Run with `npm test` (Vitest). Last run: **138 tests, 6 files, all passing** (202
 | `streamui3` | With `NEXUS_DEMO_STREAM=1`: keyboard & mouse On (capture prompt, cheat sheet, Caps Lock layout chip), Engineering overlay graphs, Controllers and Stream settings panels |
 | `gamesetup` | With `NEXUS_DEMO_STREAM=1`: remembers a profile for the demo game, reconnects on another profile and checks it switches while the game is in front and is restored afterwards (`gamesetup.json`) |
 | `backup` | `NEXUS_BACKUP_FILE=<path>`, phase `export` then phase `import` into a fresh `NEXUS_USERDATA`: checks settings, game setups and pictures arrive, this PC's GPU choice is kept and no tokens are in the file |
-| `vpad` | With `NEXUS_DEMO_STREAM=1` and keyboard & mouse on: opens the on-screen controller, holds and releases A with real mouse events and checks the button is released and the mouse is not captured (`vpad.json`) |
+| `vpad` | With `NEXUS_DEMO_STREAM=1` and keyboard & mouse on: opens the on-screen controller, holds and releases A with real mouse events; `vpad.json` must show the loopback console receiving A then its release (`consoleSaw: [0,16,0]`), no mouse capture after clicking the stream, and the pad moved by dragging |
 | `library` | Library tab, opening a game page from it (shared-element transition), Back, and a game page opened from Home |
 | `latency` | With `NEXUS_DEMO_STREAM=1`: Latency panel and the Game Network Mode status line; the log must show network mode turning on with the stream and restoring when it ends |
 | `tilt` | Moves a real mouse across a game tile: it must tilt while hovered and reset afterwards (`tilt.json`); the `pad` flow shows the gliding focus outline |

@@ -16,6 +16,7 @@ interface RawImage {
 }
 interface RawProduct {
   ProductId?: string
+  ProductKind?: string
   LocalizedProperties?: {
     ProductTitle?: string
     ShortTitle?: string
@@ -61,7 +62,8 @@ export function parseProduct(p: RawProduct): GameDetails | null {
     released: Number.isFinite(release) && release > 0 ? release : undefined,
     hero: pick('SuperHeroArt', 'TitledHeroArt', 'Screenshot'),
     titledHero: pick('TitledHeroArt', 'SuperHeroArt'),
-    boxArt: pick('BoxArt', 'Poster', 'FeaturePromotionalSquareArt'),
+    boxArt: pick('BoxArt', 'Poster', 'FeaturePromotionalSquareArt', 'Tile', 'Logo'),
+    kind: /^game$/i.test(p.ProductKind ?? '') ? 'game' : p.ProductKind ? 'app' : undefined,
     screenshots: imgs
       .filter((i) => i.ImagePurpose === 'Screenshot')
       .map((i) => https(i.Uri))
