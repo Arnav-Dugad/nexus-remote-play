@@ -7,6 +7,7 @@ import { playGame } from '../lib/play'
 import { formatDuration, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
+import { renderStatsCard } from '../lib/shareCard'
 import { easyWins, formatRarity, recentUnlocks, unlockedAcross, type GameUnlock } from '../lib/achievements'
 import { openGame } from '../lib/gameNav'
 
@@ -111,6 +112,34 @@ export function ProfileScreen() {
   // Real playtime on the console, from Xbox Live statistics.
   const played = (games ?? []).filter((g) => (g.minutesPlayed ?? 0) > 0).sort((a, b) => (b.minutesPlayed ?? 0) - (a.minutesPlayed ?? 0))
   const playedTotal = played.reduce((n, g) => n + (g.minutesPlayed ?? 0), 0)
+
+  // A 1200×630 picture of your stats, saved to Captures and copied, ready to paste anywhere.
+  const [sharing, setSharing] = useState(false)
+  const shareCard = async () => {
+    if (!profile) return
+    setSharing(true)
+    try {
+      const css = getComputedStyle(document.documentElement)
+      const b64 = await renderStatsCard({
+        gamertag: profile.gamertag || account.gamertag || 'Player',
+        gamerscore: profile.gamerscore,
+        picture: profile.picture,
+        accent: css.getPropertyValue('--accent').trim() || '#13873b',
+        accentText: css.getPropertyValue('--accent-text').trim() || '#45d27a',
+        achievements: earned,
+        minutes: playedTotal,
+        games: played.slice(0, 3).map((g) => ({ name: g.name, image: g.image, minutes: g.minutesPlayed ?? 0, progress: g.progress }))
+      })
+      const saved = await nx().app.saveScreenshot(b64, 'Stats card')
+      if (!saved.ok) throw new Error(saved.error.message)
+      const copied = await nx().captures.copy(saved.value.split(/[\\/]/).pop()!)
+      s.toast({ title: 'Stats card ready', body: copied ? 'Saved to Captures and copied: paste it anywhere with Ctrl+V.' : 'Saved to Captures.', tone: 'ok' })
+    } catch (e) {
+      s.toast({ title: 'Could not make the card', body: (e as Error).message, tone: 'danger' })
+    } finally {
+      setSharing(false)
+    }
+  }
   const topGames = played.slice(0, 8)
   const topMax = Math.max(1, ...topGames.map((g) => g.minutesPlayed ?? 0))
   const achText = (g: TitleInfo) => `${g.achievements?.earned ?? 0}${g.achievements?.total ? ` / ${g.achievements.total}` : ''} achievements · ${g.achievements?.gamerscore ?? 0} / ${g.achievements?.maxGamerscore ?? 0} G`
@@ -144,9 +173,14 @@ export function ProfileScreen() {
             </p>
           )}
         </div>
-        <button className="btn secondary" style={{ marginLeft: 'auto', alignSelf: 'flex-start' }} onClick={() => navigate('settings', { section: 'account' })}>
-          Account
-        </button>
+        <div className="row" style={{ marginLeft: 'auto', alignSelf: 'flex-start', gap: 8 }}>
+          <button className="btn primary" disabled={!profile || !games || sharing} onClick={() => void shareCard()}>
+            <Icon name="camera" size={16} /> {sharing ? 'Making card…' : 'Share card'}
+          </button>
+          <button className="btn secondary" onClick={() => navigate('settings', { section: 'account' })}>
+            Account
+          </button>
+        </div>
       </section>
 
       {closest.length > 0 && (

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.49.0 (2026-12-08)
+
+**Share card** (Profile)
+- One click makes a picture of your Xbox stats: gamerpic, Gamerscore, hours played, achievements and your three most-played games with your progress. It's saved to Captures and copied, so you can paste it straight into a chat or post (Ctrl+V).
+
+**Fixes**
+- Games whose art comes from Xbox Live (rather than the Store) now get their colour theme too. The app asked Xbox Live's image service for a size it rejects.
+
 ## 0.48.0 (2026-12-08)
 
 **Library**

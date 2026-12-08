@@ -1,7 +1,8 @@
-import { app, clipboard, nativeImage, type BrowserWindow } from 'electron'
+import { app, clipboard, nativeImage, net, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { watchFriends } from './friendAlerts'
+import { screenshotDir } from './captures'
 import { IPC } from '../shared/ipc'
 
 /**
@@ -619,6 +620,38 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     fs.writeFileSync(path.join(outDir, 'realaccent.json'), JSON.stringify({ profile, home, back }, null, 1))
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, display: { ...s.display, accent: 'xbox' } }))`)
     await wait(500)
+    app.quit()
+    return
+  }
+  if (only === 'realcard') {
+    // Real account (data copy): makes the stats card from Profile; checks the saved PNG and clipboard.
+    await wait(3000)
+    await clickText('button', 'Got it')
+    await js(`document.querySelector('.avatar-btn')?.click()`)
+    await wait(8000)
+    await clickText('button', 'Share card')
+    await wait(6000)
+    const toast = await js(`[...document.querySelectorAll('.toast')].map((t) => t.textContent)`)
+    const dir = screenshotDir()
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /Stats card/i.test(f)).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t) : []
+    let png: { w: number; h: number; bytes: number } | null = null
+    if (files[0]) {
+      const img = nativeImage.createFromPath(path.join(dir, files[0].f))
+      png = { w: img.getSize().width, h: img.getSize().height, bytes: fs.statSync(path.join(dir, files[0].f)).size }
+      fs.copyFileSync(path.join(dir, files[0].f), path.join(outDir, 'stats-card.png'))
+      fs.unlinkSync(path.join(dir, files[0].f)) // leave the user's Captures as they were
+    }
+    const clip = (await clipboard.read()).map((i) => i.types)
+    // Theme colour from an Xbox Live (images-eds) picture: that host rejects size parameters.
+    const xblColor = await js(`(async () => { const p = await window.nexus.profile.get(); const r = await window.nexus.titles.recent(); const eds = (r.ok ? r.value : []).map((t) => t.image).find((u) => u && u.includes('images-eds')) ?? (p.ok ? p.value.picture : null); return { url: eds ? eds.slice(0, 50) : null, color: eds ? await window.nexus.titles.color(eds) : null } })()`)
+    const edsUrl = await js(`(async () => { const p = await window.nexus.profile.get(); return p.ok ? p.value.picture ?? null : null })()`)
+    let edsFetch: unknown = null
+    if (edsUrl) {
+      const res = await net.fetch(edsUrl)
+      const buf = Buffer.from(await res.arrayBuffer())
+      edsFetch = { status: res.status, type: res.headers.get('content-type'), bytes: buf.length, decodes: !nativeImage.createFromBuffer(buf).isEmpty() }
+    }
+    fs.writeFileSync(path.join(outDir, 'realcard.json'), JSON.stringify({ toast, file: files[0]?.f ?? null, png, clipboard: clip, xblColor, edsFetch }, null, 1))
     app.quit()
     return
   }

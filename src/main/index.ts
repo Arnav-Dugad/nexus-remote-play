@@ -20,7 +20,7 @@ import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture,
 import { loadWindowState, trackWindowState } from './windowState'
 import { parseLaunchAction } from './launchAction'
 import { applyWindowsGpuPreference } from './gpuPreference'
-import { artColor } from './artColor'
+import { artColor, imageDataUrl } from './artColor'
 import { storeProducts } from './storeCatalog'
 import { beginNetMode, endNetMode } from './netmode'
 import { watchBatteries, type PadBattery } from './battery'
@@ -260,6 +260,7 @@ function registerIpc(): void {
     if (mainWindow && isMini()) setMiniPlayer(mainWindow, false)
     mainWindow?.setFullScreen(!!on)
   })
+  raw(IPC.imageData, (url: unknown, size: unknown) => (isStr(url, 2000) ? imageDataUrl(url, typeof size === 'number' && size > 0 && size <= 1920 ? Math.round(size) : undefined).catch(() => null) : null))
   raw(IPC.setMiniPlayer, (on: unknown) => (mainWindow ? setMiniPlayer(mainWindow, !!on) : false))
   raw(IPC.takeLaunchAction, () => {
     const a = pendingLaunchAction

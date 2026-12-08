@@ -15,6 +15,7 @@ const api: NexusApi = {
     openExternal: (url) => invoke(IPC.openExternal, url),
     setFullscreen: (on) => invoke(IPC.setFullscreen, on),
     setMiniPlayer: (on) => invoke(IPC.setMiniPlayer, on),
+    imageData: (url, size) => invoke(IPC.imageData, url, size),
     setZoom: (factor) => invoke(IPC.setZoom, factor),
     setJumpList: (list) => invoke(IPC.setJumpList, list),
     takeLaunchAction: () => invoke(IPC.takeLaunchAction),

@@ -51,6 +51,8 @@ export interface NexusApi {
     setFullscreen(on: boolean): Promise<void>
     /** Mini player on or off; resolves to whether it is on. */
     setMiniPlayer(on: boolean): Promise<boolean>
+    /** An Xbox or Store image as a data: URL (for drawing on a canvas), or null. */
+    imageData(url: string, size?: number): Promise<string | null>
     setZoom(factor: number): Promise<void>
     /** Updates the taskbar jump list with one "Play on" task per console. */
     setJumpList(consoles: { serverId: string; name: string }[]): Promise<void>
@@ -170,6 +172,7 @@ export const IPC = {
   openExternal: 'app:openExternal',
   setFullscreen: 'app:setFullscreen',
   setMiniPlayer: 'app:setMiniPlayer',
+  imageData: 'app:imageData',
   setZoom: 'app:setZoom',
   setJumpList: 'app:setJumpList',
   takeLaunchAction: 'app:takeLaunchAction',

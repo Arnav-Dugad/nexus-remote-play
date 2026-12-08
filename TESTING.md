@@ -38,6 +38,7 @@ Run with `npm test` (Vitest). Last run: **145 tests, 6 files, all passing** (202
 | `realhunter` | **Read-only, real account** (same data-copy rule). Records `firstTileMs` (time from page load to the first game tile; run twice to compare a cold start with a cached one), the now-playing card, and the achievement hunter on a real game page: *Easiest next* must be in falling rarity order, *Rarest unlocked* in rising order; broken images must be 0 |
 | `realfriends` | **Read-only, real account** (same data-copy rule). Opens Friends from the Home rail and every friend in turn: each must show games or the privacy message; opens a shared game's page (broken images must be 0) |
 | `realaccent` | **Real account** (same data-copy rule; sets and then resets the accent setting in the copy). Reads the profile colour, the applied `--accent` variables and the rendered primary button colours |
+| `realcard` | **Real account** (same data-copy rule). Makes the Profile share card: the saved PNG must be 1200×630 and the clipboard must hold `image/png`; the test copies the card to its output folder and deletes it from Captures. Also fetches the gamerpic from Xbox Live's image host the way the theme-colour code does (`edsFetch.status` must be 200) |
 | `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |

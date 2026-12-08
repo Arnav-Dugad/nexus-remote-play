@@ -46,6 +46,23 @@ export function dominantColor(bgra: Uint8Array, width: number, height: number): 
 
 const cache = new Map<string, string | null>()
 const ALLOWED = /^https:\/\/(store-images\.s-microsoft\.com|images-eds-ssl\.xboxlive\.com)\//i
+const STORE_IMAGES = /^https:\/\/store-images\.s-microsoft\.com\//i
+
+/**
+ * An Xbox or Store image as a data: URL (at most 4 MB), so the interface can draw it on a canvas
+ * (images from other origins would make the canvas unreadable).
+ */
+export async function imageDataUrl(url: string, size?: number): Promise<string | null> {
+  if (!ALLOWED.test(url)) return null
+  const sized = size && STORE_IMAGES.test(url) ? `${url}${url.includes('?') ? '&' : '?'}w=${size}&h=${size}` : url
+  const res = await net.fetch(sized)
+  if (!res.ok) return null
+  const type = res.headers.get('content-type') ?? ''
+  if (!/^image\/(png|jpeg|webp|gif)/i.test(type)) return null
+  const buf = Buffer.from(await res.arrayBuffer())
+  if (buf.length > 4 * 1024 * 1024) return null
+  return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`
+}
 
 /** Colour for a box-art URL (Xbox image hosts, or a data: URL), cached for the app's lifetime. */
 export async function artColor(url: string): Promise<string | null> {
@@ -53,7 +70,8 @@ export async function artColor(url: string): Promise<string | null> {
   let img: Electron.NativeImage
   if (url.startsWith('data:image/')) img = nativeImage.createFromDataURL(url)
   else if (ALLOWED.test(url)) {
-    const small = `${url}${url.includes('?') ? '&' : '?'}w=48&h=48`
+    // Only the Store's image host takes size parameters; Xbox Live's rejects them (HTTP 400).
+    const small = STORE_IMAGES.test(url) ? `${url}${url.includes('?') ? '&' : '?'}w=48&h=48` : url
     const res = await net.fetch(small)
     if (!res.ok) return null
     img = nativeImage.createFromBuffer(Buffer.from(await res.arrayBuffer()))
