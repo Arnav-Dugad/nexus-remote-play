@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
@@ -99,18 +99,25 @@ export function InfoTip({ text }: { text: string }) {
 
 export function Modal({ title, children, onClose, actions }: { title: string; children: ReactNode; onClose?: () => void; actions?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  // The latest onClose, read through a ref: callers usually pass a new function on every render,
+  // and re-running the setup each time would keep stealing focus back to the first button.
+  const close = useRef(onClose)
+  close.current = onClose
+  // The element focused before the dialog opened (React's autoFocus inside the dialog has already
+  // run by the time the effect does, so it is taken at the first render).
+  const [prev] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null
-    ref.current?.querySelector<HTMLElement>('button, [href], input, select')?.focus()
+    // A child marked autoFocus keeps focus; otherwise the first control gets it.
+    if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>('button, [href], input, select')?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && onClose) onClose()
+      if (e.key === 'Escape' && close.current) close.current()
     }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      prev?.focus?.()
+      prev?.focus?.({ preventScroll: true })
     }
-  }, [onClose])
+  }, [prev])
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>

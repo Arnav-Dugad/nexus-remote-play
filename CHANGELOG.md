@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.60.0 (2026-12-08)
+
+- **What's new after many updates**: one line of highlights per version, with the full notes a click away, instead of a long wall of text.
+- Fixed dialogs moving keyboard focus (and scrolling their contents) every time the screen updated behind them.
+
 ## 0.59.1 (2026-12-08)
 
 - The session share card includes the achievements you unlocked while playing.

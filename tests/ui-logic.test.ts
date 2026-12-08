@@ -298,3 +298,19 @@ describe('Gamerscore milestones', async () => {
     expect(nextMilestone(123_456).target).toBe(130_000)
   })
 })
+
+describe('What\'s new highlights', async () => {
+  const { noteHighlights } = await import('../src/renderer/src/lib/text')
+  it('takes bold headings and bold bullet leads, else the first bullet', () => {
+    expect(noteHighlights('**Starts instantly**\n- Your games appear.\n\n**Friends page**\n- Everyone.')).toEqual(['Starts instantly', 'Friends page'])
+    expect(noteHighlights('- **Popular with your friends** (Friends page): the games.')).toEqual(['Popular with your friends'])
+    expect(noteHighlights('- Fixed the stream toolbar\'s game title.')).toEqual(["Fixed the stream toolbar's game title."])
+  })
+  it('gives every released version a highlight', async () => {
+    const { readFileSync } = await import('node:fs')
+    const md = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8')
+    const { notesSince } = await import('../src/renderer/src/lib/text')
+    const v = /^## (\d+\.\d+\.\d+)/m.exec(md)![1]
+    for (const s of notesSince(md, v, '0.30.0', 80).sections) expect(noteHighlights(s.notes).length, s.version).toBeGreaterThan(0)
+  })
+})

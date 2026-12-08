@@ -241,10 +241,16 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     return
   }
   if (only === 'whatsnew') {
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '0.15.0' }))`)
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${process.env.NEXUS_LAST_SEEN ?? '0.15.0'}' }))`)
     await js('location.reload()')
     await wait(3000)
     await shot('wn-01')
+    const wn = await js(`({ title: document.querySelector('.modal h2')?.textContent ?? null, lines: [...document.querySelectorAll('.whatsnew-highlights li')].map((l) => l.innerText.split(String.fromCharCode(10)).join(' ')).slice(0, 30) })`)
+    await clickText('.modal button', 'Show the full notes')
+    await wait(500)
+    await shot('wn-02-full')
+    const fullSections = await js(`document.querySelectorAll('.notes-version').length`)
+    fs.writeFileSync(path.join(outDir, 'whatsnew.json'), JSON.stringify({ ...wn, fullSections }, null, 1))
     app.quit()
     return
   }

@@ -112,3 +112,25 @@ export function compareVersions(a: string, b: string): number {
   }
   return 0
 }
+
+/**
+ * The headline features of one version's notes: bold headings ("**Friends page**") and bold
+ * bullet leads ("- **Mini player** …"); failing those, the first bullet, shortened.
+ */
+export function noteHighlights(notes: string, max = 4): string[] {
+  const out: string[] = []
+  for (const line of notes.split(/\r?\n/)) {
+    const head = /^\*\*([^*]+)\*\*/.exec(line.trim())
+    const lead = /^- \*\*([^*]+)\*\*/.exec(line.trim())
+    const t = (head ?? lead)?.[1]?.trim()
+    if (t && !out.includes(t)) out.push(t)
+  }
+  if (!out.length) {
+    const first = notes.split(/\r?\n/).find((l) => l.startsWith('- '))
+    if (first) {
+      const plain = first.slice(2).replace(/\*\*|`/g, '')
+      out.push(plain.length > 70 ? `${plain.slice(0, 67).trimEnd()}…` : plain)
+    }
+  }
+  return out.slice(0, max)
+}

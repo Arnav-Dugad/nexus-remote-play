@@ -3,7 +3,7 @@ import changelog from '../../../../CHANGELOG.md?raw'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { Modal } from './ui'
-import { compareVersions, notesSince, releaseNotes } from '../lib/text'
+import { compareVersions, noteHighlights, notesSince, releaseNotes } from '../lib/text'
 
 /** Minimal inline markdown: **bold** and `code`. */
 function inline(text: string): ReactNode[] {
@@ -44,6 +44,7 @@ export function NotesBody({ notes }: { notes: string }) {
 export function WhatsNew() {
   const { settings, saveSettings, route } = useStore()
   const [version, setVersion] = useState<string | null>(null)
+  const [full, setFull] = useState(false)
   useEffect(() => {
     void nx().app.info().then((i) => setVersion(i.version))
   }, [])
@@ -60,10 +61,12 @@ export function WhatsNew() {
   if (!version || firstRun || route === 'stream' || route === 'onboarding' || !settings.onboardingComplete) return null
   if (settings.lastSeenVersion === version || !notes) return null
   const dismiss = () => void saveSettings((x) => ({ ...x, lastSeenVersion: version }))
-  const since = notesSince(changelog, version, settings.lastSeenVersion)
+  const since = notesSince(changelog, version, settings.lastSeenVersion, 80)
+  // After many updates, lead with one line of highlights per version; the full notes are a click away.
+  const many = since.sections.length > 3
   return (
     <Modal
-      title={since.sections.length > 1 ? `What's new since ${settings.lastSeenVersion}` : `What's new in ${version}`}
+      title={many ? `${since.sections.length} updates since ${settings.lastSeenVersion}` : since.sections.length > 1 ? `What's new since ${settings.lastSeenVersion}` : `What's new in ${version}`}
       onClose={dismiss}
       actions={
         <button className="btn primary" onClick={dismiss} autoFocus>
@@ -72,7 +75,21 @@ export function WhatsNew() {
       }
     >
       <div tabIndex={0} role="region" aria-label="Release notes" style={{ maxHeight: '52vh', overflowY: 'auto', fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {since.sections.length > 1 ? (
+        {many && !full ? (
+          <>
+            <ul className="whatsnew-highlights">
+              {since.sections.map((s) => (
+                <li key={s.version}>
+                  <b>{s.version.replace(/\.0$/, '')}</b>
+                  <span>{noteHighlights(s.notes).join(' · ')}</span>
+                </li>
+              ))}
+            </ul>
+            <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setFull(true)}>
+              Show the full notes
+            </button>
+          </>
+        ) : since.sections.length > 1 ? (
           <>
             {since.sections.map((s) => (
               <section key={s.version} className="notes-version">
