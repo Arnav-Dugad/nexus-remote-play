@@ -9,6 +9,7 @@ vi.mock('electron', () => ({
   safeStorage: { isEncryptionAvailable: () => false },
   net: { fetch: async () => new Response(null) },
   screen: { getAllDisplays: () => [] },
+  nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }), createFromDataURL: () => ({ isEmpty: () => true }) },
   shell: { trashItem: async () => undefined, showItemInFolder: () => undefined }
 }))
 
@@ -397,5 +398,25 @@ describe('Windows GPU preference', async () => {
     expect(registryValue('high-performance')).toBe('GpuPreference=2;')
     expect(registryValue('low-power')).toBe('GpuPreference=1;')
     expect(registryValue('system')).toBeNull()
+  })
+})
+
+describe('game theme colour', async () => {
+  const { dominantColor } = await import('../src/main/artColor')
+  const img = (pixels: [number, number, number][]) => {
+    const buf = new Uint8Array(pixels.length * 4)
+    pixels.forEach(([r, g, b], i) => buf.set([b, g, r, 255], i * 4))
+    return buf
+  }
+  it('picks the vivid hue over dark and grey pixels, readable on dark backgrounds', () => {
+    const px: [number, number, number][] = [...Array(60).fill([10, 10, 10]), ...Array(30).fill([128, 128, 128]), ...Array(10).fill([200, 40, 30])]
+    const hex = dominantColor(img(px), 10, 10)!
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+    expect(r).toBeGreaterThan(150)
+    expect(r).toBeGreaterThan(g * 2)
+    expect(r).toBeGreaterThan(b * 2)
+  })
+  it('returns null for greyscale art', () => {
+    expect(dominantColor(img(Array(100).fill([90, 90, 92])), 10, 10)).toBeNull()
   })
 })

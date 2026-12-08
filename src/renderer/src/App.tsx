@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ButtonHints } from './components/ButtonHints'
 import { ShortcutsDialog } from './components/Shortcuts'
+import { restoreGameAccent } from './components/GameAmbience'
+
+restoreGameAccent()
 import { CommandPalette } from './components/CommandPalette'
 import { WhatsNew } from './components/WhatsNew'
 import { Icon, NexusMark } from './components/Icon'

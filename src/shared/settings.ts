@@ -141,6 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   display: {
     startFullscreen: true,
     launchFullscreen: false,
+    gameTheme: true,
     overlayLevel: 'minimal',
     overlayPosition: { x: 16, y: 16 },
     overlayScale: 1,
@@ -276,6 +277,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     display: {
       startFullscreen: bool(disp.startFullscreen, d.display.startFullscreen),
       launchFullscreen: bool(disp.launchFullscreen, false),
+      gameTheme: bool(disp.gameTheme, true),
       overlayLevel: pick(disp.overlayLevel, ['off', 'minimal', 'detailed', 'engineering'] as const, d.display.overlayLevel),
       overlayPosition: { x: num(pos.x, 0, 10000, 16), y: num(pos.y, 0, 10000, 16) },
       overlayScale: num(disp.overlayScale, 0.6, 2, 1),

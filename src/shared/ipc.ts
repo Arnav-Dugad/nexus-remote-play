@@ -78,6 +78,8 @@ export interface NexusApi {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
     lookup(titleId: string): Promise<IpcResult<TitleInfo | null>>
     achievements(titleId: string, force?: boolean): Promise<IpcResult<AchievementSummary>>
+    /** The game's theme colour, taken from its box art. */
+    color(imageUrl: string): Promise<string | null>
   }
   captures: {
     list(): Promise<CaptureFile[]>
@@ -152,6 +154,7 @@ export const IPC = {
   friendsList: 'friends:list',
   titlesLookup: 'titles:lookup',
   titlesAchievements: 'titles:achievements',
+  titlesColor: 'titles:color',
   capList: 'captures:list',
   capRemove: 'captures:remove',
   capReveal: 'captures:reveal',

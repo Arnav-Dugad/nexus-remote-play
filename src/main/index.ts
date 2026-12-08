@@ -17,6 +17,7 @@ import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture,
 import { loadWindowState, trackWindowState } from './windowState'
 import { parseLaunchAction } from './launchAction'
 import { applyWindowsGpuPreference } from './gpuPreference'
+import { artColor } from './artColor'
 
 const mlog = logger('main')
 
@@ -322,6 +323,7 @@ function registerIpc(): void {
     if (!xuid) throw new AuthError('signed-out', 'Sign in to see your games.')
     return xhome.recentTitles(xuid, !!force)
   })
+  raw(IPC.titlesColor, (url: unknown) => (isStr(url, 200_000) ? artColor(url).catch(() => null) : null))
   handle(IPC.titlesAchievements, (id: unknown, force: unknown) => {
     const xuid = auth.account().xuid
     if (!xuid) throw new AuthError('signed-out', 'Sign in to see achievements.')

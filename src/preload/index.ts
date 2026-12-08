@@ -48,7 +48,8 @@ const api: NexusApi = {
   titles: {
     recent: (force) => invoke(IPC.titlesRecent, force),
     lookup: (id) => invoke(IPC.titlesLookup, id),
-    achievements: (id, force) => invoke(IPC.titlesAchievements, id, force)
+    achievements: (id, force) => invoke(IPC.titlesAchievements, id, force),
+    color: (url) => invoke(IPC.titlesColor, url)
   },
   captures: {
     list: () => invoke(IPC.capList),

@@ -124,6 +124,8 @@ export interface DisplaySettings {
   startFullscreen: boolean
   /** Open the app itself in full screen (TV / couch setup). */
   launchFullscreen: boolean
+  /** Tint the interface and show animated art from the game you last played. */
+  gameTheme: boolean
   overlayLevel: OverlayLevel
   overlayPosition: { x: number; y: number }
   overlayScale: number

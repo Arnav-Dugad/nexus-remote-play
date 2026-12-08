@@ -3,6 +3,7 @@ import type { ConsoleInfo, FriendInfo, TitleInfo } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { SignInPanel } from '../components/SignIn'
+import { GameAmbience } from '../components/GameAmbience'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
@@ -33,6 +34,7 @@ export function HomeScreen() {
   const { account, settings, consoles, consolesLoading, consolesError, history, probe } = s
   const primary = primaryConsole(consoles, settings)
   const week = useMemo(() => weekSummary(history), [history])
+  const [lead, setLead] = useState<TitleInfo | null>(null)
 
   useEffect(() => {
     if (account.signedIn && !probe && !s.probing) void s.runProbe(false)
@@ -40,7 +42,8 @@ export function HomeScreen() {
   }, [account.signedIn])
 
   return (
-    <div className="page">
+    <div className={`page home ${lead?.image && settings.display.gameTheme ? 'themed' : ''}`}>
+      {account.signedIn && <GameAmbience game={lead} enabled={settings.display.gameTheme} />}
       {!account.signedIn ? (
         <section className="stage">
           <StageMedia consoleType="XboxSeriesX" on={false} />
@@ -83,7 +86,7 @@ export function HomeScreen() {
 
       {s.lastSession && <SummarySheet />}
 
-      {account.signedIn && <RecentGames primary={primary} />}
+      {account.signedIn && <RecentGames primary={primary} onLoaded={(g) => setLead(g[0] ?? null)} />}
       {account.signedIn && <FriendsRail />}
 
       <section>
@@ -319,14 +322,19 @@ function FriendsRail() {
   )
 }
 
-function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
+function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoaded: (games: TitleInfo[]) => void }) {
   const s = useStore()
   const [games, setGames] = useState<TitleInfo[] | null>(null)
   useEffect(() => {
     let live = true
     void nx()
       .titles.recent()
-      .then((r) => live && setGames(r.ok ? r.value : []))
+      .then((r) => {
+        if (!live) return
+        const list = r.ok ? r.value : []
+        setGames(list)
+        onLoaded(list)
+      })
     return () => {
       live = false
     }

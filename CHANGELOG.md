@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0 (2026-12-08)
+
+**Themed by your game**
+- Home now takes on the game you last played, like the Xbox dashboard: its art becomes a slow, softly blurred **moving background**, and its colour tints the interface (progress bars, the glow under your console, achievement bars).
+- The colour is chosen to stay readable on the dark interface. The green Play buttons stay Xbox green.
+- Turn it off in Settings › Display › Theme from your game. The motion stops with Reduce motion.
+
 ## 0.26.0 (2026-12-08)
 
 **Game-specific setups**

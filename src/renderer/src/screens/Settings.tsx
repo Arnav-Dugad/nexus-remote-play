@@ -748,6 +748,9 @@ function DisplaySection() {
       <Field title="Start streams in fullscreen">
         <Switch label="Start in fullscreen" checked={d.startFullscreen} onChange={(v) => setD({ startFullscreen: v })} />
       </Field>
+      <Field title="Theme from your game" description="Home takes its background and accent colour from the game you last played">
+        <Switch label="Theme from your game" checked={d.gameTheme} onChange={(v) => setD({ gameTheme: v })} />
+      </Field>
       <Field title="Open the app in full screen" description="For a TV or couch setup. F11 leaves full screen.">
         <Switch label="Open the app in full screen" checked={d.launchFullscreen} onChange={(v) => setD({ launchFullscreen: v })} />
       </Field>

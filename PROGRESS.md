@@ -30,7 +30,7 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.24.0: quick settings in search; no What's new on downgrade
 - [x] v0.25.0 (from the user's real-console report): Windows per-app GPU preference; Home-screen title (00000000) handling; unknown-title cache. Report confirmed 1080p (L4.2 answer, 1920x1080 for 206 s at 13-15 Mb/s), friends/achievements/titlehub 200, launch command 200
 - [x] v0.26.0: game-specific setups, live quality badge, less distraction while playing (user-requested batch 1 of 4)
-- [ ] v0.27.0: game-themed interface + animated game backgrounds
+- [x] v0.27.0: game-themed interface + animated game backgrounds
 - [ ] v0.28.0: achievement showcase + stats page
 - [ ] v0.29.0: connection advisor, auto-profile by network, controller battery
 - [ ] v0.30.0: on-screen virtual controller for menus; polish

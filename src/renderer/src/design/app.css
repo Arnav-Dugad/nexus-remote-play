@@ -2923,3 +2923,74 @@ html[data-reduced-motion='true'] .q-badge {
 html[data-reduced-motion='true'] .kbm-prompt {
   transition: none;
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Game theme: ambience backdrop on Home and accent from the game you last played
+   --------------------------------------------------------------------------------------------- */
+.page.home {
+  position: relative;
+}
+.page.home > *:not(.ambience) {
+  position: relative;
+  z-index: 1;
+}
+.ambience {
+  position: absolute;
+  top: calc(-1 * var(--s8));
+  left: 50%;
+  width: 100vw;
+  height: 900px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.ambience img {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(70px) saturate(1.5) brightness(0.6);
+  opacity: 0;
+  transition: opacity 1.4s ease;
+  animation: ambience-drift 46s ease-in-out infinite alternate;
+}
+.ambience img.in {
+  opacity: 0.5;
+}
+.ambience-fade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(14, 14, 14, 0.15) 0%, rgba(14, 14, 14, 0.55) 55%, var(--bg-1) 100%),
+    radial-gradient(120% 80% at 80% 0%, transparent 40%, rgba(14, 14, 14, 0.6) 100%);
+}
+@keyframes ambience-drift {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-2%, 1.5%, 0);
+  }
+  100% {
+    transform: scale(1.04) translate3d(2%, -1%, 0);
+  }
+}
+html[data-reduced-motion='true'] .ambience img {
+  animation: none;
+  transition: none;
+}
+.page.themed .stage {
+  box-shadow: 0 50px 120px -60px rgba(var(--game-accent-rgb, 69, 210, 122), 0.75);
+}
+.game.jump .art {
+  box-shadow: 0 22px 60px -24px rgba(var(--game-accent-rgb, 69, 210, 122), 0.9);
+}
+.game-progress i,
+.ach-progress i {
+  background: var(--game-accent, var(--accent-text));
+}
+.game.jump .jump-label b:hover {
+  background: var(--game-accent, #fff);
+}
