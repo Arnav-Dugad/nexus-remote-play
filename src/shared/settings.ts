@@ -1,4 +1,4 @@
-import type { ControllerSettings, Settings, StreamProfile } from './types'
+import type { ControllerSettings, KbmMode, MouseInput, Settings, StreamProfile } from './types'
 import { sanitizeProfileSettings } from './profiles'
 
 export const SETTINGS_SCHEMA_VERSION = 1
@@ -26,22 +26,35 @@ export const DEFAULT_BUTTON_MAP: Record<string, number> = {
 
 export const XBOX_BUTTONS = Object.keys(DEFAULT_BUTTON_MAP)
 
-/** KeyboardEvent.code -> virtual controller control. Mouse is handled separately (right stick + triggers). */
+/**
+ * KeyboardEvent.code -> virtual controller control, following common PC-game conventions.
+ * Several keys may drive the same control. Esc is reserved for releasing the mouse.
+ */
 export const DEFAULT_KEY_MAP: Record<string, string> = {
   KeyW: 'LeftStickUp',
   KeyS: 'LeftStickDown',
   KeyA: 'LeftStickLeft',
   KeyD: 'LeftStickRight',
   Space: 'A',
+  Enter: 'A',
+  ControlLeft: 'B',
   KeyC: 'B',
+  Backspace: 'B',
+  KeyE: 'X',
   KeyR: 'X',
-  KeyE: 'Y',
+  KeyF: 'Y',
   KeyQ: 'LeftShoulder',
   KeyG: 'RightShoulder',
   ShiftLeft: 'LeftThumb',
   KeyV: 'RightThumb',
+  AltLeft: 'WalkModifier',
   Tab: 'View',
-  Enter: 'Menu',
+  KeyM: 'View',
+  KeyP: 'Menu',
+  Digit1: 'DPadUp',
+  Digit2: 'DPadRight',
+  Digit3: 'DPadDown',
+  Digit4: 'DPadLeft',
   ArrowUp: 'DPadUp',
   ArrowDown: 'DPadDown',
   ArrowLeft: 'DPadLeft',
@@ -49,7 +62,33 @@ export const DEFAULT_KEY_MAP: Record<string, string> = {
   Home: 'Nexus'
 }
 
-export const KEY_TARGETS = [...XBOX_BUTTONS, 'LeftStickUp', 'LeftStickDown', 'LeftStickLeft', 'LeftStickRight', 'RightStickUp', 'RightStickDown', 'RightStickLeft', 'RightStickRight']
+export const KEY_TARGETS = [
+  ...XBOX_BUTTONS,
+  'LeftStickUp',
+  'LeftStickDown',
+  'LeftStickLeft',
+  'LeftStickRight',
+  'RightStickUp',
+  'RightStickDown',
+  'RightStickLeft',
+  'RightStickRight',
+  'WalkModifier'
+]
+
+export const MOUSE_INPUTS: MouseInput[] = ['Left', 'Right', 'Middle', 'Back', 'Forward', 'WheelUp', 'WheelDown']
+
+export const DEFAULT_MOUSE_MAP: Record<MouseInput, string> = {
+  Left: 'RightTrigger',
+  Right: 'LeftTrigger',
+  Middle: 'RightThumb',
+  Back: 'LeftShoulder',
+  Forward: 'RightShoulder',
+  WheelUp: 'DPadUp',
+  WheelDown: 'DPadDown'
+}
+
+/** Controls a mouse button or wheel may drive ('' = unassigned). */
+export const MOUSE_TARGETS = ['', ...XBOX_BUTTONS]
 
 export const DEFAULT_CONTROLLER: ControllerSettings = {
   leftStickDeadzone: 0.1,
@@ -61,8 +100,9 @@ export const DEFAULT_CONTROLLER: ControllerSettings = {
   triggerRumble: true,
   buttonMap: { ...DEFAULT_BUTTON_MAP },
   guideChordMs: 800,
-  keyboardMouse: false,
-  mouseSensitivity: 1,
+  kbmMode: 'auto',
+  mouse: { sensitivity: 1, yRatio: 0.8, invertY: false, antiDeadzone: 0.18, curve: 0.85, smoothingMs: 10 },
+  mouseMap: { ...DEFAULT_MOUSE_MAP },
   keyMap: { ...DEFAULT_KEY_MAP }
 }
 
@@ -111,6 +151,13 @@ function sanitizeMap<T extends string | number>(raw: unknown, defaults: Record<s
   return out
 }
 
+function pickMouseMap(raw: unknown): Partial<Record<MouseInput, string>> {
+  if (!isObj(raw)) return {}
+  const out: Partial<Record<MouseInput, string>> = {}
+  for (const k of MOUSE_INPUTS) if (typeof raw[k] === 'string' && MOUSE_TARGETS.includes(raw[k] as string)) out[k] = raw[k] as string
+  return out
+}
+
 /**
  * Merges untrusted persisted settings with defaults, clamping every value to its valid range.
  * Unknown keys are dropped. Never throws.
@@ -119,6 +166,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   const d = DEFAULT_SETTINGS
   const r = isObj(raw) ? raw : {}
   const c = isObj(r.controller) ? r.controller : {}
+  const m = isObj(c.mouse) ? c.mouse : {}
   const a = isObj(r.audio) ? r.audio : {}
   const n = isObj(r.network) ? r.network : {}
   const disp = isObj(r.display) ? r.display : {}
@@ -169,8 +217,17 @@ export function sanitizeSettings(raw: unknown): Settings {
       triggerRumble: bool(c.triggerRumble, d.controller.triggerRumble),
       buttonMap: { ...DEFAULT_BUTTON_MAP, ...sanitizeMap<number>(c.buttonMap, DEFAULT_BUTTON_MAP, (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 32) },
       guideChordMs: num(c.guideChordMs, 0, 3000, d.controller.guideChordMs),
-      keyboardMouse: bool(c.keyboardMouse, d.controller.keyboardMouse),
-      mouseSensitivity: num(c.mouseSensitivity, 0.1, 5, d.controller.mouseSensitivity),
+      // Settings from 0.1/0.2 stored a boolean `keyboardMouse` and a single `mouseSensitivity`.
+      kbmMode: pick<KbmMode>(c.kbmMode, ['off', 'auto', 'on'] as const, c.keyboardMouse === true ? 'on' : d.controller.kbmMode),
+      mouse: {
+        sensitivity: num(m.sensitivity ?? c.mouseSensitivity, 0.1, 5, d.controller.mouse.sensitivity),
+        yRatio: num(m.yRatio, 0.3, 2, d.controller.mouse.yRatio),
+        invertY: bool(m.invertY, d.controller.mouse.invertY),
+        antiDeadzone: num(m.antiDeadzone, 0, 0.5, d.controller.mouse.antiDeadzone),
+        curve: num(m.curve, 0.4, 2, d.controller.mouse.curve),
+        smoothingMs: num(m.smoothingMs, 2, 40, d.controller.mouse.smoothingMs)
+      },
+      mouseMap: { ...DEFAULT_MOUSE_MAP, ...pickMouseMap(c.mouseMap) },
       keyMap: sanitizeMap<string>(c.keyMap, DEFAULT_KEY_MAP, (v) => typeof v === 'string' && KEY_TARGETS.includes(v))
     },
     audio: {

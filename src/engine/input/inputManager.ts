@@ -129,6 +129,7 @@ export class InputManager {
       this.events.onStates([neutralGamepad(slot)])
     }
     this.events.onPadsChanged(this.connectedPads())
+    this.emitKbm()
   }
 
   private onBlur = () => {
@@ -146,6 +147,7 @@ export class InputManager {
       this.slots.set(gp.index, slot)
     }
     this.events.onPadsChanged(this.connectedPads())
+    this.emitKbm()
   }
 
   private poll(): void {
@@ -175,7 +177,7 @@ export class InputManager {
       st = chord.apply(st, now)
       states.set(slot, states.has(slot) ? mergeStates(states.get(slot)!, st) : st)
     }
-    if (this.kbmActive) {
+    if (this.isKbmActive()) {
       const k = this.kbm.state(0, now)
       states.set(0, states.has(0) ? mergeStates(states.get(0)!, k) : k)
     }
@@ -205,45 +207,86 @@ export class InputManager {
   // ----- keyboard & mouse -----
 
   private kbmTarget: HTMLElement | null = null
+  private kbmListening = false
+  onKbmChange: ((s: { active: boolean; captured: boolean }) => void) | null = null
+  onPointerLockError: ((message: string) => void) | null = null
 
+  /** Whether keyboard & mouse currently drive virtual controller slot 0. */
+  isKbmActive(): boolean {
+    const mode = this.cfg.kbmMode
+    return this.kbmListening && (mode === 'on' || (mode === 'auto' && this.slots.size === 0))
+  }
+
+  isMouseCaptured(): boolean {
+    return !!this.kbmTarget && document.pointerLockElement === this.kbmTarget
+  }
+
+  private emitKbm(): void {
+    this.onKbmChange?.({ active: this.isKbmActive(), captured: this.isMouseCaptured() })
+  }
+
+  /** Starts listening to keyboard and mouse on the stream surface (no-op when the mode is off). */
   attachKeyboardMouse(target: HTMLElement): void {
-    if (!this.cfg.keyboardMouse || this.kbmActive) return
+    if (this.cfg.kbmMode === 'off') return this.detachKeyboardMouse()
+    if (this.kbmListening) return
+    this.kbmListening = true
     this.kbmActive = true
     this.kbmTarget = target
     window.addEventListener('keydown', this.onKeyDown, true)
     window.addEventListener('keyup', this.onKeyUp, true)
     target.addEventListener('mousedown', this.onMouseDown)
     window.addEventListener('mouseup', this.onMouseUp)
-    window.addEventListener('mousemove', this.onMouseMove)
+    // pointerrawupdate delivers every raw mouse report (up to the mouse's polling rate) instead of
+    // one coalesced event per display frame; fall back to mousemove where unsupported.
+    if ('onpointerrawupdate' in (window as object)) window.addEventListener('pointerrawupdate', this.onRawMove as EventListener)
+    else window.addEventListener('mousemove', this.onRawMove)
+    target.addEventListener('wheel', this.onWheel, { passive: false })
     target.addEventListener('contextmenu', this.prevent)
+    document.addEventListener('pointerlockchange', this.onLockChange)
+    this.emitKbm()
   }
 
   detachKeyboardMouse(): void {
-    if (!this.kbmActive) return
+    if (!this.kbmListening) return
+    this.kbmListening = false
     this.kbmActive = false
     window.removeEventListener('keydown', this.onKeyDown, true)
     window.removeEventListener('keyup', this.onKeyUp, true)
     this.kbmTarget?.removeEventListener('mousedown', this.onMouseDown)
     window.removeEventListener('mouseup', this.onMouseUp)
-    window.removeEventListener('mousemove', this.onMouseMove)
+    window.removeEventListener('pointerrawupdate', this.onRawMove as EventListener)
+    window.removeEventListener('mousemove', this.onRawMove)
+    this.kbmTarget?.removeEventListener('wheel', this.onWheel)
     this.kbmTarget?.removeEventListener('contextmenu', this.prevent)
+    document.removeEventListener('pointerlockchange', this.onLockChange)
     if (document.pointerLockElement) document.exitPointerLock()
     this.kbm.reset()
     this.kbmTarget = null
+    this.emitKbm()
+  }
+
+  /** Requests mouse capture (must be called from a user gesture). */
+  captureMouse(): void {
+    if (this.kbmTarget && !this.isMouseCaptured()) void this.lockPointer(this.kbmTarget)
   }
 
   private prevent = (e: Event) => e.preventDefault()
 
+  private onLockChange = () => {
+    if (!this.isMouseCaptured()) this.kbm.reset() // Esc released the mouse: let go of everything
+    this.emitKbm()
+  }
+
+  /** Function keys stay with the app (shortcuts); everything mapped goes to the game, modifiers included. */
   private onKeyDown = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.code === 'F11') return // app shortcuts stay available
+    if (!this.isKbmActive() || /^F\d+$/.test(e.code)) return
+    if (e.ctrlKey && e.altKey && e.code === 'KeyQ') return // disconnect shortcut
     if (this.kbm.keyDown(e.code)) e.preventDefault()
   }
 
   private onKeyUp = (e: KeyboardEvent) => {
     if (this.kbm.keyUp(e.code)) e.preventDefault()
   }
-
-  onPointerLockError: ((message: string) => void) | null = null
 
   private async lockPointer(target: HTMLElement): Promise<void> {
     try {
@@ -259,17 +302,27 @@ export class InputManager {
   }
 
   private onMouseDown = (e: MouseEvent) => {
-    if (!document.pointerLockElement && this.kbmTarget) {
-      void this.lockPointer(this.kbmTarget)
+    if (!this.isKbmActive()) return
+    if (!this.isMouseCaptured()) {
+      // The first click only captures the mouse; it is not sent to the game.
+      e.preventDefault()
+      this.captureMouse()
       return
     }
+    e.preventDefault()
     this.kbm.mouseDown(e.button)
   }
 
   private onMouseUp = (e: MouseEvent) => this.kbm.mouseUp(e.button)
 
-  private onMouseMove = (e: MouseEvent) => {
-    if (document.pointerLockElement) this.kbm.mouseMove(e.movementX, e.movementY, performance.now())
+  private onRawMove = (e: MouseEvent) => {
+    if (this.isMouseCaptured()) this.kbm.mouseMove(e.movementX, e.movementY, performance.now())
+  }
+
+  private onWheel = (e: WheelEvent) => {
+    if (!this.isMouseCaptured()) return
+    e.preventDefault()
+    this.kbm.wheel(e.deltaY, performance.now())
   }
 
   // ----- vibration -----

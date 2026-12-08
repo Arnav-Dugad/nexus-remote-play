@@ -2,12 +2,12 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **75 tests, 5 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **85 tests, 5 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
 | `tests/protocol.test.ts` | Input packet byte layout (header, 23-byte gamepad frames, 28-byte metadata frames), round-trip of 4 pads, clamping, console vibration and server-metadata decoding; RFC 4380 Teredo decoding, IPv6 expansion, candidate processing/ordering, `toJSON` candidate shape; codec ordering for every preference, `b=AS` insert/replace, Opus stereo, negotiated-codec extraction; message/control envelopes |
-| `tests/input.test.ts` | Radial and trigger deadzones, standard-mapping conversion and Y inversion, remapping, Guide chord timing, keyboard/mouse mapping and decay, reset (stuck-input prevention), merging, controller naming |
+| `tests/input.test.ts` | Radial and trigger deadzones, standard-mapping conversion and Y inversion, remapping, Guide chord timing; keyboard & mouse: WASD normalization, multiple keys per control, Ctrl as a game key, walk modifier, mouse-button and side-button mapping, wheel pulses, reset; mouse look: zero/anti-deadzone floor, saturation and direction, monotonicity and sensitivity, invert Y and vertical ratio, accumulation of high-rate events between polls, fast stop; merging, controller naming |
 | `tests/adaptive.test.ts` | **Network simulation** with a deterministic PRNG: clean links at 5/30/60/100/150/200 ms RTT, 0.1 %, 1 %, 3 %, 5 % loss, variable jitter, sudden latency spike, sudden bandwidth reduction, Wi-Fi vs Ethernet, GPU overload, decoder overload, freeze/temporary disconnection, flapping link (hysteresis), jitter ceiling and Competitive (no adaptation); rolling percentiles; stability score; stats-collector deltas from synthetic `RTCStatsReport` entries and counter resets |
 | `tests/settings.test.ts` | Settings defaults, JSON round-trip, clamping and enum validation, ICE-server validation, built-in profile character, profile export/import with unique IDs and hostile-input sanitization; redaction of tokens, headers, e-mails, OAuth codes and public IPs |
 | `tests/services.test.ts` | **Integration against a mock Microsoft / Xbox Live / gssv backend**: device-code sign-in with `authorization_pending` polling, gamertag resolution, secure-store persistence, sign-out wipe; XBL3.0 header and gssv token exchange; console list merge (streaming + SmartGlass); full session flow (play → Provisioning ×2 → Provisioned → SDP with 204 polling → ICE → keepalive → DELETE); device-profile tiers; console-side failure codes; 401 → token refresh → retry; SmartGlass power envelope; ES256 request-signing byte layout and verification; `netsh wlan` parsing |
@@ -46,7 +46,7 @@ These could **not** be executed during development and must be checked on hardwa
 - [ ] Disconnect the controller mid-game → no stuck input on the console.
 - [ ] Switch audio output (e.g. Bluetooth headphones) mid-session; unplug the selected device → falls back to default.
 - [ ] Console message dialog (e.g. a system prompt) appears in NEXUS and the chosen button is honoured.
-- [ ] Keyboard & mouse mapping in a game; pointer lock and Esc release (pointer lock was blocked in 0.1.0; fixed in 0.2.0).
+- [ ] Keyboard & mouse in a game with no controller connected (Auto mode): click-to-capture, mouse look feel at default settings, Esc release, F1 key guide, wheel and side buttons, holding Ctrl + W does not close the window; plug a controller in mid-session and confirm Auto pauses keyboard & mouse.
 - [ ] Experimental microphone: party chat audio reaches the other side.
 - [ ] Screenshot saved to Pictures\NEXUS.
 - [ ] Two-hour session: no memory growth beyond a few hundred MB, stability score recorded.

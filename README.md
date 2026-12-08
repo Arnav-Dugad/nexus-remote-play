@@ -33,7 +33,8 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 - **GPU enhancement** (WebGPU): FSR 1 (EASU + RCAS), CAS, Lanczos, debanding, compression-artifact reduction, colour controls, render at native/1080p/1440p/1600p/4K, live before/after split, **measured** per-pass GPU cost.
 - **Performance overlay**: Minimal / Detailed / Engineering (frame-interval, RTT and jitter-buffer graphs), movable and scalable.
 - **Network Lab**: Wi-Fi and link details, latency to your Xbox streaming region, route trace, per-session RTT/jitter/loss/bitrate history, automatic diagnosis, direct-vs-relay comparison, privacy-safe diagnostic export.
-- **Controllers**: Xbox, Elite, DualSense, DualShock 4 and standard gamepads; deadzones, remapping, input tester with measured polling rate, Xbox-button chord, keyboard & mouse → virtual controller.
+- **No controller needed**: full keyboard & mouse play. Keys and mouse drive a virtual Xbox controller, so every game works. Raw mouse input, tunable mouse look (sensitivity, curve, anti-deadzone, smoothing), remappable keys, mouse buttons and wheel, a walk modifier, an F1 key guide, and Auto mode that turns it on whenever no controller is connected.
+- **Controllers**: Xbox, Elite, DualSense, DualShock 4 and standard gamepads; deadzones, remapping, live input diagram with measured polling rate, Xbox-button chord.
 - **Auto-update** from GitHub Releases, verified by SHA-512, never mid-session.
 - Controller, keyboard and screen-reader friendly UI; reduced-motion support.
 
@@ -56,13 +57,30 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist i
 
 | Shortcut | Action |
 |---|---|
+| F1 | Keyboard & mouse key guide |
+| F2 | Cycle performance overlay |
+| F8 | Screenshot (saved to Pictures\NEXUS) |
+| F9 | Mute / unmute |
+| F10 | Request a keyframe |
 | F11 | Toggle fullscreen |
-| Ctrl+Shift+S | Cycle performance overlay |
-| Ctrl+Shift+P | Screenshot (saved to Pictures\NEXUS) |
-| Ctrl+Shift+M | Mute / unmute |
-| Ctrl+Shift+K | Request a keyframe |
-| Ctrl+Shift+Q | Disconnect |
-| Hold View + Menu | Xbox (Guide) button |
+| Ctrl+Alt+Q | Disconnect |
+| Esc | Release the mouse (keyboard & mouse play) |
+| Hold View + Menu | Xbox (Guide) button on a controller |
+
+### Keyboard & mouse defaults
+
+| Action | Keys / mouse |
+|---|---|
+| Move | W A S D (Left Alt = walk) |
+| Look / aim | Mouse |
+| Fire (RT) / Aim (LT) | Left click / Right click |
+| A / B / X / Y | Space or Enter / Left Ctrl, C or Backspace / E or R / F |
+| LB / RB | Q or mouse back / G or mouse forward |
+| Sprint (left stick click) / Melee (right stick click) | Left Shift / V or middle click |
+| D-pad | 1–4, arrow keys, mouse wheel (up/down) |
+| View / Menu / Xbox button | Tab or M / P / Home |
+
+Everything is remappable in Settings › Controller.
 
 ## Building from source
 

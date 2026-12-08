@@ -171,8 +171,17 @@ export function HomeScreen() {
               <Field title="Start in fullscreen">
                 <Switch label="Start in fullscreen" checked={settings.display.startFullscreen} onChange={(v) => void s.saveSettings((x) => ({ ...x, display: { ...x.display, startFullscreen: v } }))} />
               </Field>
-              <Field title="Keyboard & mouse">
-                <Switch label="Keyboard and mouse" checked={settings.controller.keyboardMouse} onChange={(v) => void s.saveSettings((x) => ({ ...x, controller: { ...x.controller, keyboardMouse: v } }))} />
+              <Field title="Keyboard & mouse" description="Auto: on when no controller is connected">
+                <Segmented
+                  label="Keyboard and mouse mode"
+                  value={settings.controller.kbmMode}
+                  options={[
+                    { value: 'off', label: 'Off' },
+                    { value: 'auto', label: 'Auto' },
+                    { value: 'on', label: 'On' }
+                  ]}
+                  onChange={(v) => void s.saveSettings((x) => ({ ...x, controller: { ...x.controller, kbmMode: v } }))}
+                />
               </Field>
             </div>
           </Card>

@@ -1,6 +1,6 @@
 # Known limitations
 
-Honest list of what NEXUS 0.2 does not do, does not do yet, or cannot do.
+Honest list of what NEXUS 0.3 does not do, does not do yet, or cannot do.
 
 ## Verification status
 
@@ -23,7 +23,9 @@ Honest list of what NEXUS 0.2 does not do, does not do yet, or cannot do.
 
 * **Exclusive-mode WASAPI audio** is not available inside Chromium. Audio uses shared-mode WASAPI with WebRTC's own A/V synchronisation.
 * **Controller battery level** is not exposed by the Windows Gamepad API, so it is not shown.
-* **Xbox (Guide) button**: Windows/XInput hides it from applications; use the View + Menu hold (configurable).
+* **Xbox (Guide) button**: Windows/XInput hides it from applications; use the View + Menu hold (configurable), or the Home key in keyboard & mouse play.
+* **Keyboard & mouse are translated to a virtual controller.** A console in Remote Play receives controller input, so games see a gamepad: mouse look is stick-based (with tunable curve and anti-deadzone), not 1:1 pointer aiming, and in-game prompts show controller buttons. Native mouse/keyboard reports exist in the streaming protocol for some cloud titles but are not supported for console Remote Play by NEXUS.
+* **Windows-reserved keys**: the Windows key, Alt+Tab and Ctrl+Alt+Del cannot be captured. Esc always releases the mouse. Pressing Shift five times can open the Windows Sticky Keys prompt; turn that shortcut off in Windows Settings › Accessibility › Keyboard.
 * **Impulse-trigger rumble** depends on Chromium/Windows support for `trigger-rumble` on that controller.
 * **DualSense adaptive triggers / touchpad / gyro** are not forwarded (the Xbox protocol has no equivalent).
 * **Xbox Wireless Adapter** works when Windows exposes the controller as a standard gamepad (normal case).

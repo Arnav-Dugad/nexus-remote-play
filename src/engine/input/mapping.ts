@@ -1,4 +1,4 @@
-import type { ControllerSettings } from '../../shared/types'
+import type { ControllerSettings, MouseInput, MouseLookSettings } from '../../shared/types'
 import { ButtonBit, type GamepadState, type XboxButton } from '../protocol/inputPacket'
 
 export interface RawButton {
@@ -94,16 +94,46 @@ export function mergeStates(a: GamepadState, b: GamepadState): GamepadState {
   }
 }
 
+/** Full stick deflection at this mouse speed (counts per ms) with sensitivity 1. ~1500 counts/s. */
+export const MOUSE_FULL_SPEED = 1.5
+
 /**
- * Keyboard and mouse -> virtual Xbox controller. Mouse motion drives the right stick with a short
- * decay so camera movement stops when the mouse stops. Left/right click map to RT/LT.
+ * Converts mouse velocity to right-stick deflection (one axis pair).
+ * velocity -> scale by sensitivity -> response curve -> anti-deadzone -> clamp to the unit circle.
+ * Exported for tests and the settings preview.
+ */
+export function mouseToStick(vx: number, vy: number, m: MouseLookSettings): [number, number] {
+  const sx = vx * m.sensitivity
+  const sy = vy * m.sensitivity * m.yRatio * (m.invertY ? -1 : 1)
+  const speed = Math.hypot(sx, sy)
+  if (speed < 0.004) return [0, 0] // sub-pixel noise
+  const lin = Math.min(1, speed / MOUSE_FULL_SPEED)
+  const shaped = Math.pow(lin, m.curve)
+  const mag = Math.min(1, m.antiDeadzone + (1 - m.antiDeadzone) * shaped)
+  // Screen Y grows downward; stick +Y is up.
+  return [(sx / speed) * mag, (-sy / speed) * mag]
+}
+
+const MOUSE_BUTTON_NAMES: Record<number, MouseInput> = { 0: 'Left', 1: 'Middle', 2: 'Right', 3: 'Back', 4: 'Forward' }
+const WHEEL_PULSE_MS = 90
+
+/**
+ * Keyboard and mouse -> virtual Xbox controller (what the console and every game understand).
+ *
+ * Mouse look: raw deltas are accumulated between polls, converted to a velocity, smoothed with a
+ * time-based exponential filter and mapped to right-stick deflection with a response curve and an
+ * anti-deadzone. The stick returns to centre within a few milliseconds of the mouse stopping.
  */
 export class KeyboardMouseMapper {
   private keys = new Set<string>()
-  private mouseButtons = 0
-  private rsX = 0
-  private rsY = 0
-  private lastMove = 0
+  private mouseInputs = new Set<MouseInput>()
+  private wheelUntil: Partial<Record<MouseInput, number>> = {}
+  private accX = 0
+  private accY = 0
+  private vx = 0
+  private vy = 0
+  private lastSample = -1
+  private lastMotion = -Infinity
 
   constructor(private cfg: ControllerSettings) {}
 
@@ -124,39 +154,72 @@ export class KeyboardMouseMapper {
   }
 
   mouseDown(button: number): void {
-    this.mouseButtons |= 1 << button
+    const name = MOUSE_BUTTON_NAMES[button]
+    if (name) this.mouseInputs.add(name)
   }
 
   mouseUp(button: number): void {
-    this.mouseButtons &= ~(1 << button)
+    const name = MOUSE_BUTTON_NAMES[button]
+    if (name) this.mouseInputs.delete(name)
   }
 
+  /** Wheel ticks become short presses of the mapped control. */
+  wheel(deltaY: number, now: number): void {
+    if (deltaY === 0) return
+    this.wheelUntil[deltaY < 0 ? 'WheelUp' : 'WheelDown'] = now + WHEEL_PULSE_MS
+  }
+
+  /** Raw relative motion (pointer-locked movementX/Y). Accumulated until the next sample. */
   mouseMove(dx: number, dy: number, now: number): void {
-    const k = 0.045 * this.cfg.mouseSensitivity
-    this.rsX = Math.max(-1, Math.min(1, dx * k))
-    this.rsY = Math.max(-1, Math.min(1, -dy * k))
-    this.lastMove = now
+    this.accX += dx
+    this.accY += dy
+    this.lastMotion = now
   }
 
   /** Releases everything (focus loss, disconnect) so no input can get stuck. */
   reset(): void {
     this.keys.clear()
-    this.mouseButtons = 0
-    this.rsX = 0
-    this.rsY = 0
+    this.mouseInputs.clear()
+    this.wheelUntil = {}
+    this.accX = this.accY = this.vx = this.vy = 0
+  }
+
+  private sampleMouse(now: number): [number, number] {
+    if (this.lastSample < 0) {
+      this.lastSample = now
+      this.accX = this.accY = 0
+      return [0, 0]
+    }
+    const dt = Math.max(0.5, now - this.lastSample)
+    this.lastSample = now
+    const instX = this.accX / dt
+    const instY = this.accY / dt
+    this.accX = this.accY = 0
+    const alpha = 1 - Math.exp(-dt / Math.max(1, this.cfg.mouse.smoothingMs))
+    this.vx += (instX - this.vx) * alpha
+    this.vy += (instY - this.vy) * alpha
+    // Hard stop shortly after motion ends so the camera never drifts.
+    if (now - this.lastMotion > this.cfg.mouse.smoothingMs * 3 + 12) this.vx = this.vy = 0
+    return mouseToStick(this.vx, this.vy, this.cfg.mouse)
+  }
+
+  private active(target: string, now: number): boolean {
+    for (const code of this.keys) if (this.cfg.keyMap[code] === target) return true
+    for (const input of this.mouseInputs) if (this.cfg.mouseMap[input] === target) return true
+    for (const w of ['WheelUp', 'WheelDown'] as const) if ((this.wheelUntil[w] ?? 0) > now && this.cfg.mouseMap[w] === target) return true
+    return false
   }
 
   state(index: number, now: number): GamepadState {
     let buttons = 0
+    for (const name of Object.keys(ButtonBit) as XboxButton[]) if (this.active(name, now)) buttons |= ButtonBit[name]
     let lx = 0
     let ly = 0
     let rxK = 0
     let ryK = 0
     for (const code of this.keys) {
       const t = this.cfg.keyMap[code]
-      if (!t) continue
-      if (t in ButtonBit) buttons |= ButtonBit[t as XboxButton]
-      else if (t === 'LeftStickUp') ly += 1
+      if (t === 'LeftStickUp') ly += 1
       else if (t === 'LeftStickDown') ly -= 1
       else if (t === 'LeftStickLeft') lx -= 1
       else if (t === 'LeftStickRight') lx += 1
@@ -170,26 +233,20 @@ export class KeyboardMouseMapper {
       lx /= mag
       ly /= mag
     }
-    // Mouse look decays to zero ~40 ms after the last movement event.
-    const age = now - this.lastMove
-    const decay = age > 40 ? 0 : 1
-    const lt = this.keyTrigger('LeftTrigger') || (this.mouseButtons & 0b100) !== 0 ? 1 : 0 // right click
-    const rt = this.keyTrigger('RightTrigger') || (this.mouseButtons & 0b1) !== 0 ? 1 : 0 // left click
-    if (this.mouseButtons & 0b10) buttons |= ButtonBit.RightThumb // middle click
+    if (this.active('WalkModifier', now)) {
+      lx *= 0.45
+      ly *= 0.45
+    }
+    const [mx, my] = this.sampleMouse(now)
     return {
       index,
       buttons,
       lx,
       ly,
-      rx: rxK !== 0 ? rxK : this.rsX * decay,
-      ry: ryK !== 0 ? ryK : this.rsY * decay,
-      lt,
-      rt
+      rx: rxK !== 0 ? Math.sign(rxK) : mx,
+      ry: ryK !== 0 ? Math.sign(ryK) : my,
+      lt: this.active('LeftTrigger', now) ? 1 : 0,
+      rt: this.active('RightTrigger', now) ? 1 : 0
     }
-  }
-
-  private keyTrigger(name: string): boolean {
-    for (const code of this.keys) if (this.cfg.keyMap[code] === name) return true
-    return false
   }
 }

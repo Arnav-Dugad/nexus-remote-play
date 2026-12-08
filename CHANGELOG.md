@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 (2026-12-08)
+
+**Play without a controller: full keyboard & mouse support**
+- New **Auto** mode (default): keyboard & mouse switch on whenever no controller is connected, and pause when one is plugged in. **Always on** merges both; **Off** disables it.
+- Rebuilt mouse look: raw high-rate mouse input (`pointerrawupdate`, unaccelerated when Windows allows), motion accumulated between polls so nothing is lost, velocity smoothing, response curve and an anti-deadzone so slow aiming registers past games' stick deadzones. Sensitivity, vertical ratio, invert Y, curve and smoothing are adjustable.
+- All mouse buttons, both side buttons and the wheel are remappable (wheel ticks become short button presses).
+- New default key layout following PC conventions (WASD, Space/Enter = A, Ctrl/C/Backspace = B, E/R = X, F = Y, Q/G = bumpers, Shift = sprint, V = melee, Alt = walk, 1–4 = D-pad, Tab/M = View, P = Menu); several keys can drive one control; Ctrl and Alt work as game keys.
+- In-stream "Click to play with mouse & keyboard" prompt, Esc releases the mouse, **F1** shows a key guide generated from your bindings.
+- Test area in Settings › Controller: capture the mouse and watch the live controller diagram respond.
+
+**Changed shortcuts** (so they never collide with game keys): F1 key guide, F2 statistics, F8 screenshot, F9 mute, F10 keyframe, F11 fullscreen, **Ctrl+Alt+Q** disconnect.
+
+**Fixes**
+- Removed the default application menu, whose hidden shortcuts (Ctrl+W close, Ctrl+R reload) could fire while holding Ctrl to crouch.
+- The toolbar no longer pops up from mouse-look movement while the mouse is captured.
+- Release workflow creates one release per version (no more duplicates).
+
+Settings from earlier versions are migrated automatically (keyboard & mouse "on" stays on; sensitivity is kept).
+
 ## 0.2.0 (2026-12-08)
 
 First release after a real-console test (sign-in, console discovery and a LAN session with an Xbox Series X all worked).

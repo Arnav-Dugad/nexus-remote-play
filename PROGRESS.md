@@ -2,6 +2,13 @@
 
 Living state of the project, kept so work can resume after a context reset. Newest first.
 
+## 2026-12-08: v0.3.0
+
+* Full keyboard & mouse play: Auto/On/Off mode (Auto = on when no pad), velocity-based mouse look with anti-deadzone/curve/smoothing over raw `pointerrawupdate` deltas, remappable mouse buttons/wheel, walk modifier, new PC-style default keymap, capture prompt, F1 key guide, test area in Settings. Settings schema migrated (`keyboardMouse`/`mouseSensitivity` → `kbmMode`/`mouse`/`mouseMap`).
+* App shortcuts moved to F-keys + Ctrl+Alt+Q; default Electron menu removed (Ctrl+W/Ctrl+R accelerators).
+* Release workflow fixed to avoid duplicate releases (draft first, verify, publish).
+* Not yet verified in a real game: mouse-look feel and defaults (tune `MOUSE_FULL_SPEED`, anti-deadzone, curve from user feedback).
+
 ## 2026-12-08: v0.2.0
 
 * **First real-console test (from the user's diagnostic report):** XAL sign-in, console discovery and a 2.5-minute LAN session with an Xbox Series X worked (H.264 Main L4.2, host candidate, 2 ms RTT, 0 % loss, stability 96). The console sent 1280×720 at about 6 Mb/s for a 1080p request.

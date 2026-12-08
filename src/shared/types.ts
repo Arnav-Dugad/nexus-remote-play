@@ -65,9 +65,29 @@ export interface ControllerSettings {
   buttonMap: Record<string, number>
   /** Hold View+Menu for this many ms to press the Xbox (Nexus) button. 0 disables. */
   guideChordMs: number
-  keyboardMouse: boolean
-  mouseSensitivity: number // 0.1..5
+  /** off: never; auto: whenever no controller is connected; on: always (merged with any controller). */
+  kbmMode: KbmMode
+  mouse: MouseLookSettings
+  /** Mouse button / wheel -> virtual controller control. */
+  mouseMap: Record<MouseInput, string>
   keyMap: Record<string, string> // KeyboardEvent.code -> Xbox button / axis name
+}
+
+export type KbmMode = 'off' | 'auto' | 'on'
+export type MouseInput = 'Left' | 'Right' | 'Middle' | 'Back' | 'Forward' | 'WheelUp' | 'WheelDown'
+
+/** Mouse motion -> right stick ("mouse look"). */
+export interface MouseLookSettings {
+  sensitivity: number // 0.1..5
+  /** Vertical sensitivity relative to horizontal. */
+  yRatio: number // 0.3..2
+  invertY: boolean
+  /** Minimum stick deflection for any movement, to get past games' built-in stick deadzones. */
+  antiDeadzone: number // 0..0.5
+  /** Response exponent: <1 boosts small movements, >1 adds precision at low speed. */
+  curve: number // 0.4..2
+  /** Velocity smoothing time constant in ms. Lower is more responsive. */
+  smoothingMs: number // 2..40
 }
 
 export interface AudioSettings {

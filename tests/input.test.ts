@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GuideChord, KeyboardMouseMapper, mapStandardGamepad, mergeStates, radialDeadzone, sameState, triggerDeadzone } from '../src/engine/input/mapping'
+import { GuideChord, KeyboardMouseMapper, mapStandardGamepad, mergeStates, mouseToStick, radialDeadzone, sameState, triggerDeadzone } from '../src/engine/input/mapping'
 import { ButtonBit } from '../src/engine/protocol/inputPacket'
 import { DEFAULT_CONTROLLER } from '../src/shared/settings'
 import { controllerName } from '../src/engine/input/inputManager'
@@ -62,8 +62,10 @@ describe('standard gamepad mapping', () => {
 })
 
 describe('keyboard and mouse virtual controller', () => {
+  const cfg = { ...DEFAULT_CONTROLLER, kbmMode: 'on' as const }
+
   it('maps WASD to the left stick with normalized diagonals and keys to buttons', () => {
-    const k = new KeyboardMouseMapper({ ...DEFAULT_CONTROLLER, keyboardMouse: true })
+    const k = new KeyboardMouseMapper(cfg)
     k.keyDown('KeyW')
     k.keyDown('KeyD')
     k.keyDown('Space')
@@ -75,19 +77,47 @@ describe('keyboard and mouse virtual controller', () => {
     expect(k.keyDown('F13')).toBe(false)
   })
 
-  it('maps mouse motion to the right stick with decay and clicks to triggers', () => {
-    const k = new KeyboardMouseMapper(DEFAULT_CONTROLLER)
-    k.mouseMove(10, -10, 100)
-    const s = k.state(0, 110)
-    expect(s.rx).toBeGreaterThan(0)
-    expect(s.ry).toBeGreaterThan(0)
-    expect(k.state(0, 200).rx).toBe(0)
+  it('supports several keys for one control and Ctrl/Alt as game keys', () => {
+    const k = new KeyboardMouseMapper(cfg)
+    k.keyDown('ControlLeft')
+    expect(k.state(0, 0).buttons & ButtonBit.B).toBeTruthy()
+    k.keyUp('ControlLeft')
+    k.keyDown('Backspace')
+    expect(k.state(0, 0).buttons & ButtonBit.B).toBeTruthy()
+  })
+
+  it('walk modifier scales movement down', () => {
+    const k = new KeyboardMouseMapper(cfg)
+    k.keyDown('KeyW')
+    expect(k.state(0, 0).ly).toBeCloseTo(1)
+    k.keyDown('AltLeft')
+    expect(k.state(0, 0).ly).toBeCloseTo(0.45)
+  })
+
+  it('maps mouse buttons through the mouse map, including side buttons', () => {
+    const k = new KeyboardMouseMapper(cfg)
     k.mouseDown(0)
-    expect(k.state(0, 200).rt).toBe(1)
+    k.mouseDown(2)
+    k.mouseDown(3)
+    const s = k.state(0, 0)
+    expect(s.rt).toBe(1)
+    expect(s.lt).toBe(1)
+    expect(s.buttons & ButtonBit.LeftShoulder).toBeTruthy()
+    k.mouseUp(0)
+    expect(k.state(0, 0).rt).toBe(0)
+  })
+
+  it('turns a wheel tick into a short press of the mapped control', () => {
+    const k = new KeyboardMouseMapper(cfg)
+    k.wheel(-120, 1000)
+    expect(k.state(0, 1010).buttons & ButtonBit.DPadUp).toBeTruthy()
+    expect(k.state(0, 1200).buttons & ButtonBit.DPadUp).toBeFalsy()
+    k.wheel(120, 2000)
+    expect(k.state(0, 2010).buttons & ButtonBit.DPadDown).toBeTruthy()
   })
 
   it('reset releases everything (prevents stuck inputs on focus loss)', () => {
-    const k = new KeyboardMouseMapper(DEFAULT_CONTROLLER)
+    const k = new KeyboardMouseMapper(cfg)
     k.keyDown('KeyW')
     k.mouseDown(0)
     k.reset()
@@ -95,6 +125,71 @@ describe('keyboard and mouse virtual controller', () => {
     expect(s.buttons).toBe(0)
     expect(s.ly).toBe(0)
     expect(s.rt).toBe(0)
+  })
+})
+
+describe('mouse look', () => {
+  const m = DEFAULT_CONTROLLER.mouse
+
+  it('returns zero for no motion and the anti-deadzone floor for tiny motion', () => {
+    expect(mouseToStick(0, 0, m)).toEqual([0, 0])
+    const [x] = mouseToStick(0.01, 0, m)
+    expect(x).toBeGreaterThanOrEqual(m.antiDeadzone)
+    expect(x).toBeLessThan(m.antiDeadzone + 0.1)
+  })
+
+  it('saturates at full deflection for fast motion and keeps direction', () => {
+    const [x, y] = mouseToStick(10, 0, m)
+    expect(x).toBeCloseTo(1)
+    expect(y).toBeCloseTo(0)
+    const [dx, dy] = mouseToStick(5, 5, { ...m, yRatio: 1 })
+    expect(Math.hypot(dx, dy)).toBeCloseTo(1)
+    expect(dy).toBeLessThan(0) // mouse down = look down
+  })
+
+  it('is monotonic in speed and scales with sensitivity', () => {
+    const a = mouseToStick(0.3, 0, m)[0]
+    const b = mouseToStick(0.6, 0, m)[0]
+    expect(b).toBeGreaterThan(a)
+    expect(mouseToStick(0.3, 0, { ...m, sensitivity: 2 })[0]).toBeGreaterThan(a)
+  })
+
+  it('honours invert Y and vertical ratio', () => {
+    const normal = mouseToStick(0, -0.5, { ...m, antiDeadzone: 0 })[1]
+    expect(normal).toBeGreaterThan(0) // mouse up = look up
+    expect(mouseToStick(0, -0.5, { ...m, antiDeadzone: 0, invertY: true })[1]).toBeCloseTo(-normal)
+    expect(mouseToStick(0, -0.5, { ...m, antiDeadzone: 0, yRatio: 0.5 })[1]).toBeLessThan(normal)
+  })
+
+  it('accumulates motion between polls and stops quickly when the mouse stops', () => {
+    const k = new KeyboardMouseMapper(DEFAULT_CONTROLLER)
+    k.state(0, 0)
+    // 1500 counts/s for 40 ms, delivered as one event every ~1 ms (high-rate mouse), polled every 4 ms
+    let t = 0
+    let rx = 0
+    for (let i = 0; i < 40; i++) {
+      t += 1
+      k.mouseMove(1.5, 0, t)
+      if (i % 4 === 3) rx = k.state(0, t).rx
+    }
+    expect(rx).toBeGreaterThan(0.8)
+    // no more motion: stick returns to zero within a few polls
+    let after = 1
+    for (let i = 0; i < 20; i++) {
+      t += 4
+      after = k.state(0, t).rx
+    }
+    expect(after).toBe(0)
+  })
+
+  it('does not lose movement when several events arrive between polls', () => {
+    const one = new KeyboardMouseMapper(DEFAULT_CONTROLLER)
+    const many = new KeyboardMouseMapper(DEFAULT_CONTROLLER)
+    one.state(0, 0)
+    many.state(0, 0)
+    one.mouseMove(4, 0, 4)
+    for (let i = 1; i <= 4; i++) many.mouseMove(1, 0, i)
+    expect(many.state(0, 4).rx).toBeCloseTo(one.state(0, 4).rx, 5)
   })
 })
 

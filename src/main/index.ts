@@ -1,4 +1,4 @@
-import { app, BrowserWindow, crashReporter, dialog, ipcMain, powerMonitor, session, shell } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, ipcMain, Menu, powerMonitor, session, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { IPC, type IpcResult } from '../shared/ipc'
@@ -338,6 +338,9 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   mlog.info(`NEXUS ${app.getVersion()} starting (Electron ${process.versions.electron}, GPU preference ${initial.gpuPreference})`)
   updater = new Updater()
+  // No application menu: its default accelerators (Ctrl+W close, Ctrl+R reload, Ctrl+M minimise…)
+  // would fire while a player holds Ctrl for crouch in keyboard & mouse play.
+  Menu.setApplicationMenu(null)
 
   // Permissions: microphone (voice chat), fullscreen and pointer lock (keyboard & mouse play); everything else denied.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write'].includes(permission)))

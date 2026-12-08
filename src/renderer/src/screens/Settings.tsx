@@ -3,10 +3,11 @@ import { listAudioDevices } from '../../../engine/audio/audioController'
 import { InputManager, type ConnectedPad } from '../../../engine/input/inputManager'
 import { ButtonBit, type GamepadState } from '../../../engine/protocol/inputPacket'
 import { allProfiles, BUILT_IN_PROFILES, parseProfileImport, serializeProfile, slug } from '../../../shared/profiles'
-import { DEFAULT_BUTTON_MAP, DEFAULT_KEY_MAP, KEY_TARGETS, XBOX_BUTTONS } from '../../../shared/settings'
+import { DEFAULT_BUTTON_MAP, DEFAULT_CONTROLLER, DEFAULT_KEY_MAP, DEFAULT_MOUSE_MAP, KEY_TARGETS, MOUSE_INPUTS, MOUSE_TARGETS, XBOX_BUTTONS } from '../../../shared/settings'
 import type { LogEntryForUi, Settings, StreamProfile, StreamProfileSettings } from '../../../shared/types'
 import { Icon, type IconName } from '../components/Icon'
 import { ControllerDiagram } from '../components/Artwork'
+import { keyLabel, MOUSE_LABEL, TARGET_LABEL } from '../components/KeyGuide'
 import { SignInPanel } from '../components/SignIn'
 import { Callout, Card, Field, InfoTip, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
 import { nx } from '../lib/bridge'
@@ -460,9 +461,13 @@ function InputTester() {
   const [pads, setPads] = useState<ConnectedPad[]>([])
   const [poll, setPoll] = useState({ hz: 0, jitterMs: 0 })
   const mgr = useRef<InputManager | null>(null)
+  const testArea = useRef<HTMLDivElement>(null)
+  const [kbm, setKbm] = useState({ active: false, captured: false })
   useEffect(() => {
     const m = new InputManager(settings.controller, { onStates: (s) => s[0] && setState(s.find((x) => x.index === 0) ?? s[0]), onPadsChanged: setPads })
+    m.onKbmChange = setKbm
     m.start()
+    if (testArea.current) m.attachKeyboardMouse(testArea.current)
     mgr.current = m
     const t = setInterval(() => setPoll(m.pollStats()), 1000)
     return () => {
@@ -500,6 +505,30 @@ function InputTester() {
           </div>
           <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>Values shown after your deadzones and remapping, exactly as sent to the console.</span>
         </div>
+      </div>
+      <div
+        ref={testArea}
+        className="mouse-test"
+        data-captured={kbm.captured}
+        role="button"
+        tabIndex={0}
+        aria-label="Keyboard and mouse test area"
+      >
+        {settings.controller.kbmMode === 'off' ? (
+          <span>Keyboard & mouse is off. Turn it on below to test it here.</span>
+        ) : !kbm.active ? (
+          <span>A controller is connected, so Auto mode has paused keyboard & mouse. Choose "Always on" below to use both.</span>
+        ) : kbm.captured ? (
+          <span>
+            <strong style={{ color: 'var(--text-1)' }}>Mouse captured.</strong> Move the mouse, click and press keys; the diagram shows what the console receives. Press Esc to release.
+          </span>
+        ) : (
+          <span>
+            <strong style={{ color: 'var(--text-1)' }}>Click here to test mouse & keyboard</strong>
+            <br />
+            The first click captures the mouse; Esc releases it.
+          </span>
+        )}
       </div>
       {pads.some((p) => p.vibration) && (
         <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => mgr.current?.testRumble(0)}>
@@ -553,7 +582,8 @@ function ControllerSection() {
     km[code as string] = keyTarget
     setC({ keyMap: km })
   })
-  const keyFor = (t: string) => Object.entries(c.keyMap).find(([, v]) => v === t)?.[0] ?? '—'
+  const keysFor = (t: string) => Object.entries(c.keyMap).filter(([, v]) => v === t).map(([k]) => k)
+  const setMouse = (patch: Partial<typeof c.mouse>) => setC({ mouse: { ...c.mouse, ...patch } })
   return (
     <>
       <Card title="Input tester" icon="gamepad">
@@ -597,23 +627,73 @@ function ControllerSection() {
           ))}
         </div>
       </Card>
-      <Card title="Keyboard & mouse" icon="keyboard" actions={<button className="btn sm ghost" onClick={() => setC({ keyMap: { ...DEFAULT_KEY_MAP } })}>Reset</button>}>
-        <Field title="Enable keyboard & mouse" description="Mouse moves the right stick; left click is RT, right click LT">
-          <Switch label="Enable keyboard and mouse" checked={c.keyboardMouse} onChange={(v) => setC({ keyboardMouse: v })} />
+      <Card
+        title="Keyboard & mouse"
+        icon="keyboard"
+        actions={
+          <button className="btn sm ghost" onClick={() => setC({ keyMap: { ...DEFAULT_KEY_MAP }, mouseMap: { ...DEFAULT_MOUSE_MAP }, mouse: { ...DEFAULT_CONTROLLER.mouse } })}>
+            Reset all
+          </button>
+        }
+      >
+        <Callout tone="neutral">
+          Keyboard and mouse drive a virtual Xbox controller, so every game works without changes. The mouse moves the right stick (camera/aim), WASD the left stick. In a stream, click to capture the mouse, press Esc to release it and F1 to see the keys.
+        </Callout>
+        <Field title="Mode" description="Auto turns keyboard & mouse on whenever no controller is connected">
+          <Segmented
+            label="Keyboard and mouse mode"
+            value={c.kbmMode}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'auto', label: 'Auto' },
+              { value: 'on', label: 'Always on' }
+            ]}
+            onChange={(v) => setC({ kbmMode: v })}
+          />
         </Field>
-        <Field title="Mouse sensitivity">
-          <Slider label="Mouse sensitivity" value={c.mouseSensitivity} min={0.1} max={5} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => setC({ mouseSensitivity: v })} />
+        <h3 style={{ marginTop: 'var(--s5)' }}>Mouse look</h3>
+        <Field title="Sensitivity" description="How far the camera turns for a given mouse movement">
+          <Slider label="Mouse sensitivity" value={c.mouse.sensitivity} min={0.1} max={5} format={(v) => `${v.toFixed(2)}×`} onChange={(v) => setMouse({ sensitivity: v })} />
         </Field>
+        <Field title="Vertical sensitivity" description="Up/down speed relative to left/right">
+          <Slider label="Vertical sensitivity" value={c.mouse.yRatio} min={0.3} max={2} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setMouse({ yRatio: v })} />
+        </Field>
+        <Field title="Invert vertical look">
+          <Switch label="Invert vertical look" checked={c.mouse.invertY} onChange={(v) => setMouse({ invertY: v })} />
+        </Field>
+        <Field title="Anti-deadzone" description="Games ignore small stick movements; raise this if slow mouse movements do nothing">
+          <Slider label="Anti-deadzone" value={c.mouse.antiDeadzone} min={0} max={0.5} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setMouse({ antiDeadzone: v })} />
+        </Field>
+        <Field title="Response curve" description="Below 1 boosts small movements; above 1 adds precision for fine aiming">
+          <Slider label="Response curve" value={c.mouse.curve} min={0.4} max={2} format={(v) => v.toFixed(2)} onChange={(v) => setMouse({ curve: v })} />
+        </Field>
+        <Field title="Smoothing" description="Lower feels more direct; higher hides uneven mouse reports">
+          <Slider label="Mouse smoothing" value={c.mouse.smoothingMs} min={2} max={40} step={1} format={(v) => `${Math.round(v)} ms`} onChange={(v) => setMouse({ smoothingMs: Math.round(v) })} />
+        </Field>
+        <h3 style={{ marginTop: 'var(--s5)' }}>Mouse buttons</h3>
+        <div className="grid cols-2" style={{ columnGap: 'var(--s8)' }}>
+          {MOUSE_INPUTS.map((mi) => (
+            <Field key={mi} title={MOUSE_LABEL[mi]}>
+              <Select label={MOUSE_LABEL[mi]} value={c.mouseMap[mi]} options={MOUSE_TARGETS.map((t) => ({ value: t, label: TARGET_LABEL[t] ?? t }))} onChange={(v) => setC({ mouseMap: { ...c.mouseMap, [mi]: v } })} />
+            </Field>
+          ))}
+        </div>
+        <h3 style={{ marginTop: 'var(--s5)' }}>Keys</h3>
         <div className="grid cols-2" style={{ columnGap: 'var(--s8)' }}>
           {KEY_TARGETS.map((t) => (
-            <Field key={t} title={t}>
-              <span className="kbd">{keyFor(t)}</span>
+            <Field key={t} title={TARGET_LABEL[t] ?? t}>
+              <span className="row" style={{ gap: 4 }}>
+                {keysFor(t).length ? keysFor(t).map((k) => <span key={k} className="kbd">{keyLabel(k)}</span>) : <span className="kbd">—</span>}
+              </span>
               <button className="btn sm" onClick={() => (setKeyTarget(t), setKcap(t))}>
                 {kcap === t ? 'Press a key…' : 'Change'}
               </button>
             </Field>
           ))}
         </div>
+        <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
+          Changing a control replaces all keys bound to it with the one you press. Esc and F-keys are reserved for NEXUS. Tip: turn off the Windows Sticky Keys shortcut (Settings › Accessibility › Keyboard) so pressing Shift repeatedly doesn't open a prompt mid-game.
+        </span>
       </Card>
     </>
   )

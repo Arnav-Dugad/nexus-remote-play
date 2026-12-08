@@ -63,6 +63,22 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'kbm') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
+    await js('location.reload()')
+    await wait(2000)
+    await clickText('.nav-item', 'Settings')
+    await clickText('.nav-item', 'Controller')
+    await wait(500)
+    await js(`document.querySelector('.mouse-test')?.scrollIntoView({ block: 'center' })`)
+    await shot('kbm-01-tester')
+    await js(`[...document.querySelectorAll('h3')].find(h => h.textContent.includes('Keyboard & mouse'))?.scrollIntoView({ block: 'start' })`)
+    await shot('kbm-02-settings')
+    await js(`[...document.querySelectorAll('h3')].find(h => h.textContent.trim() === 'Mouse buttons')?.scrollIntoView({ block: 'start' })`)
+    await shot('kbm-03-buttons')
+    app.quit()
+    return
+  }
   if (only === 'studio') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
     await js('location.reload()')

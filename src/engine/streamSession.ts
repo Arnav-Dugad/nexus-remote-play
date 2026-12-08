@@ -73,6 +73,7 @@ export interface SessionEvents {
   title: { titleId?: string; name?: string }
   dialog: { id: string; title: string; text: string; buttons: string[] }
   negotiated: { codec: string; resolutionTier: string }
+  kbm: { active: boolean; captured: boolean }
   warning: string
 }
 
@@ -127,6 +128,7 @@ export class StreamSession {
       onStates: (s) => this.sendInput(s),
       onPadsChanged: (pads) => this.onPadsChanged(pads)
     })
+    this.input.onKbmChange = (k) => this.emit('kbm', k)
     this.input.onPointerLockError = (m) => this.emit('warning', `Mouse capture was blocked by the system (${m}). Click the stream again to retry.`)
     this.enhancementLevel = opts.profile.renderMode === 'enhanced' ? 2 : 0
     this.adaptive = new AdaptiveEngine({
@@ -532,7 +534,7 @@ export class StreamSession {
     }, 400)
     inp.send(encodeClientMetadata(this.seq++, 1, performance.now()))
     for (const m of clientConfiguration(1920, 1080, this.installId())) msg.send(m)
-    if (this.opts.controller.keyboardMouse) this.input.attachKeyboardMouse(this.renderer.element)
+    this.input.attachKeyboardMouse(this.renderer.element)
     this.opts.log('info', 'handshake complete; input active')
   }
 
@@ -618,8 +620,8 @@ export class StreamSession {
   setControllerConfig(c: ControllerSettings): void {
     this.opts.controller = c
     this.input.setConfig(c)
-    if (c.keyboardMouse && this.state === 'streaming') this.input.attachKeyboardMouse(this.renderer.element)
-    else if (!c.keyboardMouse) this.input.detachKeyboardMouse()
+    if (c.kbmMode === 'off') this.input.detachKeyboardMouse()
+    else if (this.state === 'streaming') this.input.attachKeyboardMouse(this.renderer.element)
   }
 
   setAudioConfig(a: AudioSettings): void {

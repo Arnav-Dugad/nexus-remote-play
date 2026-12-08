@@ -17,7 +17,7 @@ describe('settings persistence & validation', () => {
 
   it('clamps out-of-range values and rejects unknown enums', () => {
     const s = sanitizeSettings({
-      controller: { leftStickDeadzone: 9, mouseSensitivity: -3, keyMap: { KeyW: 'LeftStickUp', KeyX: 'FireMissiles' } },
+      controller: { leftStickDeadzone: 9, mouse: { sensitivity: -3, curve: 9 }, mouseMap: { Left: 'Teleport', Right: 'A' }, keyMap: { KeyW: 'LeftStickUp', KeyX: 'FireMissiles' } },
       audio: { volume: 7 },
       display: { overlayLevel: 'ultra', overlayOpacity: 0 },
       gpuPreference: 'quantum',
@@ -25,7 +25,10 @@ describe('settings persistence & validation', () => {
       locale: '../../etc'
     })
     expect(s.controller.leftStickDeadzone).toBe(0.5)
-    expect(s.controller.mouseSensitivity).toBe(0.1)
+    expect(s.controller.mouse.sensitivity).toBe(0.1)
+    expect(s.controller.mouse.curve).toBe(2)
+    expect(s.controller.mouseMap.Left).toBe('RightTrigger')
+    expect(s.controller.mouseMap.Right).toBe('A')
     expect(s.controller.keyMap).toEqual({ KeyW: 'LeftStickUp' })
     expect(s.audio.volume).toBe(1)
     expect(s.display.overlayLevel).toBe('minimal')
@@ -33,6 +36,15 @@ describe('settings persistence & validation', () => {
     expect(s.gpuPreference).toBe('high-performance')
     expect(s.maxReconnectAttempts).toBe(20)
     expect(s.locale).toBe('en-US')
+  })
+
+  it('migrates keyboard & mouse settings saved by 0.1/0.2', () => {
+    const enabled = sanitizeSettings({ controller: { keyboardMouse: true, mouseSensitivity: 2.5 } })
+    expect(enabled.controller.kbmMode).toBe('on')
+    expect(enabled.controller.mouse.sensitivity).toBe(2.5)
+    const untouched = sanitizeSettings({ controller: { keyboardMouse: false } })
+    expect(untouched.controller.kbmMode).toBe('auto')
+    expect(sanitizeSettings({}).controller.kbmMode).toBe('auto')
   })
 
   it('only accepts stun/turn ICE servers and only forces relay when a TURN server exists', () => {

@@ -7,7 +7,8 @@ import type { AdaptiveDecision, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
-import { Callout, Modal, Select, Slider, Switch } from '../components/ui'
+import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
+import { KeyGuide } from '../components/KeyGuide'
 import { ipcTransport, nx, uiLog } from '../lib/bridge'
 import { useStore } from '../lib/store'
 
@@ -48,6 +49,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [mic, setMic] = useState(false)
   const [compare, setCompare] = useState(false)
   const [title, setTitle] = useState<string | null>(null)
+  const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
+  const [keyGuide, setKeyGuide] = useState(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastProfile = useRef(profile.settings)
 
@@ -84,6 +87,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       s.on('dialog', setDialog),
       s.on('warning', (m) => toast({ title: m, tone: 'warn' })),
       s.on('title', (t) => setTitle(t.name ?? null)),
+      s.on('kbm', setKbm),
       s.on('decision', (d) => {
         if (d.action === 'suggest-tier') setSuggestion(d)
         else if (d.action !== 'keyframe' || d.explanation.startsWith('No new video')) toast({ title: `NEXUS Adaptive · ${d.action === 'recovered' ? 'Recovered' : d.action === 'detected' ? 'Condition detected' : 'Adjusted'}`, body: d.explanation, tone: d.action === 'recovered' ? 'ok' : 'info' })
@@ -123,6 +127,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   // ----- toolbar auto-hide -----
   const poke = useCallback(() => {
+    // Mouse look while the mouse is captured must not pop the toolbar up.
+    if (document.pointerLockElement) return
     setToolbar(true)
     if (hideTimer.current) clearTimeout(hideTimer.current)
     hideTimer.current = setTimeout(() => setToolbar(false), settings.display.hideToolbarAfterMs)
@@ -160,14 +166,20 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'F11') {
+      if (e.code === 'F1') {
+        e.preventDefault()
+        setKeyGuide((v) => !v)
+      } else if (e.key === 'F11') {
         e.preventDefault()
         toggleFullscreen()
-      } else if (e.ctrlKey && e.shiftKey && e.code === 'KeyS') cycleOverlay()
-      else if (e.ctrlKey && e.shiftKey && e.code === 'KeyQ') disconnect()
-      else if (e.ctrlKey && e.shiftKey && e.code === 'KeyP') void screenshot()
-      else if (e.ctrlKey && e.shiftKey && e.code === 'KeyK') sessionRef.current?.requestKeyframe()
-      else if (e.ctrlKey && e.shiftKey && e.code === 'KeyM') void saveSettings((x) => ({ ...x, audio: { ...x.audio, muted: !x.audio.muted } }))
+      // App shortcuts use function keys so they never collide with keyboard & mouse game controls.
+      } else if (e.code === 'F2') cycleOverlay()
+      else if (e.ctrlKey && e.altKey && e.code === 'KeyQ') disconnect()
+      else if (e.code === 'F8') void screenshot()
+      else if (e.code === 'F10') sessionRef.current?.requestKeyframe()
+      else if (e.code === 'F9') void saveSettings((x) => ({ ...x, audio: { ...x.audio, muted: !x.audio.muted } }))
+      else return
+      e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -288,6 +300,22 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </div>
       )}
 
+      {/* Keyboard & mouse capture prompt */}
+      {streaming && kbm.active && !kbm.captured && !panel && !dialog && (
+        <button
+          className="kbm-prompt"
+          onClick={() => sessionRef.current?.input.captureMouse()}
+          aria-label="Click to play with mouse and keyboard"
+        >
+          <Icon name="keyboard" size={18} />
+          <span>
+            <strong>Click to play with mouse & keyboard</strong>
+            <span className="muted">Esc releases the mouse · F1 shows the keys</span>
+          </span>
+        </button>
+      )}
+      {keyGuide && <KeyGuide controller={settings.controller} onClose={() => setKeyGuide(false)} />}
+
       {/* Toolbar */}
       {!connecting && !error && (
         <div
@@ -319,14 +347,14 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             {title ?? consoleName}
           </span>
           <TB icon={store.fullscreen ? 'exitFullscreen' : 'fullscreen'} label={store.fullscreen ? 'Exit fullscreen' : 'Fullscreen'} shortcut="F11" onClick={toggleFullscreen} />
-          <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="Ctrl+Shift+M" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
+          <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
           {settings.experimental.microphone && <TB icon={mic ? 'mic' : 'micOff'} label={mic ? 'Microphone on (experimental)' : 'Microphone off (experimental)'} active={mic} onClick={() => void toggleMic()} />}
           <TB icon="gamepad" label="Controllers" active={panel === 'controller'} onClick={() => setPanel(panel === 'controller' ? null : 'controller')} />
           <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
-          <TB icon="chart" label={`Statistics: ${settings.display.overlayLevel}`} shortcut="Ctrl+Shift+S" active={settings.display.overlayLevel !== 'off'} onClick={cycleOverlay} />
-          <TB icon="camera" label="Screenshot" shortcut="Ctrl+Shift+P" onClick={() => void screenshot()} />
+          <TB icon="chart" label={`Statistics: ${settings.display.overlayLevel}`} shortcut="F2" active={settings.display.overlayLevel !== 'off'} onClick={cycleOverlay} />
+          <TB icon="camera" label="Screenshot" shortcut="F8" onClick={() => void screenshot()} />
           <div style={{ width: 1, height: 22, background: 'rgba(255,255,255,0.1)', margin: '0 4px' }} />
-          <button className="btn sm danger" onClick={disconnect} title="Disconnect (Ctrl+Shift+Q)" style={{ height: 36 }}>
+          <button className="btn sm danger" onClick={disconnect} title="Disconnect (Ctrl+Alt+Q)" style={{ height: 36 }}>
             <Icon name="disconnect" size={16} /> Disconnect
           </button>
         </div>
@@ -413,10 +441,19 @@ function ControllerPanel({ pads, onTest }: { pads: ConnectedPad[]; onTest: (slot
       )}
       <div className="row between">
         <span>Keyboard & mouse</span>
-        <Switch label="Keyboard and mouse" checked={settings.controller.keyboardMouse} onChange={(v) => void saveSettings((x) => ({ ...x, controller: { ...x.controller, keyboardMouse: v } }))} />
+        <Segmented
+          label="Keyboard and mouse mode"
+          value={settings.controller.kbmMode}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'auto', label: 'Auto' },
+            { value: 'on', label: 'On' }
+          ]}
+          onChange={(v) => void saveSettings((x) => ({ ...x, controller: { ...x.controller, kbmMode: v } }))}
+        />
       </div>
       <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
-        Hold View + Menu for {(settings.controller.guideChordMs / 1000).toFixed(1)} s to press the Xbox button. Click the stream to capture the mouse; press Esc to release it.
+        Hold View + Menu for {(settings.controller.guideChordMs / 1000).toFixed(1)} s to press the Xbox button. Keyboard & mouse: click the stream to capture the mouse, Esc releases it, F1 shows the keys. Auto turns it on whenever no controller is connected.
       </span>
     </div>
   )
