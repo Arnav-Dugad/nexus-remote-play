@@ -9,7 +9,8 @@ Honest list of what NEXUS 0.3 does not do, does not do yet, or cannot do.
 
 ## Resolution observed in the first real session
 
-* With the 1080p tier requested over 5 GHz Wi-Fi, the console sent **1280×720 at about 6 Mb/s**. NEXUS requests the tier exactly as Better xCloud and XStreaming do (device profile + `osName`); the Xbox encoder then picks the resolution from its own bandwidth estimate and can change it during a session. From 0.2.0 every session records the requested tier and all resolutions received so this can be diagnosed. Try the **1080p HQ** tier and Ethernet to compare.
+* Second report (0.2.0): the 1080p HQ tier also decoded at 1280×720 while the console reported a 1920×1080 stream, which points at negotiation rather than the tier. 0.3.1 advertises H.264 level 4.2 for receiving (Chromium's default level 3.1 limits a sender to 720p). Whether this unlocks 1080p is **not yet verified**.
+* First report: with the 1080p tier requested over 5 GHz Wi-Fi, the console sent **1280×720 at about 6 Mb/s**. NEXUS requests the tier exactly as Better xCloud and XStreaming do (device profile + `osName`); the Xbox encoder then picks the resolution from its own bandwidth estimate and can change it during a session. From 0.2.0 every session records the requested tier and all resolutions received so this can be diagnosed. Try the **1080p HQ** tier and Ethernet to compare.
 
 ## Limits of the Xbox Remote Play service
 

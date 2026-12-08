@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 (2026-12-08)
+
+**Toward 1080p streams**
+- Second real-console report: both the 1080p and 1080p HQ tiers decoded at 1280×720 (about 6 Mb/s) while the console reported a 1920×1080 stream. NEXUS now advertises **H.264 level 4.2** (1080p60) for receiving instead of Chromium's default level 3.1, which limits a sender to 720p. This is permitted by `level-asymmetry-allowed` (RFC 6184). If Chromium or the console refuses the offer, NEXUS retries automatically with the stock offer. Toggle: Settings › Advanced.
+- Each session now records the offered H.264 levels and the console's answer, so the next diagnostic report shows whether the change took effect.
+
+**Brand images**
+- Brand images you are licensed to use can live in `%APPDATA%/NEXUS/brand` (Settings › Display › Custom console and brand images › Open folder). Files there are served through a locked-down internal protocol, survive updates and never enter the repository. The bundled slot folder `src/renderer/public/brand/` is git-ignored.
+- Console images now size correctly inside cards; the hero backdrop is dimmed and blurred so it doesn't compete with the console image.
+
 ## 0.3.0 (2026-12-08)
 
 **Play without a controller: full keyboard & mouse support**

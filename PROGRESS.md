@@ -2,6 +2,12 @@
 
 Living state of the project, kept so work can resume after a context reset. Newest first.
 
+## 2026-12-08: v0.3.1
+
+* Report 2: 1080p and 1080p-HQ tiers both decoded 1280×720 at ~6 Mb/s while the console's `serverResolution` was 1920×1080. Hypothesis: Chromium offers H.264 level 3.1 (`…1f`), so the console caps at 720p. Added `raiseH264ReceiveLevel` (level 4.2, on by default via `experimental.h264Level42`), automatic fallback to the stock offer, and `summary.negotiation` (offered levels + answer fmtp) in session records. **The next report decides it.**
+* Brand assets: user-supplied images processed into cutouts and installed to `%APPDATA%/NEXUS/brand`, served via `nexus-brand://` (slot-name allow-list). The repository contains none; `src/renderer/public/brand/*` is git-ignored.
+* Python edits with backslashes keep breaking files: use the Edit tool for docs/tests containing `\n`, `\r` or Windows paths.
+
 ## 2026-12-08: v0.3.0
 
 * Full keyboard & mouse play: Auto/On/Off mode (Auto = on when no pad), velocity-based mouse look with anti-deadzone/curve/smoothing over raw `pointerrawupdate` deltas, remappable mouse buttons/wheel, walk modifier, new PC-style default keymap, capture prompt, F1 key guide, test area in Settings. Settings schema migrated (`keyboardMouse`/`mouseSensitivity` → `kbmMode`/`mouse`/`mouseMap`).

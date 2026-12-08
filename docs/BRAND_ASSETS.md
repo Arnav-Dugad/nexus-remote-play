@@ -3,10 +3,16 @@
 NEXUS ships with **original artwork only**. Official Microsoft/Xbox product images and logos are not
 included in the repository or the release builds.
 
-If you have a licence from Microsoft to use official assets, NEXUS can display them. Put the files in
-`src/renderer/public/brand/` using the names below, then rebuild (`npm run dist`, or push a release tag).
+If you have a licence to use official assets, NEXUS can display them. Two locations are checked, in order:
+
+1. **Your user folder (recommended):** `%APPDATA%/NEXUS/brand`. Open it from Settings › Display ›
+   Custom console and brand images. Files here never become part of the repository or release builds,
+   and they survive every update. Restart NEXUS after changing them.
+2. **Bundled at build time:** `src/renderer/public/brand/`. This folder is git-ignored, so files stay on
+   the build machine; local builds include them, GitHub release builds do not.
+
 Any slot left empty keeps the original NEXUS artwork. Each slot accepts `.svg`, `.png`, `.webp` or `.jpg`
-(checked in that order).
+(checked in that order). Product photos shot on a backdrop look best cut out to a transparent background.
 
 | File name (without extension) | Where it appears | Recommended format |
 |---|---|---|
