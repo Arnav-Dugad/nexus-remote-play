@@ -50,6 +50,9 @@ export function watchFriends(opts: {
       last = null
       return
     }
+    // No requests at all while a stream runs: its bandwidth is the stream's. The next check after
+    // the stream compares with the list from before it.
+    if (opts.streaming()) return
     let now: FriendInfo[]
     try {
       now = await opts.load()
@@ -59,7 +62,7 @@ export function watchFriends(opts: {
     const before = last
     last = now
     const win = opts.window()
-    if (!before || opts.streaming() || (win && win.isFocused()) || !Notification.isSupported()) return
+    if (!before || (win && win.isFocused()) || !Notification.isSupported()) return
     const alerts = friendChanges(before, now, mode).slice(0, 3)
     for (const a of alerts) {
       const n = new Notification({ title: a.title, body: a.body, silent: false })

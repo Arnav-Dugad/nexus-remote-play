@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.63.1 (2026-12-08)
+
+- While you stream, the app no longer checks your friends list in the background, so all of your connection goes to the game.
+
 ## 0.63.0 (2026-12-08)
 
 - **This week on Xbox** (Profile): how long you've actually played on your Xbox this week, and on which games. Xbox Live only keeps all-time totals, so the app notes those totals once a day and compares them; the first numbers appear a day after you update.
