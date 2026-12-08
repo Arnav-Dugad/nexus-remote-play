@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { cachedAchievements, loadAchievements, useProfile, useRecentTitles } from '../lib/xbl'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
-import { formatDuration, playStats } from '../lib/stats'
+import { formatDuration, nextMilestone, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
 import { renderStatsCard, saveCard } from '../lib/shareCard'
@@ -165,6 +165,21 @@ export function ProfileScreen() {
             <strong>{profile ? profile.gamerscore.toLocaleString() : '—'}</strong>
             <span>Gamerscore</span>
           </div>
+          {profile && profile.gamerscore > 0 && (() => {
+            const m = nextMilestone(profile.gamerscore)
+            const easyG = easy.reduce((n, a) => n + a.gamerscore, 0)
+            return (
+              <div className="gs-next">
+                <span className="gs-bar" role="progressbar" aria-label={`Progress to ${m.target.toLocaleString()} Gamerscore`} aria-valuenow={m.pct} aria-valuemin={0} aria-valuemax={100}>
+                  <i style={{ width: `${m.pct}%` }} />
+                </span>
+                <span>
+                  <b>{m.remaining.toLocaleString()} G</b> to {m.target.toLocaleString()}
+                  {easyG > 0 && <span className="muted"> · your easy wins below are worth {easyG} G</span>}
+                </span>
+              </div>
+            )
+          })()}
           {games && (
             <p className="muted">
               {games.length} recent games · {earned.toLocaleString()} achievements unlocked · {completed} completed

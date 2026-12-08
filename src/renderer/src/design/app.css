@@ -4942,3 +4942,30 @@ html[data-reduced-motion='true'] .osk-caret {
   height: 100%;
   background: var(--accent-text);
 }
+
+/* Profile: progress to the next Gamerscore milestone */
+.gs-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 10px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.gs-next b {
+  color: var(--text-1);
+}
+.gs-bar {
+  width: 180px;
+  height: 6px;
+  flex: none;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.gs-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--game-accent-text, var(--accent-text));
+}

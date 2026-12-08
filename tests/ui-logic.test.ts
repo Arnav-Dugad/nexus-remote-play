@@ -288,3 +288,13 @@ describe('image sizing', async () => {
     expect(artUrl('data:image/png;base64,xx', 96)).toBe('data:image/png;base64,xx')
   })
 })
+
+describe('Gamerscore milestones', async () => {
+  const { nextMilestone } = await import('../src/renderer/src/lib/stats')
+  it('aims for the next round number, with finer steps early on', () => {
+    expect(nextMilestone(24_498)).toEqual({ target: 25_000, remaining: 502, pct: 90 })
+    expect(nextMilestone(25_000)).toEqual({ target: 30_000, remaining: 5_000, pct: 0 })
+    expect(nextMilestone(850)).toEqual({ target: 1_000, remaining: 150, pct: 85 })
+    expect(nextMilestone(123_456).target).toBe(130_000)
+  })
+})

@@ -80,3 +80,14 @@ export function formatDuration(ms: number): string {
   if (h >= 10) return `${h.toLocaleString()} h`
   return mins % 60 ? `${h} h ${mins % 60} m` : `${h} h`
 }
+
+/**
+ * The next round Gamerscore to aim for: every 1,000 below 10,000, every 5,000 below 100,000, then
+ * every 10,000. `pct` is the way from the previous milestone to the next.
+ */
+export function nextMilestone(gs: number): { target: number; remaining: number; pct: number } {
+  const step = gs < 10_000 ? 1_000 : gs < 100_000 ? 5_000 : 10_000
+  const target = (Math.floor(gs / step) + 1) * step
+  const prev = target - step
+  return { target, remaining: target - gs, pct: Math.round(((gs - prev) / step) * 100) }
+}

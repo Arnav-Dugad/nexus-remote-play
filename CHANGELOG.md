@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.51.0 (2026-12-08)
+
+**Next Gamerscore milestone** (Profile)
+- Under your Gamerscore: how far you are from the next round number (for example "492 G to 25,000"), with a progress bar, and how much Gamerscore your Easy wins are worth.
+
 ## 0.50.0 (2026-12-08)
 
 **Share a session**
