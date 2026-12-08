@@ -32,7 +32,7 @@ const NAV: { route: Route; label: string }[] = [
 ]
 
 export function App() {
-  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, paletteOpen, setPaletteOpen, settings, saveSettings, toast } = useStore()
+  const { route, navigate, account, toasts, dismissToast, deviceCode, setDeviceCode, update, fullscreen, paletteOpen, setPaletteOpen, settings, saveSettings, toast, refreshConsoles } = useStore()
   const navRef = useRef<HTMLElement>(null)
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
   useLayoutEffect(() => {
@@ -85,6 +85,20 @@ export function App() {
   }, [route, uiScale])
   // Interface sounds never play over a stream (the controller menu inside a stream stays silent).
   useEffect(() => setUiSoundsEnabled((settings?.uiSounds ?? true) && route !== 'stream'), [settings?.uiSounds, route])
+
+  // Keep console status fresh (on, asleep, off) while Home or Consoles is open and the window is visible.
+  useEffect(() => {
+    if (!account.signedIn || (route !== 'home' && route !== 'consoles')) return
+    const tick = () => {
+      if (document.visibilityState === 'visible') void refreshConsoles(true, true)
+    }
+    const t = setInterval(tick, 45_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [account.signedIn, route, refreshConsoles])
 
   // Taskbar jump list: one "Play on" task per console, most relevant first.
   const { consoles, startStream } = useStore()

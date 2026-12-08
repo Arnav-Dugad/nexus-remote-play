@@ -43,7 +43,7 @@ interface Store {
   setPaletteOpen: (v: boolean) => void
   navigate: (r: Route, opts?: { section?: string }) => void
   saveSettings: (fn: (s: Settings) => Settings) => Promise<Settings>
-  refreshConsoles: (force?: boolean) => Promise<void>
+  refreshConsoles: (force?: boolean, silent?: boolean) => Promise<void>
   runProbe: (trace?: boolean) => Promise<NetworkProbeResult>
   refreshHistory: () => Promise<void>
   startStream: (c: ConsoleInfo, game?: TitleInfo | null) => void
@@ -139,13 +139,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return next
   }, [])
 
-  const refreshConsoles = useCallback(async (force = false) => {
-    setConsolesLoading(true)
-    setConsolesError(null)
+  const refreshConsoles = useCallback(async (force = false, silent = false) => {
+    // Silent refreshes (background polling) never show loading states or replace data with an error.
+    if (!silent) {
+      setConsolesLoading(true)
+      setConsolesError(null)
+    }
     const r = await nx().consoles.list(force)
     if (r.ok) setConsoles(r.value)
-    else setConsolesError(r.error.message)
-    setConsolesLoading(false)
+    else if (!silent) setConsolesError(r.error.message)
+    if (!silent) setConsolesLoading(false)
   }, [])
 
   useEffect(() => {

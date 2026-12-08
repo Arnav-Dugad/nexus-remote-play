@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0 (2026-12-08)
+
+- **Live console status**: Home and Consoles quietly refresh every 45 seconds while you're looking at them, so a console that just went to sleep or turned on shows up correctly without pressing Refresh. Nothing is polled during a stream or while the app is minimised.
+
 ## 0.22.0 (2026-12-08)
 
 - **What's new covers every update you skipped**: if you update across several versions at once, the note after updating lists each of them (newest first) instead of only the latest.
