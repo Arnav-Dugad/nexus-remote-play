@@ -589,6 +589,39 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'realaccent') {
+    // Real account (data copy): profile colour accent applied; rendered colours and contrast measured.
+    await wait(3000)
+    await clickText('button', 'Got it')
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, display: { ...s.display, accent: 'profile' } }))`)
+    await wait(4000)
+    const measure = () =>
+      js(`(() => {
+        const cs = getComputedStyle(document.documentElement)
+        const v = (n) => cs.getPropertyValue(n).trim()
+        const btn = document.querySelector('.btn.primary')
+        const b = btn ? getComputedStyle(btn) : null
+        return { accent: v('--accent'), text: v('--accent-text'), rgb: v('--accent-rgb'), button: b ? { bg: b.backgroundColor, color: b.color } : null }
+      })()`)
+    const profile = await js(`window.nexus.profile.get().then((r) => (r.ok ? r.value.color ?? null : r.error.code))`)
+    const home = await measure()
+    await shot('ra-home')
+    await clickText('.tab', 'Settings')
+    await wait(800)
+    await clickText('.nav-item', 'Display')
+    await wait(800)
+    await shot('ra-settings')
+    await clickText('.accent-option', 'Xbox green')
+    await wait(800)
+    const back = await measure()
+    await clickText('.accent-option', 'My Xbox colour')
+    await wait(500)
+    fs.writeFileSync(path.join(outDir, 'realaccent.json'), JSON.stringify({ profile, home, back }, null, 1))
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, display: { ...s.display, accent: 'xbox' } }))`)
+    await wait(500)
+    app.quit()
+    return
+  }
   if (only === 'realhunter') {
     // Read-only, real account: time to first game tile (cold vs cached start), now-playing card,
     // achievement hunter ordering checked against the achievements service.

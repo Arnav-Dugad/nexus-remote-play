@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.0 (2026-12-08)
+
+**Your Xbox colour**
+- New in Settings › Display: **Accent colour**. Choose **My Xbox colour** and buttons, switches, sliders and highlights take the colour from your Xbox profile, like the console's own dashboard.
+- Every Xbox profile colour is adjusted where needed so text stays easy to read (for example, the standard blue is darkened slightly so white text on buttons reaches the accessibility standard).
+- Fixed an outdated hint: the statistics overlay cycles with F2.
+
 ## 0.41.0 (2026-12-08)
 
 **Friend notifications**

@@ -22,6 +22,8 @@ import { LibraryScreen } from './screens/Library'
 import { GameScreen } from './screens/Game'
 import { FriendsScreen } from './screens/Friends'
 import { focusFriend } from './lib/friends'
+import { accentPalette, applyAccent } from './lib/accent'
+import { useProfile } from './lib/xbl'
 import { HomeScreen } from './screens/Home'
 import { NetworkLab } from './screens/NetworkLab'
 import { Onboarding } from './screens/Onboarding'
@@ -129,6 +131,12 @@ export function App() {
     void nx().app.setJumpList(ordered.filter((c) => c.remotePlayEnabled).map((c) => ({ serverId: c.serverId, name: c.name })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpKey])
+
+  // Accent colour: Xbox green, or the player's Xbox profile colour made readable.
+  const profileColor = useProfile(account.signedIn).data?.color
+  useEffect(() => {
+    applyAccent(settings?.display.accent === 'profile' && profileColor ? accentPalette(profileColor) : null)
+  }, [settings?.display.accent, profileColor])
 
   // A friend notification was selected: show that friend (never interrupts a stream).
   useEffect(

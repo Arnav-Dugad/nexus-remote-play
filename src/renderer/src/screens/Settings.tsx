@@ -12,6 +12,8 @@ import { SignInPanel } from '../components/SignIn'
 import { Callout, Card, Field, InfoTip, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
+import { useProfile } from '../lib/xbl'
+import { accentPalette } from '../lib/accent'
 
 const SECTIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'account', label: 'Account', icon: 'user' },
@@ -757,6 +759,28 @@ function AudioSection() {
   )
 }
 
+/** Xbox green or the player's own Xbox profile colour, each shown as a swatch. */
+function AccentField({ value, onChange }: { value: 'xbox' | 'profile'; onChange: (v: 'xbox' | 'profile') => void }) {
+  const { account } = useStore()
+  const color = useProfile(account.signedIn).data?.color
+  const mine = color ? accentPalette(color) : null
+  // A plain function (not a component defined here), so buttons keep focus across renders.
+  const option = (v: 'xbox' | 'profile', label: string, swatch: string) => (
+    <button key={v} className={`accent-option ${value === v ? 'on' : ''}`} aria-pressed={value === v} onClick={() => onChange(v)} disabled={v === 'profile' && !mine}>
+      <i style={{ background: swatch }} />
+      {label}
+    </button>
+  )
+  return (
+    <Field title="Accent colour" description={mine ? 'Buttons, highlights and progress take this colour. Your profile colour is adjusted where needed so text stays easy to read.' : 'Sign in to use the colour from your Xbox profile.'}>
+      <div className="row" style={{ gap: 8 }} role="group" aria-label="Accent colour">
+        {option('xbox', 'Xbox green', '#13873b')}
+        {option('profile', 'My Xbox colour', mine?.accent ?? '#3a3a3a')}
+      </div>
+    </Field>
+  )
+}
+
 function DisplaySection() {
   const { settings, saveSettings } = useStore()
   const d = settings.display
@@ -769,10 +793,11 @@ function DisplaySection() {
       <Field title="Theme from your game" description="Home takes its background and accent colour from the game you last played">
         <Switch label="Theme from your game" checked={d.gameTheme} onChange={(v) => setD({ gameTheme: v })} />
       </Field>
+      <AccentField value={d.accent} onChange={(v) => setD({ accent: v })} />
       <Field title="Open the app in full screen" description="For a TV or couch setup. F11 leaves full screen.">
         <Switch label="Open the app in full screen" checked={d.launchFullscreen} onChange={(v) => setD({ launchFullscreen: v })} />
       </Field>
-      <Field title="Performance overlay" description="Ctrl+Shift+S cycles levels while streaming">
+      <Field title="Performance overlay" description="F2 cycles levels while streaming">
         <Segmented label="Overlay level" value={d.overlayLevel} options={[{ value: 'off', label: 'Off' }, { value: 'minimal', label: 'Minimal' }, { value: 'detailed', label: 'Detailed' }, { value: 'engineering', label: 'Engineering' }]} onChange={(v) => setD({ overlayLevel: v })} />
       </Field>
       <Field title="Overlay size">

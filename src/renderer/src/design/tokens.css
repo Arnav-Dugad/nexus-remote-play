@@ -26,6 +26,7 @@
   --accent-text: #45d27a;
   --accent-soft: rgba(69, 210, 122, 0.12);
   --accent-line: rgba(69, 210, 122, 0.4);
+  --accent-rgb: 69, 210, 122;
   --focus-ring: #ffffff;
 
   /* Status */

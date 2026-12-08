@@ -271,16 +271,32 @@ export class XHomeClient {
   }
 
   private profileCache: { at: number; value: PlayerProfile } | null = null
+  private colorCache = new Map<string, string>()
+
+  /** The primary colour from an Xbox profile colour file (public, on Xbox's download host only). */
+  private async profileColor(url?: string): Promise<string | undefined> {
+    url = url?.replace(/^http:\/\/dlassets\.xboxlive\.com\//i, 'https://dlassets-ssl.xboxlive.com/')
+    if (!url || !PROFILE_COLOR_URL.test(url)) return undefined
+    const hit = this.colorCache.get(url)
+    if (hit) return hit
+    const res = await request<{ primaryColor?: string }>(url, { timeoutMs: 8000 })
+    const c = parseProfileColor(res.json)
+    if (c) this.colorCache.set(url, c)
+    return c
+  }
 
   /** Gamertag, Gamerscore and gamerpic of the signed-in player (cached for five minutes). */
   async profile(force = false): Promise<PlayerProfile> {
     if (!force && this.profileCache && Date.now() - this.profileCache.at < 300_000) return this.profileCache.value
     const auth = await this.auth.webAuthorizationHeader()
     const res = await request<{ profileUsers?: { settings?: { id?: string; value?: string }[] }[] }>(
-      'https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,Gamerscore,GameDisplayPicRaw',
+      'https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,Gamerscore,GameDisplayPicRaw,PreferredColor',
       { headers: { Authorization: auth, 'x-xbl-contract-version': '3', 'Accept-Language': 'en-US' } }
     )
-    const value = parseProfile(res.json?.profileUsers?.[0]?.settings ?? [])
+    const settings = res.json?.profileUsers?.[0]?.settings ?? []
+    const value = parseProfile(settings)
+    const color = await this.profileColor(settings.find((s) => s.id === 'PreferredColor')?.value).catch(() => undefined)
+    if (color) value.color = color
     this.profileCache = { at: Date.now(), value }
     return value
   }
@@ -635,6 +651,14 @@ export function parseProfile(settings: { id?: string; value?: string }[]): Playe
     gamerscore: Number.isFinite(score) && score > 0 ? Math.round(score) : 0,
     picture: safeGamerpic(get('GameDisplayPicRaw'))
   }
+}
+
+const PROFILE_COLOR_URL = /^https:\/\/dlassets-ssl\.xboxlive\.com\/public\/content\/ppl\/colors\/\d{5}\.json$/
+
+/** The primary colour of a profile colour file, as six lower-case hex digits. Exported for tests. */
+export function parseProfileColor(json: unknown): string | undefined {
+  const c = (json as { primaryColor?: unknown })?.primaryColor
+  return typeof c === 'string' && /^[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : undefined
 }
 
 /** Only HTTPS pictures from Xbox image hosts (the renderer CSP allows exactly these). */

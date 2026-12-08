@@ -126,6 +126,8 @@ export interface DisplaySettings {
   launchFullscreen: boolean
   /** Tint the interface and show animated art from the game you last played. */
   gameTheme: boolean
+  /** Interface accent: Xbox green, or the colour from the player's Xbox profile. */
+  accent: 'xbox' | 'profile'
   overlayLevel: OverlayLevel
   overlayPosition: { x: number; y: number }
   overlayScale: number
@@ -274,6 +276,8 @@ export interface PlayerProfile {
   gamerscore: number
   /** HTTPS gamerpic on an Xbox image host. */
   picture?: string
+  /** The player's Xbox profile colour ("rrggbb"), when set. */
+  color?: string
 }
 
 export interface AchievementInfo {
