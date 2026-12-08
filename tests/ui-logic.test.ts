@@ -221,6 +221,8 @@ describe('play statistics', async () => {
   it('is empty-safe and formats durations', () => {
     expect(playStats([], now)).toMatchObject({ sessions: 0, totalMs: 0, hdShare: null, medianRttMs: null })
     expect(formatDuration(45 * 60_000)).toBe('45 m')
+    expect(formatDuration(9_000)).toBe('9 s')
+    expect(formatDuration(0)).toBe('0 m')
     expect(formatDuration(192 * 60_000)).toBe('3 h 12 m')
     expect(formatDuration(4739 * 60_000)).toBe('78 h')
     expect(formatDuration(120 * 60_000)).toBe('2 h')

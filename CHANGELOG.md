@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.50.0 (2026-12-08)
+
+**Share a session**
+- After you stream, the summary on Home has a **Share** button: it makes a picture of the session (the game's art, how long you played, the picture quality, round trip and stability) and copies it, ready to paste. Your console's name isn't included.
+- Short times now read in seconds ("45 s") instead of "0 m".
+
 ## 0.49.0 (2026-12-08)
 
 **Share card** (Profile)

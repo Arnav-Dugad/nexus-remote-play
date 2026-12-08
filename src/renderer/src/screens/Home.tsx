@@ -11,6 +11,7 @@ import { gameKey, openGame } from '../lib/gameNav'
 import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
 import { focusFriend } from '../lib/friends'
+import { renderSessionCard, saveCard } from '../lib/shareCard'
 import { sameFamily, useFriends, useNowPlaying, useRecentTitles } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
@@ -273,6 +274,34 @@ function SummarySheet() {
     band: s.probe?.wifi?.band,
     profiles: allProfiles(s.settings.customProfiles).map((p) => ({ id: p.id, name: p.name, resolution: p.settings.resolution }))
   })
+  // A picture of this session (game, time, picture, round trip, stability) to paste anywhere.
+  const recent = useRecentTitles().data
+  const [sharing, setSharing] = useState(false)
+  const share = async () => {
+    setSharing(true)
+    try {
+      const css = getComputedStyle(document.documentElement)
+      const game = sum.title ?? null
+      const t = game ? recent?.find((x) => x.name.toLowerCase() === game.toLowerCase()) : undefined
+      const b64 = await renderSessionCard({
+        game,
+        image: t?.image,
+        verdict,
+        durationMs: r.endedAt - r.startedAt,
+        resolution: sum.resolutionsSeen?.[0]?.resolution ?? sum.resolution,
+        rttMs: sum.medianRttMs,
+        stability: score,
+        accent: css.getPropertyValue('--accent').trim() || '#13873b',
+        accentText: css.getPropertyValue('--accent-text').trim() || '#45d27a'
+      })
+      const copied = await saveCard(b64, game ? `${game} session` : 'Session')
+      s.toast({ title: 'Session card ready', body: copied ? 'Saved to Captures and copied: paste it anywhere with Ctrl+V.' : 'Saved to Captures.', tone: 'ok' })
+    } catch (e) {
+      s.toast({ title: 'Could not make the card', body: (e as Error).message, tone: 'danger' })
+    } finally {
+      setSharing(false)
+    }
+  }
   return (
     <section className="summary-sheet" aria-label="Last session summary">
       <div>
@@ -288,6 +317,9 @@ function SummarySheet() {
               <Icon name="play" size={14} /> Play again
             </button>
           )}
+          <button className="btn secondary" disabled={sharing} onClick={() => void share()}>
+            <Icon name="camera" size={14} /> {sharing ? 'Making card…' : 'Share'}
+          </button>
           <button className="btn secondary" onClick={() => s.navigate('network')}>
             Details
           </button>

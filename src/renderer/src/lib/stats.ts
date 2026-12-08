@@ -72,6 +72,8 @@ export function playStats(sessions: StatSession[], now = Date.now(), dayCount = 
 
 /** "3 h 12 m", "45 m", "0 m". */
 export function formatDuration(ms: number): string {
+  // Under a minute reads in seconds ("45 s"), never "0 m".
+  if (ms > 0 && ms < 59_500) return `${Math.max(1, Math.round(ms / 1000))} s`
   const mins = Math.round(ms / 60_000)
   if (mins < 60) return `${mins} m`
   const h = Math.floor(mins / 60)

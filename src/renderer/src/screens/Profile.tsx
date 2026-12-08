@@ -7,7 +7,7 @@ import { playGame } from '../lib/play'
 import { formatDuration, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
-import { renderStatsCard } from '../lib/shareCard'
+import { renderStatsCard, saveCard } from '../lib/shareCard'
 import { easyWins, formatRarity, recentUnlocks, unlockedAcross, type GameUnlock } from '../lib/achievements'
 import { openGame } from '../lib/gameNav'
 
@@ -130,9 +130,7 @@ export function ProfileScreen() {
         minutes: playedTotal,
         games: played.slice(0, 3).map((g) => ({ name: g.name, image: g.image, minutes: g.minutesPlayed ?? 0, progress: g.progress }))
       })
-      const saved = await nx().app.saveScreenshot(b64, 'Stats card')
-      if (!saved.ok) throw new Error(saved.error.message)
-      const copied = await nx().captures.copy(saved.value.split(/[\\/]/).pop()!)
+      const copied = await saveCard(b64, 'Stats card')
       s.toast({ title: 'Stats card ready', body: copied ? 'Saved to Captures and copied: paste it anywhere with Ctrl+V.' : 'Saved to Captures.', tone: 'ok' })
     } catch (e) {
       s.toast({ title: 'Could not make the card', body: (e as Error).message, tone: 'danger' })

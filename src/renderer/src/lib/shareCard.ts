@@ -195,3 +195,118 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, maxLines
   if (lines.length === maxLines && words.join(' ') !== lines.join(' ')) lines[maxLines - 1] = fit(ctx, lines[maxLines - 1] + '…', max)
   return lines.slice(0, maxLines)
 }
+
+export interface SessionCardData {
+  game: string | null
+  image?: string
+  /** "Smooth session", "Mostly smooth"… */
+  verdict: string
+  durationMs: number
+  resolution: string
+  rttMs: number | null
+  stability: number | null
+  accent: string
+  accentText: string
+}
+
+/** A 1200×630 card for one stream: the game, how long, and how well it streamed. PNG base64. */
+export async function renderSessionCard(d: SessionCardData): Promise<string> {
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+  const css = getComputedStyle(document.documentElement)
+  const display = css.getPropertyValue('--font-display').trim() || 'Segoe UI, sans-serif'
+  const body = css.getPropertyValue('--font').trim() || 'Segoe UI, sans-serif'
+  const art = await load(d.image, 480)
+
+  ctx.fillStyle = '#0a0a0a'
+  ctx.fillRect(0, 0, W, H)
+  // The game's art, blurred and dimmed, as the backdrop; the accent glow if there is none.
+  if (art) {
+    ctx.save()
+    ctx.filter = 'blur(40px) brightness(0.45) saturate(1.3)'
+    ctx.drawImage(art, -80, -80, W + 160, W + 160)
+    ctx.restore()
+  }
+  const glow = ctx.createRadialGradient(W - 200, H, 20, W - 200, H, 800)
+  glow.addColorStop(0, `${d.accent}66`)
+  glow.addColorStop(1, '#0a0a0a00')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'
+  ctx.fillRect(0, 0, W, H)
+
+  // Box art.
+  const bx = 64
+  const by = 85
+  const bs = 460
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'
+  ctx.shadowBlur = 40
+  ctx.shadowOffsetY = 16
+  rounded(ctx, bx, by, bs, bs, 22)
+  ctx.fillStyle = '#1e1e1e'
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  rounded(ctx, bx, by, bs, bs, 22)
+  ctx.clip()
+  if (art) ctx.drawImage(art, bx, by, bs, bs)
+  else {
+    ctx.fillStyle = '#fff'
+    ctx.font = `800 160px ${display}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText((d.game ?? 'X').slice(0, 1).toUpperCase(), bx + bs / 2, by + bs / 2 + 8)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+  }
+  ctx.restore()
+
+  // Text column.
+  const tx = bx + bs + 56
+  const tw = W - tx - 64
+  ctx.font = `700 16px ${body}`
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'
+  ctx.fillText('STREAMED FROM MY XBOX', tx, 128)
+  ctx.font = `700 50px ${display}`
+  ctx.fillStyle = '#fff'
+  const lines = wrap(ctx, d.game ?? 'My Xbox', tw, 2)
+  lines.forEach((l, i) => ctx.fillText(l, tx, 186 + i * 56))
+  const after = 186 + (lines.length - 1) * 56
+  ctx.font = `700 26px ${display}`
+  ctx.fillStyle = d.accentText
+  ctx.fillText(d.verdict, tx, after + 50)
+
+  const stats: [string, string][] = [
+    [formatDuration(d.durationMs), 'played'],
+    [d.resolution.replace('x', '×'), 'picture'],
+    [d.rttMs === null ? '—' : `${Math.round(d.rttMs)} ms`, 'round trip'],
+    [d.stability === null ? '—' : String(d.stability), 'stability']
+  ]
+  stats.forEach(([big, small], i) => {
+    const x = tx + (i % 2) * (tw / 2)
+    const y = after + 130 + Math.floor(i / 2) * 104
+    ctx.font = `700 40px ${display}`
+    ctx.fillStyle = '#fff'
+    ctx.fillText(big, x, y)
+    ctx.font = `500 17px ${body}`
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'
+    ctx.fillText(small, x, y + 28)
+  })
+
+  ctx.font = `600 16px ${body}`
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'
+  const foot = 'Arnav Xbox Streaming'
+  ctx.fillText(foot, W - 64 - ctx.measureText(foot).width, H - 30)
+  return canvas.toDataURL('image/png').split(',')[1]
+}
+
+/** Saves a card to Captures and copies it; resolves to whether it was copied. */
+export async function saveCard(b64: string, title: string): Promise<boolean> {
+  const saved = await nx().app.saveScreenshot(b64, title)
+  if (!saved.ok) throw new Error(saved.error.message)
+  // Windows paths use backslashes.
+  return nx().captures.copy(saved.value.split(/[\\/]/).pop()!)
+}

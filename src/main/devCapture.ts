@@ -623,6 +623,35 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'sessioncard') {
+    // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1: a loopback stream, disconnect, then Share on the summary.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(9000)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+    await wait(300)
+    await clickText('button', 'Disconnect')
+    await wait(3000)
+    const sheet = await js(`!!document.querySelector('.summary-sheet')`)
+    await clickText('.summary-sheet button', 'Share')
+    await wait(4000)
+    await shot('sc-home')
+    const dir = screenshotDir()
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /session/i.test(f)).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t) : []
+    let png: { w: number; h: number } | null = null
+    if (files[0] && Date.now() - files[0].t < 60_000) {
+      const img = nativeImage.createFromPath(path.join(dir, files[0].f))
+      png = { w: img.getSize().width, h: img.getSize().height }
+      fs.copyFileSync(path.join(dir, files[0].f), path.join(outDir, 'session-card.png'))
+      fs.unlinkSync(path.join(dir, files[0].f))
+    }
+    const clip = (await clipboard.read()).map((i) => i.types)
+    fs.writeFileSync(path.join(outDir, 'sessioncard.json'), JSON.stringify({ sheet, file: files[0]?.f ?? null, png, clip }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'realcard') {
     // Real account (data copy): makes the stats card from Profile; checks the saved PNG and clipboard.
     await wait(3000)
