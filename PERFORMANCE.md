@@ -24,7 +24,8 @@ Enhanced presentation also adds roughly **one display refresh** of latency (≈6
 
 | Metric | Result | Target |
 |---|---|---|
-| Cold start to visible window (packaged build) | 2.0–2.1 s | < 3 s ✔ |
+| Cold start to visible window (packaged build) | 2.0–2.1 s before 0.43.0 (installed copy: 0.7 s typical, 1–2.2 s right after an update) | < 3 s ✔ |
+| Window visible / first paint (development build, 0.43.0) | 240 ms / 500 ms after process start (was 500 ms / 500 ms: the window waited for the GPU process's first paint) | — |
 | Idle CPU on Home (all Arnav Xbox Streaming processes, 30 s window) | 0.03 % of the machine (0.68 % of one core) | < 2 % ✔ |
 | Idle private memory (5 processes) | ≈ 292 MB | — |
 | Gamepad polling | 4 ms timer (≈ 250 Hz); measured live in Settings › Controller › Input tester | — |

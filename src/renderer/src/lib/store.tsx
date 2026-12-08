@@ -270,7 +270,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [ready, account, settings, consoles, consolesLoading, consolesError, update, hardware, probe, probing, history, route, settingsSection, streamTarget, streamGame, game, netKey, deviceCode, fullscreen, toasts, lastSession, paletteOpen, navigate, saveSettings, refreshConsoles, runProbe, refreshHistory, startStream, toast, dismissToast])
 
-  if (!value) return <div style={{ height: '100%', background: 'var(--bg-1)' }} />
+  if (!value) return <Splash />
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
@@ -307,4 +307,17 @@ export function consoleTypeLabel(t: string): string {
     XboxOneX: 'Xbox One X'
   }
   return map[t] ?? t
+}
+
+/** The start-up screen, identical to the one in index.html so nothing flickers while loading. */
+function Splash() {
+  return (
+    <div className="nx-splash" aria-label="Arnav Xbox Streaming is starting" role="status">
+      <svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="8" fill="#0f1a14" stroke="#2fb872" strokeOpacity="0.45" />
+        <path d="M9 9l5.2 5.2M23 9l-5.2 5.2M9 23l5.2-5.2M23 23l-5.2-5.2" stroke="#2fb872" strokeWidth="2.6" strokeLinecap="round" />
+        <rect x="13" y="13" width="6" height="6" rx="1.6" fill="#f2f5f3" />
+      </svg>
+    </div>
+  )
 }

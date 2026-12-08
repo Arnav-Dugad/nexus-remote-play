@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.43.0 (2026-12-08)
+
+**Opens instantly**
+- The window now appears straight away (about a quarter of a second after launch here, instead of half a second; more after an update, when Windows checks the new files) with the app's logo while it gets ready. Before, nothing appeared until the graphics card had fully started.
+
 ## 0.42.0 (2026-12-08)
 
 **Your Xbox colour**

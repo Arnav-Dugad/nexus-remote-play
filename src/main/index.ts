@@ -199,12 +199,13 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.once('ready-to-show', () => {
-    if (saved?.maximized) mainWindow?.maximize()
-    if (settings.get().display.launchFullscreen) mainWindow?.setFullScreen(true)
-    mainWindow?.show()
-    mlog.info(`Window ready ${Math.round(process.uptime() * 1000)} ms after process start`)
-  })
+  // Shown at once in the app's background colour: the first paint waits for the GPU process to
+  // start on the (high-performance) GPU, which can take a second on a cold launch.
+  if (saved?.maximized) mainWindow.maximize()
+  if (settings.get().display.launchFullscreen) mainWindow.setFullScreen(true)
+  mainWindow.show()
+  mlog.info(`Window shown ${Math.round(process.uptime() * 1000)} ms after process start`)
+  mainWindow.once('ready-to-show', () => mlog.info(`First paint ${Math.round(process.uptime() * 1000)} ms after process start`))
   trackWindowState(mainWindow)
   mainWindow.on('enter-full-screen', () => mainWindow?.webContents.send(IPC.fullscreenChanged, true))
   mainWindow.on('leave-full-screen', () => mainWindow?.webContents.send(IPC.fullscreenChanged, false))

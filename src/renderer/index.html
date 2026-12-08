@@ -8,9 +8,17 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arnav Xbox Streaming</title>
+    <!-- Drawn before any script loads, so the window never opens empty. Kept identical to <Splash/>. -->
+    <style>
+      html, body, #root { height: 100%; margin: 0; background: #080808; }
+      .nx-splash { height: 100%; display: grid; place-items: center; }
+      .nx-splash svg { animation: nx-splash 1.6s ease-in-out infinite; }
+      @keyframes nx-splash { 50% { opacity: 0.55; transform: scale(0.96); } }
+      @media (prefers-reduced-motion: reduce) { .nx-splash svg { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="nx-splash" aria-label="Arnav Xbox Streaming is starting" role="status"><svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#0f1a14" stroke="#2fb872" stroke-opacity="0.45"/><path d="M9 9l5.2 5.2M23 9l-5.2 5.2M9 23l5.2-5.2M23 23l-5.2-5.2" stroke="#2fb872" stroke-width="2.6" stroke-linecap="round"/><rect x="13" y="13" width="6" height="6" rx="1.6" fill="#f2f5f3"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
