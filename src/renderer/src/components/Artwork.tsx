@@ -17,8 +17,9 @@ function probe(slot: BrandSlot): Promise<string | null> {
   let p = cache.get(slot)
   if (!p) {
     p = (async () => {
-      for (const ext of EXTENSIONS) {
-        const url = `brand/${slot}.${ext}`
+      // User folder (<userData>/brand, survives updates) first, then files bundled at build time.
+      const candidates = [...EXTENSIONS.map((e) => `nexus-brand://asset/${slot}.${e}`), ...EXTENSIONS.map((e) => `brand/${slot}.${e}`)]
+      for (const url of candidates) {
         const ok = await new Promise<boolean>((resolve) => {
           const img = new Image()
           img.onload = () => resolve(img.naturalWidth > 0)
@@ -74,7 +75,12 @@ export function ConsoleVisual({ consoleType, on, size = 200, glow = true, style 
         />
       )}
       {img ? (
-        <img src={img} alt="" style={{ position: 'relative', maxWidth: '88%', maxHeight: '92%', objectFit: 'contain', filter: 'drop-shadow(0 18px 28px rgba(0,0,0,0.6))' }} draggable={false} />
+        <img
+          src={img}
+          alt=""
+          draggable={false}
+          style={{ position: 'absolute', inset: '4%', width: '92%', height: '92%', objectFit: 'contain', filter: 'drop-shadow(0 18px 28px rgba(0,0,0,0.6))' }}
+        />
       ) : (
         <ConsoleIllustration kind={kind} on={on} size={size} />
       )}
@@ -260,13 +266,19 @@ export function HeroBackdrop({ tone = 'ok' }: { tone?: 'ok' | 'warn' | 'idle' })
   const c = tone === 'ok' ? '47,184,114' : tone === 'warn' ? '224,173,58' : '120,130,128'
   return (
     <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'inherit', pointerEvents: 'none' }}>
-      {img && <img src={img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.55 }} />}
+      {img && (
+        <img
+          src={img}
+          alt=""
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '70% 50%', opacity: 0.32, filter: 'blur(3px) saturate(0.85)', transform: 'scale(1.04)' }}
+        />
+      )}
       <div
         style={{
           position: 'absolute',
           inset: 0,
           background: img
-            ? 'linear-gradient(90deg, rgba(11,13,14,0.96) 0%, rgba(11,13,14,0.75) 45%, rgba(11,13,14,0.2) 100%)'
+            ? `linear-gradient(90deg, rgba(11,13,14,0.97) 0%, rgba(11,13,14,0.85) 45%, rgba(11,13,14,0.35) 100%), radial-gradient(520px 320px at 78% 45%, rgba(${c},0.14), transparent 70%)`
             : `radial-gradient(520px 320px at 78% 45%, rgba(${c},0.16), transparent 70%), radial-gradient(700px 300px at 0% 0%, rgba(255,255,255,0.035), transparent 60%)`
         }}
       />

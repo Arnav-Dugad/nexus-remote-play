@@ -1,6 +1,7 @@
-import { app, BrowserWindow, crashReporter, dialog, ipcMain, Menu, powerMonitor, session, shell } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, ipcMain, Menu, net, powerMonitor, protocol, session, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { IPC, type IpcResult } from '../shared/ipc'
 import { redactValue } from '../shared/redact'
 import type { LogEntryForUi, PowerCommand, RemoteIceCandidate, SessionRecord, StartSessionOptions } from '../shared/types'
@@ -27,6 +28,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
   process.exit(0)
 }
+
+// Brand images the user is licensed to use live in <userData>/brand and survive updates.
+// They are served read-only through nexus-brand://asset/<slot>.<ext>.
+protocol.registerSchemesAsPrivileged([{ scheme: 'nexus-brand', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+const brandDir = () => path.join(app.getPath('userData'), 'brand')
 
 const settings = new SettingsStore()
 const initial = settings.get()
@@ -183,6 +189,10 @@ function registerIpc(): void {
     app.exit(0)
   })
   raw(IPC.hardware, () => hardwareInfo(settings.get().gpuPreference))
+  raw(IPC.openBrandFolder, async () => {
+    fs.mkdirSync(brandDir(), { recursive: true })
+    await shell.openPath(brandDir())
+  })
 
   handle(IPC.deleteAllData, async () => {
     await xhome.stopAll()
@@ -346,6 +356,14 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write'].includes(permission)))
   session.fromPartition('nexus-auth').setPermissionRequestHandler((_wc, _p, cb) => cb(false))
 
+  protocol.handle('nexus-brand', async (req) => {
+    const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\//, ''))
+    // Only known slot names and image types; no paths, no traversal.
+    if (!/^(console-series-x|console-series-s|console-xbox-one|controller|logo-platform|logo-account|hero-background)\.(svg|png|webp|jpg)$/.test(name)) return new Response(null, { status: 404 })
+    const file = path.join(brandDir(), name)
+    if (!fs.existsSync(file)) return new Response(null, { status: 404 })
+    return net.fetch(pathToFileURL(file).toString())
+  })
   registerIpc()
   if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory })
   createWindow()

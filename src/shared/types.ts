@@ -134,7 +134,7 @@ export interface Settings {
   autoCheckUpdates: boolean
   telemetryOptIn: boolean
   /** Experimental features are hidden unless enabled here. */
-  experimental: { microphone: boolean }
+  experimental: { microphone: boolean; h264Level42: boolean }
 }
 
 // ----- Account / consoles -----
@@ -278,6 +278,8 @@ export interface SessionRecord {
     resolutionsSeen?: { resolution: string; seconds: number }[]
     /** Video size the console reported on the input channel, if any. */
     serverResolution?: string
+    /** H.264 negotiation details for diagnosing resolution caps. */
+    negotiation?: { offeredLevels: string[]; answerFmtp: string; levelOverride: boolean }
   }
   /** Down-sampled timeline (one point per 5s) for Network Lab charts. */
   timeline: { t: number; rtt: number | null; jitter: number | null; loss: number; kbps: number }[]

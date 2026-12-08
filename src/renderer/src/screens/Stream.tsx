@@ -73,7 +73,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       autoReconnect: settings.autoReconnect,
       maxReconnectAttempts: settings.maxReconnectAttempts,
       connectionType: probe?.connectionType ?? 'unknown',
-      displayHz: primary?.refreshHz ?? 60
+      displayHz: primary?.refreshHz ?? 60,
+      h264Level42: settings.experimental.h264Level42
     })
     sessionRef.current = s
     setSession(s)

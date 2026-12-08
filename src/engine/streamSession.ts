@@ -19,7 +19,7 @@ import { InputManager, type ConnectedPad } from './input/inputManager'
 import { processRemoteCandidates, serializeLocalCandidates } from './protocol/ice'
 import { decodeServerInput, encodeClientMetadata, encodeInputReport, type FrameMetadata, type GamepadState } from './protocol/inputPacket'
 import { clientConfiguration, control, handshake, parseChannelMessage, transactionComplete, type ChannelMessage } from './protocol/messages'
-import { enableOpusStereo, negotiatedVideoCodec, orderVideoCodecs, setMediaBitrate } from './protocol/sdp'
+import { enableOpusStereo, h264ProfileLevels, negotiatedVideoCodec, orderVideoCodecs, raiseH264ReceiveLevel, setMediaBitrate } from './protocol/sdp'
 import { VideoRenderer } from './render/renderer'
 import { Rolling } from './stats/rolling'
 import { stabilityScore, StatsCollector, type StatEntry } from './stats/statsCollector'
@@ -62,6 +62,8 @@ export interface StreamSessionOptions {
   maxReconnectAttempts: number
   connectionType: 'wifi' | 'ethernet' | 'unknown'
   displayHz: number
+  /** Advertise H.264 level 4.2 for receiving (see raiseH264ReceiveLevel). */
+  h264Level42?: boolean
 }
 
 export interface SessionEvents {
@@ -115,6 +117,8 @@ export class StreamSession {
   private serverDims = { width: 0, height: 0 }
   private resolutionSeconds = new Map<string, number>()
   private suspendedWhileStreaming = false
+  private levelOverride = true
+  private negotiation: { offeredLevels: string[]; answerFmtp: string; levelOverride: boolean } | undefined
 
   constructor(
     container: HTMLElement,
@@ -219,6 +223,17 @@ export class StreamSession {
     } catch (e) {
       if (!alive()) return
       this.opts.log('warn', `connect failed: ${(e as Error).message}`)
+      // If the console refused the raised-level offer, retry once with the stock offer.
+      if (this.state === 'negotiating' && this.levelOverride && this.opts.h264Level42 !== false && !(e instanceof TransportError && e.code.startsWith('auth.'))) {
+        this.levelOverride = false
+        this.opts.log('warn', 'retrying negotiation without the raised H.264 level')
+        const old = this.handle
+        this.teardownPeer()
+        if (old) void this.opts.transport.stop(old.sessionId).catch(() => undefined)
+        this.handle = null
+        await this.connect()
+        return
+      }
       await this.connectionLost('connect-failed', e as Error)
     }
   }
@@ -285,11 +300,29 @@ export class StreamSession {
     const offer = await pc.createOffer()
     let sdp = enableOpusStereo(offer.sdp ?? '')
     if (this.opts.profile.maxBitrateKbps > 0) sdp = setMediaBitrate(sdp, 'video', this.opts.profile.maxBitrateKbps)
-    await pc.setLocalDescription({ type: 'offer', sdp })
+    const override = this.levelOverride && this.opts.h264Level42 !== false
+    if (override) {
+      const raised = raiseH264ReceiveLevel(sdp)
+      try {
+        await pc.setLocalDescription({ type: 'offer', sdp: raised })
+        sdp = raised
+      } catch (e) {
+        this.opts.log('warn', `raised H.264 level rejected locally, using stock offer: ${(e as Error).message}`)
+        await pc.setLocalDescription({ type: 'offer', sdp })
+      }
+    } else {
+      await pc.setLocalDescription({ type: 'offer', sdp })
+    }
+    const offeredLevels = h264ProfileLevels(sdp)
+    this.opts.log('info', `offered H.264 profile-levels: ${offeredLevels.join(', ') || 'none'}`)
     const answer = await this.opts.transport.exchangeSdp(this.handle!.sessionId, sdp)
     if (!alive()) return
     await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
     this.negotiatedCodec = negotiatedVideoCodec(answer.sdp)
+    const vPt = /m=video \d+ [A-Z/]+ (\d+)/.exec(answer.sdp)?.[1]
+    const answerFmtp = vPt ? new RegExp(`a=fmtp:${vPt} ([^\\r\\n]+)`).exec(answer.sdp)?.[1] ?? '' : ''
+    this.negotiation = { offeredLevels, answerFmtp, levelOverride: sdp.includes('profile-level-id') && override }
+    this.opts.log('info', `answer video fmtp: ${answerFmtp || 'none'}`)
     this.emit('negotiated', { codec: this.negotiatedCodec, resolutionTier: this.opts.profile.resolution })
     this.opts.log('info', `negotiated video codec: ${this.negotiatedCodec}`)
 
@@ -742,6 +775,7 @@ export class StreamSession {
         requestedTier: this.opts.profile.resolution,
         resolutionsSeen: [...this.resolutionSeconds].map(([resolution, seconds]) => ({ resolution, seconds })).sort((a, b) => b.seconds - a.seconds),
         serverResolution: this.serverDims.width ? `${this.serverDims.width}x${this.serverDims.height}` : undefined,
+        negotiation: this.negotiation,
         stabilityScore: a.rtt.length
           ? stabilityScore({ jitterP95: a.jitter.percentile(95), lossPct: lossPct ?? 0, droppedPct: droppedPct ?? 0, rttStd: a.rtt.stddev(), freezesPerMin: a.freezes / minutes })
           : null

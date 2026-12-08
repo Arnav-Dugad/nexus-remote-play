@@ -131,7 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxReconnectAttempts: 5,
   autoCheckUpdates: true,
   telemetryOptIn: false,
-  experimental: { microphone: false }
+  experimental: { microphone: false, h264Level42: true }
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -257,6 +257,6 @@ export function sanitizeSettings(raw: unknown): Settings {
     maxReconnectAttempts: Math.round(num(r.maxReconnectAttempts, 0, 20, d.maxReconnectAttempts)),
     autoCheckUpdates: bool(r.autoCheckUpdates, d.autoCheckUpdates),
     telemetryOptIn: bool(r.telemetryOptIn, false),
-    experimental: { microphone: bool(exp.microphone, false) }
+    experimental: { microphone: bool(exp.microphone, false), h264Level42: bool(exp.h264Level42, true) }
   }
 }

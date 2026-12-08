@@ -22,7 +22,8 @@ const api: NexusApi = {
     saveScreenshot: (b64) => invoke(IPC.saveScreenshot, b64),
     exportFile: (name, content) => invoke(IPC.exportFile, name, content),
     importFile: () => invoke(IPC.importFile),
-    hardware: () => invoke(IPC.hardware)
+    hardware: () => invoke(IPC.hardware),
+    openBrandFolder: () => invoke(IPC.openBrandFolder)
   },
   auth: {
     getAccount: () => invoke(IPC.authGet),

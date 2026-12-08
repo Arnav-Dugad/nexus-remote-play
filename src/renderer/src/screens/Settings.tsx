@@ -753,6 +753,11 @@ function DisplaySection() {
           Reset
         </button>
       </Field>
+      <Field title="Custom console and brand images" description="Images you are licensed to use. Put them in this folder with the names from docs/BRAND_ASSETS.md; they survive updates. Restart NEXUS after changing them.">
+        <button className="btn sm" onClick={() => void nx().app.openBrandFolder()}>
+          Open folder
+        </button>
+      </Field>
       <Field title="Hide stream controls after">
         <Slider label="Hide controls after" value={d.hideToolbarAfterMs} min={800} max={10000} step={100} format={(v) => `${(v / 1000).toFixed(1)} s`} onChange={(v) => setD({ hideToolbarAfterMs: v })} />
       </Field>
@@ -834,6 +839,12 @@ function AdvancedSection() {
   return (
     <>
       <Card title="Advanced" icon="cpu">
+        <Field
+          title="Advertise 1080p decoding (H.264 level 4.2)"
+          description="Chromium tells the console it can only receive H.264 level 3.1, which caps a stream at 720p. NEXUS declares level 4.2 instead. Falls back automatically if the console refuses. Turn off to compare."
+        >
+          <Switch label="Advertise H.264 level 4.2" checked={settings.experimental.h264Level42} onChange={(v) => void saveSettings((x) => ({ ...x, experimental: { ...x.experimental, h264Level42: v } }))} />
+        </Field>
         <Field title="Reconnection attempts" description="Before a lost session is given up">
           <Slider label="Reconnection attempts" value={settings.maxReconnectAttempts} min={0} max={20} step={1} format={(v) => `${v}`} onChange={(v) => void saveSettings((x) => ({ ...x, maxReconnectAttempts: Math.round(v) }))} />
         </Field>

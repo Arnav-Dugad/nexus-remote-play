@@ -9,3 +9,7 @@ coverage/
 .env.*
 *.pfx
 *.p12
+
+# Licensed brand assets are kept local only (see docs/BRAND_ASSETS.md); never commit them.
+src/renderer/public/brand/*
+!src/renderer/public/brand/.gitkeep

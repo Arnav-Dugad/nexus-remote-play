@@ -13,7 +13,7 @@ import {
   triggerToUint16
 } from '../src/engine/protocol/inputPacket'
 import { expandIPv6, parseCandidate, parseTeredo, processRemoteCandidates, serializeLocalCandidates } from '../src/engine/protocol/ice'
-import { describeH264Profile, enableOpusStereo, negotiatedVideoCodec, orderVideoCodecs, setMediaBitrate } from '../src/engine/protocol/sdp'
+import { describeH264Profile, enableOpusStereo, h264ProfileLevels, negotiatedVideoCodec, orderVideoCodecs, raiseH264ReceiveLevel, setMediaBitrate } from '../src/engine/protocol/sdp'
 import { clientConfiguration, control, handshake, parseChannelMessage, transactionComplete } from '../src/engine/protocol/messages'
 
 describe('input packet codec', () => {
@@ -132,6 +132,8 @@ describe('ICE / Teredo', () => {
   })
 })
 
+const CRLF = String.fromCharCode(13, 10)
+
 describe('SDP helpers', () => {
   const caps = [
     { mimeType: 'video/VP8' },
@@ -178,6 +180,23 @@ describe('SDP helpers', () => {
     const s1 = enableOpusStereo(sdp)
     expect(s1).toContain('useinbandfec=1;stereo=1')
     expect(enableOpusStereo(s1)).toBe(s1)
+  })
+
+  it('raises only H.264 receive levels below 4.2 and leaves everything else intact', () => {
+    const offer = [
+      'm=video 9 UDP/TLS/RTP/SAVPF 102 104 106 108',
+      'a=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f',
+      'a=fmtp:104 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f',
+      'a=fmtp:106 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640034',
+      'a=fmtp:108 apt=102',
+      ''
+    ].join(CRLF)
+    const raised = raiseH264ReceiveLevel(offer)
+    expect(h264ProfileLevels(raised)).toEqual(['4d002a', '42e02a', '640034'])
+    expect(raised).toContain('a=fmtp:108 apt=102')
+    expect(raised.split(CRLF).length).toBe(offer.split(CRLF).length)
+    expect(raiseH264ReceiveLevel(raised)).toBe(raised) // idempotent
+    expect(describeH264Profile('4d002a')).toBe('Main L4.2')
   })
 
   it('extracts the negotiated codec', () => {

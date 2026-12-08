@@ -79,6 +79,25 @@ export function setMediaBitrate(sdp: string, media: 'video' | 'audio', kbps: num
   return lines.join(eol)
 }
 
+/**
+ * Raises the H.264 level this client advertises for RECEIVING video. Chromium offers level 3.1
+ * (e.g. profile-level-id=4d001f), which by the H.264 rules caps a sender at 1280x720@30. With
+ * level-asymmetry-allowed=1 (RFC 6184 §8.2.2) the receive level may be declared independently, so
+ * declaring level 4.2 (0x2a, 1080p60) is valid when the local decoder supports it, as every
+ * hardware decoder NEXUS targets does. Only levels below the target are changed.
+ */
+export function raiseH264ReceiveLevel(sdp: string, levelHex = '2a'): string {
+  const target = parseInt(levelHex, 16)
+  return sdp.replace(/(a=fmtp:\d+ [^\r\n]*profile-level-id=)([0-9a-fA-F]{4})([0-9a-fA-F]{2})/g, (m, pre: string, pc: string, lvl: string) =>
+    parseInt(lvl, 16) < target ? `${pre}${pc}${levelHex}` : m
+  )
+}
+
+/** H.264 profile-level-ids listed in an SDP (for diagnostics). */
+export function h264ProfileLevels(sdp: string): string[] {
+  return [...sdp.matchAll(/profile-level-id=([0-9a-fA-F]{6})/g)].map((m) => m[1].toLowerCase())
+}
+
 /** Requests stereo Opus from the console. */
 export function enableOpusStereo(sdp: string): string {
   return sdp.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)(?![^\r\n]*stereo=1)/g, '$1;stereo=1')

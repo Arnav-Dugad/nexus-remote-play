@@ -46,6 +46,7 @@ export interface NexusApi {
     exportFile(defaultName: string, content: string): Promise<IpcResult<string | null>>
     importFile(): Promise<IpcResult<string | null>>
     hardware(): Promise<HardwareInfo>
+    openBrandFolder(): Promise<void>
   }
   auth: {
     getAccount(): Promise<AccountInfo>
@@ -105,6 +106,7 @@ export const IPC = {
   exportFile: 'app:exportFile',
   importFile: 'app:importFile',
   hardware: 'app:hardware',
+  openBrandFolder: 'app:openBrandFolder',
   authGet: 'auth:get',
   authSignInBrowser: 'auth:signInBrowser',
   authSignInDeviceCode: 'auth:signInDeviceCode',
