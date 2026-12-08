@@ -884,6 +884,26 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'firstrun') {
+    // A brand-new user: the setup walkthrough renders and every step can be reached.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: false, lastSeenVersion: '' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    await shot('fr-01')
+    const steps: string[] = []
+    for (let i = 0; i < 8; i++) {
+      steps.push(await js(`(document.querySelector('.onboarding h1, .onboarding h2, main h1, h1')?.textContent ?? '').slice(0, 60)`))
+      const moved = await js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(Continue|Next|Skip|Get started|Done|Finish|Start|Not now)/i.test(x.textContent.trim()) && !x.disabled); if (b) { b.click(); return b.textContent.trim() } return null })()`)
+      if (!moved) break
+      steps.push(`→ ${moved}`)
+      await wait(900)
+    }
+    await shot('fr-02-end')
+    const whatsNew = await js(`!!document.querySelector('.modal')`)
+    fs.writeFileSync(path.join(outDir, 'firstrun.json'), JSON.stringify({ steps, whatsNewShownToNewUser: whatsNew }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
