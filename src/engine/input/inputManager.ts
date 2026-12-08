@@ -77,6 +77,15 @@ export class InputManager {
     this.stopAllRumble()
   }
 
+  private virtualButtons = 0
+  /** Buttons held on the on-screen controller; merged into controller 1. */
+  setVirtualButtons(mask: number): void {
+    // Letting go of the last on-screen button must reach the console even with no other input source.
+    if (this.virtualButtons && !mask) this.virtualReleased = true
+    this.virtualButtons = mask
+  }
+  private virtualReleased = false
+
   /** Pauses input forwarding (e.g. while a settings panel has focus) and sends neutral state. */
   setEnabled(on: boolean): void {
     this.enabled = on
@@ -180,6 +189,14 @@ export class InputManager {
     if (this.isKbmActive()) {
       const k = this.kbm.state(0, now)
       states.set(0, states.has(0) ? mergeStates(states.get(0)!, k) : k)
+    }
+    if (this.virtualReleased) {
+      this.virtualReleased = false
+      if (!states.has(0)) states.set(0, neutralGamepad(0))
+    }
+    if (this.virtualButtons) {
+      const v: GamepadState = { index: 0, buttons: this.virtualButtons, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 }
+      states.set(0, states.has(0) ? mergeStates(states.get(0)!, v) : v)
     }
 
     const changed: GamepadState[] = []

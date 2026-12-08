@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GuideChord, KeyboardMouseMapper, mapStandardGamepad, mergeStates, mouseToStick, radialDeadzone, sameState, triggerDeadzone } from '../src/engine/input/mapping'
 import { ButtonBit } from '../src/engine/protocol/inputPacket'
 import { DEFAULT_CONTROLLER, KBM_LAYOUT_OVERRIDES, layoutKeyMap } from '../src/shared/settings'
@@ -262,5 +262,24 @@ describe('state helpers', () => {
     expect(controllerName('Xbox 360 Controller (XInput STANDARD GAMEPAD)')).toBe('Xbox Controller')
     expect(controllerName('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)')).toBe('DualSense')
     expect(controllerName('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)')).toBe('DualShock 4')
+  })
+})
+
+describe('on-screen controller', async () => {
+  const { InputManager } = await import('../src/engine/input/inputManager')
+  const { DEFAULT_SETTINGS } = await import('../src/shared/settings')
+  it('sends held on-screen buttons as controller 1 and releases them', () => {
+    vi.stubGlobal('navigator', { getGamepads: () => [] })
+    const sent: { buttons: number; index: number }[][] = []
+    const mgr = new InputManager({ ...DEFAULT_SETTINGS.controller, kbmMode: 'off' }, { onStates: (s) => sent.push(s), onPadsChanged: () => undefined })
+    const poll = () => (mgr as unknown as { poll: () => void }).poll()
+    mgr.setVirtualButtons(16 | 256) // A + D-pad up
+    poll()
+    expect(sent.at(-1)).toEqual([expect.objectContaining({ index: 0, buttons: 16 | 256 })])
+    mgr.setVirtualButtons(0)
+    poll()
+    poll()
+    expect(sent.at(-1)).toEqual([expect.objectContaining({ index: 0, buttons: 0 })]) // the release reaches the console
+    vi.unstubAllGlobals()
   })
 })

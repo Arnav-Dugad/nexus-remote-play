@@ -34,7 +34,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.28.0: achievement showcase + stats page (Profile)
 - [x] v0.29.0: connection advisor, auto-profile by network, controller battery (koffi + XInput; asarUnpack verified in a local --dir build)
 - [x] v0.30.0: whole-setup export/import between PCs (user request)
-- [ ] v0.31.0: on-screen virtual controller for menus; polish
+- [x] v0.31.0: on-screen virtual controller (release always reaches the console); full visual sweep
+- [ ] Next: whatever the user asks; real-console checks of battery, network profiles and the on-screen controller
 
 ## 2026-12-08: v0.3.1
 

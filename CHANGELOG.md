@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.0 (2026-12-08)
+
+**On-screen controller**
+- New **On-screen controller** button in the stream toolbar: a clickable D-pad, A/B/X/Y, LB/RB, View, Menu and the Xbox button. Hold a button with the mouse (or your finger on a touch screen) to press it on the console, handy for game menus when you're playing with keyboard & mouse or without a controller.
+- Buttons are always released when you let go, even if the pointer leaves the button or the window loses focus, so nothing gets stuck.
+
 ## 0.30.0 (2026-12-08)
 
 **Move your whole setup to another PC**

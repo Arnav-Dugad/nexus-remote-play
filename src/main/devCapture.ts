@@ -301,6 +301,28 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'vpad') {
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', controller: { ...s.controller, kbmMode: 'on' }, display: { ...s.display, startFullscreen: false, overlayLevel: 'minimal' } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(6000)
+    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
+    await js(`document.querySelector('[aria-label="On-screen controller"]')?.click()`)
+    await wait(500)
+    const r = await js(`(() => { const b = document.querySelector('[aria-label="A"]').getBoundingClientRect(); return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) } })()`)
+    const zoom = win.webContents.getZoomFactor()
+    await win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(r.x * zoom), y: Math.round(r.y * zoom), button: 'left', clickCount: 1 })
+    await wait(200)
+    await shot('vp-01-holding-a')
+    const held = await js(`({ pressed: !!document.querySelector('.vp-btn.down'), locked: !!document.pointerLockElement })`)
+    await win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(r.x * zoom), y: Math.round(r.y * zoom), button: 'left', clickCount: 1 })
+    await wait(200)
+    const released = await js(`({ pressed: !!document.querySelector('.vp-btn.down'), locked: !!document.pointerLockElement })`)
+    fs.writeFileSync(path.join(outDir, 'vpad.json'), JSON.stringify({ held, released }))
+    app.quit()
+    return
+  }
   if (only === 'streamerror') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', autoReconnect: false }))`)
     await js('location.reload()')

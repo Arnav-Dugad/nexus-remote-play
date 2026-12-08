@@ -16,6 +16,7 @@ import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
 import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
+import { VirtualPad } from '../components/VirtualPad'
 
 const STEPS: { state: SessionState; label: string }[] = [
   { state: 'starting', label: 'Contacting Xbox Live' },
@@ -120,6 +121,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   // ----- live quality badge -----
   const [quality, setQuality] = useState<{ w: number; h: number; fps: number } | null>(null)
+  // ----- on-screen controller -----
+  const [vpad, setVpad] = useState(false)
+  const onVirtual = useCallback((mask: number) => sessionRef.current?.input.setVirtualButtons(mask), [])
   const [kbm, setKbm] = useState<{ active: boolean; captured: boolean }>({ active: false, captured: false })
   const [keyGuide, setKeyGuide] = useState(false)
   const [layout, setLayout] = useState(settings.controller.kbmLayout)
@@ -682,6 +686,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
           {settings.experimental.microphone && <TB icon={mic ? 'mic' : 'micOff'} label={mic ? 'Microphone on (experimental)' : 'Microphone off (experimental)'} active={mic} onClick={() => void toggleMic()} />}
           {titleId && <TB icon="trophy" label="Achievements" active={panel === 'achievements'} onClick={() => setPanel(panel === 'achievements' ? null : 'achievements')} />}
+          <TB icon="dpad" label="On-screen controller" active={vpad} onClick={() => setVpad((v) => !v)} />
           <TB icon="grid" label="Switch game" active={panel === 'games'} onClick={() => setPanel(panel === 'games' ? null : 'games')} />
           <TB icon="gamepad" label="Controllers" active={panel === 'controller'} onClick={() => setPanel(panel === 'controller' ? null : 'controller')} />
           <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
@@ -715,6 +720,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           </div>
         </>
       )}
+
+      {vpad && streaming && <VirtualPad onChange={onVirtual} onClose={() => setVpad(false)} />}
 
       {padMenu && !connecting && (
         <div className="button-hints show pad-menu-hints">

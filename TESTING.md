@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-Run with `npm test` (Vitest). Last run: **133 tests, 6 files, all passing** (2026-12-08).
+Run with `npm test` (Vitest). Last run: **134 tests, 6 files, all passing** (2026-12-08).
 
 | Suite | Covers |
 |---|---|
@@ -26,6 +26,7 @@ Run with `npm test` (Vitest). Last run: **133 tests, 6 files, all passing** (202
 | `streamui3` | With `NEXUS_DEMO_STREAM=1`: keyboard & mouse On (capture prompt, cheat sheet, Caps Lock layout chip), Engineering overlay graphs, Controllers and Stream settings panels |
 | `gamesetup` | With `NEXUS_DEMO_STREAM=1`: remembers a profile for the demo game, reconnects on another profile and checks it switches while the game is in front and is restored afterwards (`gamesetup.json`) |
 | `backup` | `NEXUS_BACKUP_FILE=<path>`, phase `export` then phase `import` into a fresh `NEXUS_USERDATA`: checks settings, game setups and pictures arrive, this PC's GPU choice is kept and no tokens are in the file |
+| `vpad` | With `NEXUS_DEMO_STREAM=1` and keyboard & mouse on: opens the on-screen controller, holds and releases A with real mouse events and checks the button is released and the mouse is not captured (`vpad.json`) |
 | `streamerror` | Starts a demo stream with auto-reconnect off; after 60 s the error screen appears |
 | `gameconnect` | Starts from the Jump back in tile: the connecting screen shows the game's art and name |
 | `pad` | Drives the interface with a simulated controller (focus, LB/RB, Y search, zoom) |
