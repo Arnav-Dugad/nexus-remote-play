@@ -8,6 +8,7 @@ import { formatDuration, nextMilestone, playStats } from '../lib/stats'
 import { primaryConsole, useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
 import { renderStatsCard, saveCard } from '../lib/shareCard'
+import { playedSince, recordPlaytime } from '../lib/playLog'
 import { easyWins, formatRarity, recentUnlocks, unlockedAcross, type GameUnlock } from '../lib/achievements'
 import { openGame } from '../lib/gameNav'
 
@@ -112,6 +113,8 @@ export function ProfileScreen() {
   // Real playtime on the console, from Xbox Live statistics.
   const played = (games ?? []).filter((g) => (g.minutesPlayed ?? 0) > 0).sort((a, b) => (b.minutesPlayed ?? 0) - (a.minutesPlayed ?? 0))
   const playedTotal = played.reduce((n, g) => n + (g.minutesPlayed ?? 0), 0)
+  // This week's real playtime, from the daily snapshots of Xbox's totals (see playLog).
+  const week = useMemo(() => (recent.data ? playedSince(recordPlaytime(recent.data)) : null), [recent.data])
 
   // A 1200×630 picture of your stats, saved to Captures and copied, ready to paste anywhere.
   const [sharing, setSharing] = useState(false)
@@ -315,6 +318,12 @@ export function ProfileScreen() {
           <h2 className="rail-title">
             Play time on Xbox <span className="rail-count">{formatDuration(playedTotal * 60_000)} across your recent games</span>
           </h2>
+          {week && week.total > 0 && (
+            <p className="week-on-xbox">
+              <b>{formatDuration(week.total * 60_000)}</b> on Xbox since {new Date(`${week.since}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })}
+              <span className="muted"> · {week.games.slice(0, 3).map((g) => `${g.name} ${formatDuration(g.minutes * 60_000)}`).join(' · ')}</span>
+            </p>
+          )}
           <div className="card most-played">
             {topGames.map((g) => (
               <div key={g.titleId} className="mp-row" title={`${g.name}: ${formatDuration((g.minutesPlayed ?? 0) * 60_000)} on Xbox`}>

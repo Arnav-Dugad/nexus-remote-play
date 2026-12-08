@@ -290,3 +290,26 @@ describe('setup check', async () => {
     expect(setupChecks({ ...base, consolesLoading: true, consoles: [], probe: null }).filter((x) => x.state === 'pending').map((x) => x.id)).toEqual(['consoles', 'net'])
   })
 })
+
+describe('this week on Xbox (daily snapshots)', async () => {
+  const { addSnapshot, playedSince } = await import('../src/renderer/src/lib/playLog')
+  const t = (titleId: string, minutesPlayed: number) => ({ titleId, name: `G${titleId}`, devices: [], minutesPlayed })
+  const day = (d: number) => new Date(2026, 11, d, 20).getTime()
+  it('needs an older snapshot, then reports the difference per game', () => {
+    let log = addSnapshot({}, [t('1', 100), t('2', 50)], day(1))
+    expect(playedSince(log, day(1))).toBeNull()
+    log = addSnapshot(log, [t('1', 160), t('2', 50), t('3', 400)], day(4))
+    log = addSnapshot(log, [t('1', 190), t('2', 80), t('3', 420)], day(5))
+    const w = playedSince(log, day(5))!
+    expect(w.since).toBe('2026-12-01')
+    expect(w.games.map((g) => [g.titleId, g.minutes])).toEqual([['1', 90], ['2', 30]]) // '3' wasn't in the baseline
+    expect(w.total).toBe(120)
+  })
+  it('ignores snapshots older than a week and keeps 60 days', () => {
+    let log = addSnapshot({}, [t('1', 10)], day(1))
+    log = addSnapshot(log, [t('1', 70)], day(10))
+    expect(playedSince(log, day(10))).toBeNull() // the only older snapshot is 9 days old
+    const old = addSnapshot({ '2026-01-01': { '1': { name: 'x', minutes: 1 } } }, [t('1', 5)], day(10))
+    expect(Object.keys(old)).toEqual(['2026-12-10'])
+  })
+})

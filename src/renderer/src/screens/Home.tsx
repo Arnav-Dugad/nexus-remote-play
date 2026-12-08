@@ -12,6 +12,7 @@ import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
 import { focusFriend } from '../lib/friends'
 import { renderSessionCard, saveCard } from '../lib/shareCard'
+import { recordPlaytime } from '../lib/playLog'
 import { clearBaselines, newUnlocks, sessionBaselines } from '../lib/sessionUnlocks'
 import { runningOn, streamingIssues, useFriends, useNowPlaying, useRecentTitles, useXboxStatus, XBOX_STATUS_PAGE } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
@@ -450,7 +451,10 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
   const recent = useRecentTitles()
   const games = recent.data ?? (recent.loading ? null : [])
   useEffect(() => {
-    if (recent.data) onLoaded(recent.data)
+    if (recent.data) {
+      onLoaded(recent.data)
+      recordPlaytime(recent.data) // daily totals, for "this week on Xbox"
+    }
   }, [recent.data])
   if (games === null)
     return (

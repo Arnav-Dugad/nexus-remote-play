@@ -28,6 +28,9 @@ const inflight = new Map<string, Promise<void>>()
 const listeners = new Map<string, Set<() => void>>()
 const failures = new Map<string, string>()
 
+/** The current account's tag ('' when signed out). */
+export const currentScope = (): string => scope
+
 /** Short, non-reversible tag for the account, so cached data never mixes between accounts. */
 export function scopeFor(xuid: string | undefined): string {
   if (!xuid) return ''
@@ -42,7 +45,15 @@ export function setCacheScope(xuid: string | undefined): void {
   if (next === scope) return
   scope = next
   mem.clear()
-  if (!next) clearPersisted()
+  if (!next) {
+    clearPersisted()
+    // The daily play-minutes log (playLog.ts) goes too: nothing about the account stays behind.
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nx.playlog.')) localStorage.removeItem(k)
+    } catch {
+      /* storage unavailable */
+    }
+  }
   listeners.forEach((set) => set.forEach((fn) => fn()))
 }
 

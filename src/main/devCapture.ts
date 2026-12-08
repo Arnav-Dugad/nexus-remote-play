@@ -919,6 +919,8 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     // Real account (data copy): screenshots of the pages not covered elsewhere.
     await wait(3000)
     await clickText('button', 'Got it')
+    const playlog = await js(`(() => { const k = Object.keys(localStorage).find((x) => x.startsWith('nx.playlog.')); if (!k) return null; const log = JSON.parse(localStorage.getItem(k)); return Object.entries(log).map(([d, g]) => [d, Object.keys(g).length, Object.values(g).reduce((n, v) => n + v.minutes, 0)]) })()`)
+    fs.writeFileSync(path.join(outDir, 'playlog.json'), JSON.stringify(playlog))
     for (const tab of ['Consoles', 'Network', 'Captures', 'Keyboard']) {
       await clickText('.tab', tab)
       await wait(3500)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.63.0 (2026-12-08)
+
+- **This week on Xbox** (Profile): how long you've actually played on your Xbox this week, and on which games. Xbox Live only keeps all-time totals, so the app notes those totals once a day and compares them; the first numbers appear a day after you update.
+
 ## 0.62.0 (2026-12-08)
 
 - **Setup check** (Consoles): the app checks everything Remote Play needs (your sign-in, Xbox Live's status, each console's remote features and whether it can be woken, and this PC's network) and tells you exactly what to change on the Xbox when something isn't right. It stays folded away when everything is fine.

@@ -5327,3 +5327,13 @@ html[data-reduced-motion='true'] .osk-caret {
   width: 12px;
   height: 12px;
 }
+
+/* Profile: this week's playtime on Xbox (from daily snapshots) */
+.week-on-xbox {
+  margin: -4px 0 12px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.week-on-xbox b {
+  color: var(--text-1);
+}
