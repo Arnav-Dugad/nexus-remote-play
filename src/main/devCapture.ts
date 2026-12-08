@@ -101,6 +101,14 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'launch') {
+    // Started with --nx-action=…; shows where the app landed.
+    await wait(3500)
+    await shot('launch-01')
+    fs.writeFileSync(path.join(outDir, 'launch.json'), JSON.stringify({ route: await js('document.querySelector(".tab[aria-current=page]")?.textContent ?? null') }))
+    app.quit()
+    return
+  }
   if (only === 'pad') {
     // Drives the real controller-navigation code with a fake standard gamepad.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
@@ -215,7 +223,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; friendsList?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -245,6 +253,14 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
     ipcMain.removeHandler(channels.titlesRecent)
     const names = ['Demo Racer', 'Sample Quest', 'Test Arena', 'Placeholder Kart', 'Example Saga', 'Mock Legends', 'Fictional Drift', 'Pretend Odyssey']
     ipcMain.handle(channels.titlesRecent, () => ({ ok: true, value: names.map((name, i) => ({ titleId: String(1000 + i), name, lastPlayed: now - i * 86_400_000, devices: ['XboxSeries'] })) }))
+  }
+  if (channels.friendsList) {
+    ipcMain.removeHandler(channels.friendsList)
+    const f = (gamertag: string, online: boolean, status: string, playing?: string, favorite = false) => ({ xuid: String(9000 + gamertag.length), gamertag, online, favorite, status, playing })
+    ipcMain.handle(channels.friendsList, () => ({
+      ok: true,
+      value: [f('NovaPilot', true, 'Demo Racer', 'Demo Racer', true), f('QuietFalcon', true, 'Test Arena', 'Test Arena'), f('MapleKnight', true, 'Online'), f('Copperleaf', false, 'Last seen 2h ago: Xbox App'), f('SunnyByte', false, 'Last seen 1d ago')]
+    }))
   }
   if (channels.sessionStart) {
     // Demo sessions stay in "connecting" so the connecting screen can be reviewed.

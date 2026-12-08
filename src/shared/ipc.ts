@@ -1,6 +1,7 @@
 import type {
   AccountInfo,
   CaptureFile,
+  FriendInfo,
   TitleInfo,
   ConsoleInfo,
   HardwareInfo,
@@ -40,6 +41,11 @@ export interface NexusApi {
     openExternal(url: string): Promise<void>
     setFullscreen(on: boolean): Promise<void>
     setZoom(factor: number): Promise<void>
+    /** Updates the taskbar jump list with one "Play on" task per console. */
+    setJumpList(consoles: { serverId: string; name: string }[]): Promise<void>
+    /** An action from the taskbar jump list ("play:<serverId>" or "page:<route>") waiting since launch, if any. */
+    takeLaunchAction(): Promise<string | null>
+    onLaunchAction(cb: (action: string) => void): () => void
     isFullscreen(): Promise<boolean>
     onFullscreenChange(cb: (on: boolean) => void): () => void
     onPowerEvent(cb: (e: 'suspend' | 'resume' | 'lock-screen' | 'unlock-screen') => void): () => void
@@ -63,6 +69,9 @@ export interface NexusApi {
     list(force?: boolean): Promise<IpcResult<ConsoleInfo[]>>
     power(serverId: string, command: PowerCommand): Promise<IpcResult<void>>
     launch(serverId: string, productId: string): Promise<IpcResult<void>>
+  }
+  friends: {
+    list(force?: boolean): Promise<IpcResult<FriendInfo[]>>
   }
   titles: {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
@@ -114,6 +123,9 @@ export const IPC = {
   openExternal: 'app:openExternal',
   setFullscreen: 'app:setFullscreen',
   setZoom: 'app:setZoom',
+  setJumpList: 'app:setJumpList',
+  takeLaunchAction: 'app:takeLaunchAction',
+  launchAction: 'app:launchAction',
   isFullscreen: 'app:isFullscreen',
   fullscreenChanged: 'app:fullscreenChanged',
   powerEvent: 'app:powerEvent',
@@ -134,6 +146,7 @@ export const IPC = {
   consolesPower: 'consoles:power',
   consolesLaunch: 'consoles:launch',
   titlesRecent: 'titles:recent',
+  friendsList: 'friends:list',
   titlesLookup: 'titles:lookup',
   capList: 'captures:list',
   capRemove: 'captures:remove',

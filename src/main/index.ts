@@ -15,6 +15,7 @@ import { devCapture, installDemoData } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { clipBegin, clipChunk, clipEnd, closeAllClips, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
+import { parseLaunchAction } from './launchAction'
 
 const mlog = logger('main')
 
@@ -120,6 +121,31 @@ function raw<A extends unknown[], T>(channel: string, fn: (...args: A) => Promis
 const isStr = (v: unknown, max = 4096): v is string => typeof v === 'string' && v.length <= max
 
 // ---------------------------------------------------------------------------------------------
+// Taskbar jump list ("Play on <console>") and the actions it launches with
+// ---------------------------------------------------------------------------------------------
+let pendingLaunchAction: string | null = parseLaunchAction(process.argv)
+
+function updateJumpList(list: unknown): void {
+  if (process.platform !== 'win32' || !Array.isArray(list)) return
+  const exe = process.execPath
+  // Unpackaged runs need the app folder before the flag; packaged builds take the flag directly.
+  const prefix = app.isPackaged ? '' : `"${app.getAppPath()}" `
+  const consoles = list
+    .filter((c): c is { serverId: string; name: string } => !!c && isStr(c.serverId, 64) && /^[A-Za-z0-9]+$/.test(c.serverId) && isStr(c.name, 200))
+    .slice(0, 5)
+  const tasks: Electron.Task[] = consoles.map((c) => {
+    const name = c.name.replace(/[\u0000-\u001f"]/g, '').slice(0, 40) || 'Xbox'
+    return { program: exe, arguments: `${prefix}--nx-action=play:${c.serverId}`, iconPath: exe, iconIndex: 0, title: `Play on ${name}`, description: `Start Remote Play on ${name}` }
+  })
+  tasks.push({ program: exe, arguments: `${prefix}--nx-action=page:captures`, iconPath: exe, iconIndex: 0, title: 'Captures', description: 'Screenshots and clips' })
+  try {
+    app.setUserTasks(tasks)
+  } catch (e) {
+    mlog.warn(`Jump list update failed: ${(e as Error).message}`)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Window
 // ---------------------------------------------------------------------------------------------
 function createWindow(): void {
@@ -201,6 +227,12 @@ function registerIpc(): void {
     if (isStr(url) && /^https:\/\//.test(url)) await shell.openExternal(url)
   })
   raw(IPC.setFullscreen, (on: unknown) => mainWindow?.setFullScreen(!!on))
+  raw(IPC.takeLaunchAction, () => {
+    const a = pendingLaunchAction
+    pendingLaunchAction = null
+    return a
+  })
+  raw(IPC.setJumpList, (list: unknown) => updateJumpList(list))
   raw(IPC.setZoom, (f: unknown) => {
     const z = typeof f === 'number' && Number.isFinite(f) ? Math.min(1.5, Math.max(0.8, f)) : 1
     mainWindow?.webContents.setZoomFactor(z)
@@ -278,6 +310,9 @@ function registerIpc(): void {
     if (!isStr(id, 64) || !isStr(productId, 12)) throw new Error('Invalid launch command')
     return xhome.launchTitle(id, productId)
   })
+
+  // Friends (presence of the user's own friends; never logged or stored)
+  handle(IPC.friendsList, (force: unknown) => xhome.friends(!!force))
 
   // Titles (the user's own title history)
   handle(IPC.titlesRecent, (force: unknown) => {
@@ -386,7 +421,12 @@ function registerIpc(): void {
 // ---------------------------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------------------------
-app.on('second-instance', () => {
+app.on('second-instance', (_e, argv) => {
+  const action = parseLaunchAction(argv)
+  if (action) {
+    if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send(IPC.launchAction, action)
+    else pendingLaunchAction = action
+  }
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.focus()
@@ -414,7 +454,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString())
   })
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, friendsList: IPC.friendsList })
   createWindow()
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {

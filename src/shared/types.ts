@@ -187,6 +187,20 @@ export interface TitleInfo {
   productId?: string
 }
 
+/** A friend and what they are doing right now (peoplehub). Never logged or stored. */
+export interface FriendInfo {
+  xuid: string
+  gamertag: string
+  /** HTTPS gamerpic on an Xbox image host, when available. */
+  picture?: string
+  online: boolean
+  favorite: boolean
+  /** "Online", "Last seen 2h ago: Xbox App", or the game they are playing. */
+  status: string
+  /** Set when the friend is in a game. */
+  playing?: string
+}
+
 /** A screenshot or clip saved by the app. */
 export interface CaptureFile {
   name: string

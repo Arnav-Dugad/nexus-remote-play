@@ -15,6 +15,9 @@ const api: NexusApi = {
     openExternal: (url) => invoke(IPC.openExternal, url),
     setFullscreen: (on) => invoke(IPC.setFullscreen, on),
     setZoom: (factor) => invoke(IPC.setZoom, factor),
+    setJumpList: (list) => invoke(IPC.setJumpList, list),
+    takeLaunchAction: () => invoke(IPC.takeLaunchAction),
+    onLaunchAction: (cb) => subscribe(IPC.launchAction, cb),
     isFullscreen: () => invoke(IPC.isFullscreen),
     onFullscreenChange: (cb) => subscribe(IPC.fullscreenChanged, cb),
     onPowerEvent: (cb) => subscribe(IPC.powerEvent, cb),
@@ -38,6 +41,9 @@ const api: NexusApi = {
     list: (force) => invoke(IPC.consolesList, force),
     power: (id, cmd) => invoke(IPC.consolesPower, id, cmd),
     launch: (id, productId) => invoke(IPC.consolesLaunch, id, productId)
+  },
+  friends: {
+    list: (force) => invoke(IPC.friendsList, force)
   },
   titles: {
     recent: (force) => invoke(IPC.titlesRecent, force),

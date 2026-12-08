@@ -4,6 +4,7 @@ import { logger } from '../log'
 import type { XboxAuth } from '../auth/xboxAuth'
 import type {
   ConsoleInfo,
+  FriendInfo,
   TitleInfo,
   PowerCommand,
   ProvisionState,
@@ -192,6 +193,7 @@ export class XHomeClient {
   // ------------------------------------------------------------------------------------------
 
   private titleCache: { at: number; list: TitleInfo[] } | null = null
+  private friendCache: { at: number; list: FriendInfo[] } | null = null
 
   async recentTitles(xuid: string, force = false): Promise<TitleInfo[]> {
     if (!force && this.titleCache && Date.now() - this.titleCache.at < 5 * 60_000) return this.titleCache.list
@@ -203,6 +205,19 @@ export class XHomeClient {
     const list = parseTitles(res.json?.titles ?? []).filter((t) => t.devices.some((d) => /xbox/i.test(d)))
     this.titleCache = { at: Date.now(), list }
     log.info(`Title history: ${list.length} console title(s)`)
+    return list
+  }
+
+  /** The signed-in user's friends with presence. Cached for a minute; only the count is logged. */
+  async friends(force = false): Promise<FriendInfo[]> {
+    if (!force && this.friendCache && Date.now() - this.friendCache.at < 60_000) return this.friendCache.list
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<{ people?: RawPerson[] }>('https://peoplehub.xboxlive.com/users/me/people/friends/decoration/presenceDetail,preferredColor', {
+      headers: { Authorization: auth, 'x-xbl-contract-version': '7', 'Accept-Language': 'en-US' }
+    })
+    const list = parseFriends(res.json?.people ?? [])
+    this.friendCache = { at: Date.now(), list }
+    log.info(`Friends: ${list.length} (${list.filter((f) => f.online).length} online)`)
     return list
   }
 
@@ -407,6 +422,50 @@ interface RawTitle {
   productId?: string
   productIds?: unknown[]
   bingId?: string
+}
+
+interface RawPerson {
+  xuid?: string
+  gamertag?: string
+  modernGamertag?: string
+  displayPicRaw?: string
+  isFavorite?: boolean
+  presenceState?: string
+  presenceText?: string
+  presenceDetails?: { IsGame?: boolean; IsPrimary?: boolean; PresenceText?: string; RichPresenceText?: string; State?: string }[]
+}
+
+/** Only HTTPS pictures from Xbox image hosts (the renderer CSP allows exactly these). */
+function safeGamerpic(u?: string): string | undefined {
+  if (!u) return undefined
+  try {
+    const url = new URL(u.replace(/^http:/i, 'https:'))
+    if (url.hostname === 'images-eds.xboxlive.com') url.hostname = 'images-eds-ssl.xboxlive.com'
+    return url.protocol === 'https:' && url.hostname === 'images-eds-ssl.xboxlive.com' ? url.toString() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Normalises peoplehub friends: online first (players before idlers), then favourites, then by name. Exported for tests. */
+export function parseFriends(raw: RawPerson[]): FriendInfo[] {
+  return raw
+    .filter((p) => p && typeof p.xuid === 'string' && /^\d{1,20}$/.test(p.xuid) && typeof (p.modernGamertag ?? p.gamertag) === 'string')
+    .map((p) => {
+      const online = /^online$/i.test(p.presenceState ?? '')
+      const game = online ? p.presenceDetails?.find((d) => d.IsGame && /active/i.test(d.State ?? 'Active')) : undefined
+      const playing = game?.PresenceText?.trim() || undefined
+      return {
+        xuid: p.xuid as string,
+        gamertag: String(p.modernGamertag ?? p.gamertag).slice(0, 32),
+        picture: safeGamerpic(p.displayPicRaw),
+        online,
+        favorite: p.isFavorite === true,
+        status: (playing ?? p.presenceText ?? (online ? 'Online' : 'Offline')).slice(0, 80),
+        playing
+      }
+    })
+    .sort((a, b) => Number(b.online) - Number(a.online) || Number(!!b.playing) - Number(!!a.playing) || Number(b.favorite) - Number(a.favorite) || a.gamertag.localeCompare(b.gamertag))
 }
 
 const STORE_ID = /^[0-9A-Z]{12}$/

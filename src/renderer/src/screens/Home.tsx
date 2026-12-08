@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { ConsoleInfo, TitleInfo } from '../../../shared/types'
+import type { ConsoleInfo, FriendInfo, TitleInfo } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { SignInPanel } from '../components/SignIn'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
+import { playGame } from '../lib/play'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
 function greeting(): string {
@@ -81,6 +82,7 @@ export function HomeScreen() {
       {s.lastSession && <SummarySheet />}
 
       {account.signedIn && <RecentGames primary={primary} />}
+      {account.signedIn && <FriendsRail />}
 
       <section>
         <h2 className="rail-title">
@@ -274,6 +276,46 @@ function SummarySheet() {
 }
 
 /** The user's recently played console games (Xbox title history). Hidden when unavailable. */
+/** Who is online and what they are playing; refreshed every minute while Home is open. */
+function FriendsRail() {
+  const [friends, setFriends] = useState<FriendInfo[] | null>(null)
+  useEffect(() => {
+    let live = true
+    const load = (force: boolean) =>
+      void nx()
+        .friends.list(force)
+        .then((r) => live && setFriends(r.ok ? r.value : []))
+    load(false)
+    const t = setInterval(() => load(true), 60_000)
+    return () => {
+      live = false
+      clearInterval(t)
+    }
+  }, [])
+  if (!friends?.length) return null
+  const online = friends.filter((f) => f.online).length
+  return (
+    <section>
+      <h2 className="rail-title">
+        Friends <span className="rail-count">{online ? `${online} online` : 'nobody online'}</span>
+      </h2>
+      <div className="friend-rail stagger">
+        {friends.slice(0, 24).map((f, i) => (
+          <div key={f.xuid} className={`friend ${f.online ? 'online' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} title={`${f.gamertag}: ${f.status}`}>
+            <span className="pic">
+              {f.picture ? <img src={`${f.picture}${f.picture.includes('?') ? '&' : '?'}w=128&h=128`} alt="" loading="lazy" /> : f.gamertag.slice(0, 1).toUpperCase()}
+              {f.online && <i className={`presence ${f.playing ? 'playing' : ''}`} />}
+              {f.favorite && <Icon name="star" size={11} className="fav" />}
+            </span>
+            <strong>{f.gamertag}</strong>
+            <span className={f.playing ? 'playing' : ''}>{f.status}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
   const s = useStore()
   const [games, setGames] = useState<TitleInfo[] | null>(null)
@@ -298,17 +340,7 @@ function RecentGames({ primary }: { primary: ConsoleInfo | null }) {
       </section>
     )
   if (!games.length) return null
-  const play = async (g: TitleInfo) => {
-    if (!primary || !primary.remotePlayEnabled || primary.powerState === 'Off') return s.navigate('consoles')
-    // A console that is on can open the game itself while the stream connects.
-    const launched = g.productId && primary.powerState === 'On' ? (await nx().consoles.launch(primary.serverId, g.productId)).ok : false
-    s.toast(
-      launched
-        ? { title: `Opening ${g.name}`, body: `${primary.name} is starting the game while the stream connects.`, tone: 'ok' }
-        : { title: 'Starting Remote Play', body: `Open ${g.name} from your console once the stream starts.`, tone: 'info' }
-    )
-    s.startStream(primary)
-  }
+  const play = (g: TitleInfo) => playGame(s, primary, g)
   return (
     <section>
       <h2 className="rail-title">Recently played</h2>

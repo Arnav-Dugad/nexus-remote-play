@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 (2026-12-08)
+
+**Friends**
+- A **Friends** row on Home shows who is online and what they are playing, players first, favourites starred. It refreshes every minute. Friend details are only displayed; they are never logged or saved.
+
+**Faster to play**
+- Search (Ctrl+K, or Y on a controller) now lists your **recent games**: type a name and press Enter to open it on your Xbox and start streaming.
+- **Taskbar jump list**: right-click the app's taskbar icon for "Play on <your console>" and Captures, even when the app is closed.
+
 ## 0.7.0 (2026-12-08)
 
 **Open games from the app**

@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag like v0.1.1 (matching package.json "version") to build and publish a release.
 # The installer, portable exe, latest.yml and blockmap are attached to a GitHub Release;
-# installed copies of NEXUS pick the update up automatically through electron-updater.
+# installed copies of Arnav Xbox Streaming pick the update up automatically through electron-updater.
 on:
   push:
     tags: ['v*']
@@ -38,8 +38,8 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           awk -v v="$v" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "NEXUS $v" > notes.md
-          gh release view "v$v" >/dev/null 2>&1 || gh release create "v$v" --draft --title "NEXUS $v" --notes-file notes.md
+          [ -s notes.md ] || echo "Arnav Xbox Streaming $v" > notes.md
+          gh release view "v$v" >/dev/null 2>&1 || gh release create "v$v" --draft --title "Arnav Xbox Streaming $v" --notes-file notes.md
       - name: Build and upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -138,3 +138,15 @@ describe('interface preferences', () => {
     expect(sanitizeSettings({}).display.launchFullscreen).toBe(false)
   })
 })
+
+describe('taskbar launch actions', async () => {
+  const { parseLaunchAction } = await import('../src/main/launchAction')
+  it('accepts console play and known pages only', () => {
+    expect(parseLaunchAction(['app.exe', '--nx-action=play:F4001234ABCD'])).toBe('play:F4001234ABCD')
+    expect(parseLaunchAction(['app.exe', '--nx-action=page:captures'])).toBe('page:captures')
+    expect(parseLaunchAction(['app.exe', '--nx-action=page:../../etc'])).toBeNull()
+    expect(parseLaunchAction(['app.exe', '--nx-action=play:x;calc'])).toBeNull()
+    expect(parseLaunchAction(['app.exe', '--nx-action=run:calc'])).toBeNull()
+    expect(parseLaunchAction(['app.exe'])).toBeNull()
+  })
+})

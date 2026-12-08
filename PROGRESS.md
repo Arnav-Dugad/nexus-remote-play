@@ -11,6 +11,8 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.5.0: redesign Consoles/Settings/Network/Picture/Onboarding/connecting screen; motion system (tab pill, stagger, skeletons, reduced-motion); Ctrl+K command palette; session summary after playing; "What's new" after update
 - [x] v0.6.0: recently played games (titlehub, box art) on Home; now-playing title in stream; clip recording; Captures gallery
 - [x] v0.7.0: TV/controller-first polish, text-size setting, launch game on console, further refinements
+- [x] v0.8.0: friends presence rail, games in search, taskbar jump list
+- [ ] v0.9.0: achievements for the game being played, stream polish, further refinements
 
 ## 2026-12-08: v0.3.1
 

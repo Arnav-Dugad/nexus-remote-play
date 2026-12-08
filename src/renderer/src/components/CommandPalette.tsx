@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allProfiles } from '../../../shared/profiles'
+import type { TitleInfo } from '../../../shared/types'
 import { nx } from '../lib/bridge'
-import { useStore } from '../lib/store'
+import { playGame } from '../lib/play'
+import { primaryConsole, useStore } from '../lib/store'
 import { Icon, type IconName } from './Icon'
 import { fuzzyScore } from '../lib/text'
 
@@ -22,6 +24,14 @@ export function CommandPalette() {
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [games, setGames] = useState<TitleInfo[]>([])
+  // Recent games join the search once per opening (served from the 5-minute main-process cache).
+  useEffect(() => {
+    if (!paletteOpen || !s.account.signedIn) return
+    void nx()
+      .titles.recent()
+      .then((r) => r.ok && setGames(r.value))
+  }, [paletteOpen, s.account.signedIn])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,6 +58,7 @@ export function CommandPalette() {
       fn()
     }
     const a: Action[] = []
+    const primary = primaryConsole(s.consoles, s.settings)
     for (const c of s.consoles) {
       if (c.remotePlayEnabled && c.powerState !== 'Off') a.push({ id: `play:${c.serverId}`, group: 'Play', title: `Play on ${c.name}`, icon: 'play', keywords: 'stream start remote', run: close(() => s.startStream(c)) })
       if (c.powerState !== 'On' && c.wakeSupported)
@@ -60,6 +71,8 @@ export function CommandPalette() {
           run: close(() => void nx().consoles.power(c.serverId, 'WakeUp').then((r) => s.toast(r.ok ? { title: 'Waking your console', tone: 'ok' } : { title: 'Could not wake', body: r.error.message, tone: 'danger' })))
         })
     }
+    for (const g of games.slice(0, 20))
+      a.push({ id: `game:${g.titleId}`, group: 'Games', title: `Play ${g.name}`, icon: 'grid', keywords: 'game launch open title', hint: g.productId && primary?.powerState === 'On' ? 'Opens on console' : undefined, run: close(() => void playGame(s, primary, g)) })
     const pages: [typeof s.route, string, IconName, string][] = [
       ['home', 'Home', 'home', 'start'],
       ['consoles', 'Consoles', 'console', 'xbox devices'],
@@ -116,7 +129,7 @@ export function CommandPalette() {
     })
     a.push({ id: 'fullscreen', group: 'Actions', title: s.fullscreen ? 'Exit fullscreen' : 'Enter fullscreen', icon: 'fullscreen', run: close(() => void nx().app.setFullscreen(!s.fullscreen)) })
     return a
-  }, [s, setPaletteOpen])
+  }, [s, setPaletteOpen, games])
 
   const results = useMemo(() => {
     if (!query.trim()) return actions.slice(0, 40)

@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
 }))
 
 const { XboxAuth } = await import('../src/main/auth/xboxAuth')
-const { XHomeClient, deviceInfoHeader, parseTitles } = await import('../src/main/xbox/xhome')
+const { XHomeClient, deviceInfoHeader, parseTitles, parseFriends } = await import('../src/main/xbox/xhome')
 const { isSafeCaptureName } = await import('../src/main/captures')
 const { fitToDisplays } = await import('../src/main/windowState')
 const { buildSigningPayload, generateSigningKey, signRequest, verifySignatureForTest, windowsTimestamp } = await import('../src/main/auth/signer')
@@ -314,5 +314,22 @@ describe('title store IDs', () => {
     expect(a.productId).toBe('9NBLGGH4R315')
     expect(b.productId).toBe('BT5P2X999VH2')
     expect(c.productId).toBeUndefined()
+  })
+})
+
+describe('friends presence', () => {
+  it('orders players, then online, then favourites, and only keeps safe gamerpics', () => {
+    const list = parseFriends([
+      { xuid: '1', gamertag: 'Zed', presenceState: 'Offline', presenceText: 'Last seen 1h ago', isFavorite: true, displayPicRaw: 'http://images-eds.xboxlive.com/image?url=abc' },
+      { xuid: '2', modernGamertag: 'Ann', presenceState: 'Online', presenceText: 'Online', displayPicRaw: 'https://evil.example/x.png' },
+      { xuid: '3', gamertag: 'Bob', presenceState: 'Online', presenceText: 'Playing', presenceDetails: [{ IsGame: false, PresenceText: 'Home' }, { IsGame: true, State: 'Active', PresenceText: 'Demo Racer' }] },
+      { xuid: 'abc', gamertag: 'Bad' },
+      { xuid: '4' }
+    ])
+    expect(list.map((f) => f.gamertag)).toEqual(['Bob', 'Ann', 'Zed'])
+    expect(list[0]).toMatchObject({ online: true, playing: 'Demo Racer', status: 'Demo Racer' })
+    expect(list[1].picture).toBeUndefined()
+    expect(list[2].picture).toBe('https://images-eds-ssl.xboxlive.com/image?url=abc')
+    expect(list[2]).toMatchObject({ online: false, favorite: true, status: 'Last seen 1h ago' })
   })
 })

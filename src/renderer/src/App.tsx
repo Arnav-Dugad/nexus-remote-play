@@ -7,7 +7,7 @@ import { Modal } from './components/ui'
 import { moveFocus, useGamepadNav, useInputMode } from './hooks/useGamepadNav'
 import { nx } from './lib/bridge'
 import { setUiSoundsEnabled } from './lib/sounds'
-import { useStore, type Route } from './lib/store'
+import { orderedConsoles, useStore, type Route } from './lib/store'
 import { ConsolesScreen } from './screens/Consoles'
 import { ControlsScreen } from './screens/Controls'
 import { CapturesScreen } from './screens/Captures'
@@ -83,6 +83,40 @@ export function App() {
     void nx().app.setZoom(route === 'stream' ? 1 : uiScale)
   }, [route, uiScale])
   useEffect(() => setUiSoundsEnabled(settings?.uiSounds ?? true), [settings?.uiSounds])
+
+  // Taskbar jump list: one "Play on" task per console, most relevant first.
+  const { consoles, startStream } = useStore()
+  const ordered = useMemo(() => (settings ? orderedConsoles(consoles, settings) : []), [consoles, settings])
+  const jumpKey = ordered.map((c) => `${c.serverId}:${c.name}:${c.remotePlayEnabled}`).join('|')
+  useEffect(() => {
+    void nx().app.setJumpList(ordered.filter((c) => c.remotePlayEnabled).map((c) => ({ serverId: c.serverId, name: c.name })))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpKey])
+
+  // Actions from the jump list, at launch or while running. "play:" waits until consoles have loaded.
+  const [launchAction, setLaunchAction] = useState<string | null>(null)
+  useEffect(() => {
+    void nx().app.takeLaunchAction().then((a) => a && setLaunchAction(a))
+    return nx().app.onLaunchAction(setLaunchAction)
+  }, [])
+  useEffect(() => {
+    if (!launchAction || route === 'onboarding') return
+    if (launchAction.startsWith('page:')) {
+      navigate(launchAction.slice(5) as Route)
+      setLaunchAction(null)
+      return
+    }
+    if (route === 'stream') {
+      setLaunchAction(null)
+      toast({ title: 'Already streaming', body: 'Disconnect first to play on another console.' })
+      return
+    }
+    const target = consoles.find((c) => c.serverId === launchAction.slice(5))
+    if (target) {
+      setLaunchAction(null)
+      startStream(target)
+    }
+  }, [launchAction, consoles, route, navigate, startStream, toast])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || route === 'stream') return
