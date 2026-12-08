@@ -187,11 +187,10 @@ export class VideoRenderer {
 
   private async createGpu(): Promise<boolean> {
     try {
-      if (!('gpu' in navigator)) throw new Error('WebGPU is not available')
-      const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
-      if (!adapter) throw new Error('No WebGPU adapter')
-      const features: GPUFeatureName[] = adapter.features.has('timestamp-query') ? ['timestamp-query'] : []
-      const device = await adapter.requestDevice({ requiredFeatures: features })
+      const device = await sharedDevice()
+      // Torn down while the device was being prepared: nothing of ours to release yet.
+      if (this.destroyed) return false
+      const features = device.features.has('timestamp-query') ? ['timestamp-query'] : []
       device.lost.then((info) => {
         if (this.destroyed) return
         this.gpuError = `GPU device lost: ${info.message || info.reason}`
@@ -204,11 +203,7 @@ export class VideoRenderer {
         this.applyDirectStyle()
         this.onGpuError?.(this.gpuError)
       })
-      device.addEventListener('uncapturederror', (ev) => {
-        const msg = (ev as GPUUncapturedErrorEvent).error.message
-        console.error('[renderer] WebGPU error:', msg)
-        this.gpuError = msg
-      })
+      device.addEventListener('uncapturederror', this.onUncaptured)
       this.device = device
       this.ctx = this.canvas.getContext('webgpu')
       if (!this.ctx) throw new Error('Canvas WebGPU context unavailable')
@@ -445,9 +440,56 @@ export class VideoRenderer {
     this.video.cancelVideoFrameCallback(this.vfcHandle)
     this.resizeObs.disconnect()
     this.video.srcObject = null
+    // Release every GPU resource explicitly; waiting for garbage collection keeps graphics memory
+    // (the canvas surface especially) alive long after the page is gone.
     this.texA?.destroy()
     this.texB?.destroy()
-    this.device?.destroy()
+    this.texA = null
+    this.texB = null
+    this.querySet?.destroy()
+    this.resolveBuf?.destroy()
+    this.readBuf?.destroy()
+    if (this.uniforms) for (const b of Object.values(this.uniforms)) b.destroy()
+    try {
+      this.ctx?.unconfigure()
+    } catch {
+      /* already gone */
+    }
+    this.pipelines.clear()
+    // The device is shared by every renderer in the app (see sharedDevice); it stays alive.
+    this.device?.removeEventListener('uncapturederror', this.onUncaptured)
+    this.device = null
     this.root.remove()
   }
+
+  private onUncaptured = (ev: Event): void => {
+    const msg = (ev as GPUUncapturedErrorEvent).error.message
+    console.error('[renderer] WebGPU error:', msg)
+    this.gpuError = msg
+  }
+}
+
+let deviceP: Promise<GPUDevice> | null = null
+
+/**
+ * One WebGPU device for the whole app. Creating a device per screen made the GPU process grow by
+ * tens of MB on every visit to Picture; a shared one is also ready instantly for the next stream.
+ * Recreated only if the GPU loses it (driver reset, GPU switch).
+ */
+function sharedDevice(): Promise<GPUDevice> {
+  deviceP ??= (async () => {
+    if (!('gpu' in navigator)) throw new Error('WebGPU is not available')
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
+    if (!adapter) throw new Error('No WebGPU adapter')
+    const features: GPUFeatureName[] = adapter.features.has('timestamp-query') ? ['timestamp-query'] : []
+    const device = await adapter.requestDevice({ requiredFeatures: features })
+    void device.lost.then(() => {
+      deviceP = null
+    })
+    return device
+  })().catch((e) => {
+    deviceP = null
+    throw e
+  })
+  return deviceP
 }

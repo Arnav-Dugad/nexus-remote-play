@@ -705,6 +705,105 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'picture2') {
+    // Picture page works on a second visit (shared GPU device): GPU pass costs are measured.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    const read = () => js(`[...document.querySelectorAll('.stat .value')].slice(0, 4).map((e) => e.childNodes[0]?.textContent)`)
+    await clickText('.tab', 'Picture')
+    await wait(3000)
+    const first = await read()
+    await clickText('.tab', 'Home')
+    await wait(1000)
+    await clickText('.tab', 'Picture')
+    await wait(3000)
+    const second = await read()
+    await shot('pic-second')
+    fs.writeFileSync(path.join(outDir, 'picture2.json'), JSON.stringify({ first, second }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'memorypages') {
+    // GPU/renderer memory after visiting one page 4 times (back to Home in between), per page.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(4000)
+    const m = () => {
+      const a = app.getAppMetrics()
+      const by = (t: string) => Math.round(a.filter((x) => x.type === t).reduce((n, x) => n + x.memory.workingSetSize, 0) / 1024)
+      return { gpu: by('GPU'), tab: by('Tab') }
+    }
+    const out: Record<string, unknown> = { start: m() }
+    const pages = process.env.NEXUS_MEM_PAGES ? process.env.NEXUS_MEM_PAGES.split(',') : ['Library', 'Consoles', 'Keyboard', 'Captures', 'Network', 'Settings', 'Picture']
+    const rounds = Number(process.env.NEXUS_MEM_ROUNDS ?? 4)
+    for (const t of pages) {
+      const series = []
+      for (let i = 0; i < rounds; i++) {
+        await clickText('.tab', t)
+        await wait(1500)
+        await clickText('.tab', 'Home')
+        await wait(1200)
+        series.push(m())
+      }
+      out[t] = series
+    }
+    fs.writeFileSync(path.join(outDir, 'memorypages.json'), JSON.stringify(out, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'memory') {
+    // Leak check: memory after start, after visiting every page 5 times, and after 3 stream start/stops.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(4000)
+    const dbg = win.webContents.debugger
+    dbg.attach('1.3')
+    await dbg.sendCommand('HeapProfiler.enable')
+    const measure = async () => {
+      await dbg.sendCommand('HeapProfiler.collectGarbage')
+      await wait(500)
+      const heap = Math.round((await js('performance.memory.usedJSHeapSize')) / 1e6)
+      const dom = await js('document.getElementsByTagName("*").length')
+      const procs = app.getAppMetrics().map((m) => ({ type: m.type, mb: Math.round(m.memory.workingSetSize / 1024) }))
+      return { heapMB: heap, domNodes: dom, totalMB: procs.reduce((n, p) => n + p.mb, 0), procs }
+    }
+    const out: Record<string, unknown> = { start: await measure() }
+    const tabs = ['Library', 'Consoles', 'Keyboard', 'Captures', 'Picture', 'Network', 'Settings', 'Home']
+    for (let round = 0; round < 5; round++) {
+      for (const t of tabs) {
+        await clickText('.tab', t)
+        await wait(500)
+      }
+      await js(`document.querySelector('.avatar-btn')?.click()`)
+      await wait(700)
+      await clickText('.tab', 'Home')
+      await wait(500)
+      await js(`document.querySelector('.game-rail .game:not(.jump)')?.click()`)
+      await wait(900)
+      await clickText('.tab', 'Home')
+      await wait(500)
+      if (round === 0) out.afterRound1 = await measure()
+    }
+    out.afterPages = await measure()
+    for (let i = 0; i < 3; i++) {
+      await clickText('.tab', 'Home')
+      await wait(600)
+      await clickText('button', 'Play')
+      await wait(7000)
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+      await wait(300)
+      await clickText('button', 'Disconnect')
+      await wait(2500)
+      await js(`document.querySelector('.summary-sheet .btn.ghost')?.click()`)
+      if (i === 0) out.afterStream1 = await measure()
+    }
+    out.afterStreams = await measure()
+    dbg.detach()
+    fs.writeFileSync(path.join(outDir, 'memory.json'), JSON.stringify(out, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)

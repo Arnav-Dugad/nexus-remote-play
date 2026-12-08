@@ -95,7 +95,8 @@ export function QualityStudio() {
     const stop = startTestPattern(src)
     const r = new VideoRenderer(el, draft)
     r.onGpuError = setGpuError
-    r.setStream(src.captureStream(60))
+    const stream = src.captureStream(60)
+    r.setStream(stream)
     renderer.current = r
     void r.configure(draft)
     const t = setInterval(() => {
@@ -106,6 +107,7 @@ export function QualityStudio() {
       clearInterval(t)
       stop()
       r.destroy()
+      stream.getTracks().forEach((t) => t.stop()) // the test pattern's capture track
       renderer.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

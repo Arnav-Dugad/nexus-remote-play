@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.59.0 (2026-12-08)
+
+**Uses less memory**
+- The picture-enhancement engine is now shared by the whole app instead of being created again for every stream and every visit to Picture, and it releases its graphics memory as soon as you leave. In testing, graphics memory levels off about 65 MB lower, and the Picture page and streams start their enhancement a little faster.
+- Game pages load their large background pictures as they're needed rather than all at once.
+
 ## 0.58.0 (2026-12-08)
 
 - **Unlocked this session**: after you stream, the summary on Home lists the achievements you unlocked while playing and the Gamerscore they earned. It checks again a little later, because Xbox Live can take a moment to record new unlocks.

@@ -123,7 +123,13 @@ export function GameScreen() {
       <section className="game-hero">
         <div className="game-hero-media" aria-hidden>
           {slides.length ? (
-            slides.map((src, i) => <img key={src} src={artUrl(src, 1920)} alt="" className={i === slide ? 'on' : ''} />)
+            // Only the current slide, the one fading out and the next one are in the page: eight
+            // full-size pictures at once cost hundreds of MB of graphics memory.
+            slides.map((src, i) => {
+              const n = slides.length
+              const near = i === slide || i === (slide + 1) % n || i === (slide + n - 1) % n
+              return near ? <img key={src} src={artUrl(src, 1920)} alt="" className={i === slide ? 'on' : ''} decoding="async" /> : null
+            })
           ) : box ? (
             <img src={artUrl(box, 480)} alt="" className="on blur" />
           ) : null}

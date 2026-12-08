@@ -44,6 +44,12 @@ Measured from the main-process log (`starting` → first successful response):
 
 Renderer start (demo data, `startup` and `profile` capture flows): bundle evaluated about 40 ms after navigation, first React commit about 150 ms on a cold process launch and 25–50 ms on a reload; a reload with code and HTTP caches cleared paints in about 76 ms. Minifying the renderer bundle halved it (1.19 MB → 0.6 MB) but changed none of these numbers, so it stays unminified to keep log stack traces readable.
 
+### Memory (development build, demo data, `memory` and `memorypages` capture flows, 2026-12-08)
+
+* JavaScript heap stays at about 10 MB after visiting every page five times and starting and stopping three loopback streams (no growth: no leak in the interface).
+* The GPU process grows with image and GPU caches and levels off. Picture (the live enhancement preview) was the largest contributor: each visit created a new WebGPU device. Since 0.59.0 one device is shared by the whole app and every GPU resource is released explicitly when a preview or stream ends; after 12 visits to Picture the GPU process levels off at about 400 MB instead of about 465 MB.
+* Game pages keep only three of their up-to-eight full-size hero pictures in the page at a time.
+
 ### Not yet measured (requires a real console)
 
 Decode time, client pipeline latency (receive → display), dropped frames, network RTT and multi-hour stability are measured **live** by the app (overlay and Network Lab) but have not been recorded in this document yet because no console was reachable during development. Fill in using the methodology below.
