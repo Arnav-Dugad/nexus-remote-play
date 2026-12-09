@@ -452,7 +452,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     for (let i = 0; i < Math.min(n, 9); i++) {
       await js(`document.querySelectorAll('.friend-row')[${i}].click()`)
       await wait(3500)
-      per.push(await js(`({ games: document.querySelectorAll('.vs-row').length, shared: document.querySelectorAll('.vs-row.shared').length, bars: document.querySelectorAll('.vs-bar').length, msg: !!document.querySelector('.friend-detail p.muted') })`))
+      per.push(await js(`({ games: document.querySelectorAll('.vs-row').length, shared: document.querySelectorAll('.vs-row.shared').length, bars: document.querySelectorAll('.vs-bar').length, msg: !!document.querySelector('.friend-detail p.muted'), h2h: !!document.querySelector('.h2h'), tally: [...document.querySelectorAll('.h2h-tally b')].map((b) => Number(b.textContent)), gsBar: !!document.querySelector('.h2h-gs'), facts: document.querySelectorAll('.h2h-facts li').length, gs: [...document.querySelectorAll('.h2h-side b')].map((b) => b.textContent !== '—') })`))
     }
     await shot('rf-friends-last')
     await clickText('.chip-row .chip', 'Online')
@@ -959,6 +959,22 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       fs.writeFileSync(path.join(outDir, 'xb-diagram.png'), img.toPNG())
     }
     fs.writeFileSync(path.join(outDir, 'xbdiagram.json'), JSON.stringify({ found: d, rect: r }))
+    app.quit()
+    return
+  }
+  if (only === 'h2h') {
+    // Head to head with a friend (demo data): scoreline, Gamerscore bar, race facts open the game.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    await js(`document.querySelector('.friend-rail .friend')?.click()`)
+    await wait(2500)
+    await shot('h2h-01')
+    const card = await js(`({ text: document.querySelector('.h2h')?.innerText ?? null, tally: document.querySelector('.h2h-tally')?.getAttribute('aria-label'), gs: document.querySelector('.h2h-gs')?.getAttribute('aria-label'), facts: [...document.querySelectorAll('.h2h-facts button')].map((b) => b.innerText.split(String.fromCharCode(10)).join(' ')) })`)
+    await js(`document.querySelector('.h2h-facts button')?.click()`)
+    await wait(2000)
+    const opened = await js(`document.querySelector('.game-page h1, .page h1')?.textContent ?? null`)
+    fs.writeFileSync(path.join(outDir, 'h2h.json'), JSON.stringify({ card, opened }, null, 1))
     app.quit()
     return
   }

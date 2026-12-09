@@ -25,6 +25,45 @@ export function compareGames(theirs: TitleInfo[], mine: TitleInfo[]): { games: C
   return { games, shared: games.filter((g) => g.mine).length }
 }
 
+export interface Matchup {
+  game: ComparedGame
+  you: number
+  them: number
+}
+
+export interface HeadToHead {
+  /** Games you both play where both progress figures are known. */
+  compared: number
+  youLead: number
+  theyLead: number
+  tied: number
+  /** Smallest gap where neither has finished: the race worth playing next. */
+  closest?: Matchup
+  /** Where they are furthest ahead of you. */
+  catchUp?: Matchup
+  /** Where you are furthest ahead of them. */
+  best?: Matchup
+}
+
+/** Head-to-head on the games you both play, by achievement progress in each game. */
+export function headToHead(games: ComparedGame[]): HeadToHead {
+  const m: Matchup[] = games
+    .filter((g) => g.mine && g.progress !== undefined && g.mine.progress !== undefined)
+    .map((g) => ({ game: g, you: g.mine!.progress!, them: g.progress! }))
+  const pick = (list: Matchup[], score: (x: Matchup) => number) => list.reduce<Matchup | undefined>((a, x) => (!a || score(x) > score(a) ? x : a), undefined)
+  const behind = m.filter((x) => x.them > x.you)
+  const ahead = m.filter((x) => x.you > x.them)
+  return {
+    compared: m.length,
+    youLead: ahead.length,
+    theyLead: behind.length,
+    tied: m.length - ahead.length - behind.length,
+    closest: pick(m.filter((x) => x.you !== x.them && x.you < 100 && x.them < 100), (x) => -Math.abs(x.you - x.them)),
+    catchUp: pick(behind, (x) => x.them - x.you),
+    best: pick(ahead, (x) => x.you - x.them)
+  }
+}
+
 let focus: string | null = null
 /** Opens the Friends page on one friend (set before navigating). */
 export const focusFriend = (xuid: string | null) => void (focus = xuid)

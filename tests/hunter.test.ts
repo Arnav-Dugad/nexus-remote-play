@@ -322,3 +322,18 @@ describe('achievement guide links', async () => {
     expect(l.tips.startsWith('https://www.trueachievements.com/searchresults.aspx?search=Forza%20Horizon%205')).toBe(true)
   })
 })
+
+it('head to head on shared games', async () => {
+  const { compareGames, headToHead } = await import('../src/renderer/src/lib/friends')
+  const t = (titleId: string, name: string, progress?: number) => ({ titleId, name, devices: [], progress })
+  const { games } = compareGames(
+    [t('1', 'A', 40), t('2', 'B', 90), t('3', 'C', 50), t('4', 'D', 100), t('5', 'E', 30), t('6', 'Only theirs', 70)],
+    [t('1', 'A', 45), t('2', 'B', 10), t('3', 'C', 50), t('4', 'D', 100), t('5', 'E', undefined)]
+  )
+  const h = headToHead(games)
+  expect(h).toMatchObject({ compared: 4, youLead: 1, theyLead: 1, tied: 2 })
+  expect(h.closest?.game.name).toBe('A')
+  expect(h.catchUp).toMatchObject({ you: 10, them: 90 })
+  expect(h.best?.game.name).toBe('A')
+  expect(headToHead([])).toMatchObject({ compared: 0, youLead: 0, closest: undefined })
+})

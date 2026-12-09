@@ -3,12 +3,12 @@ import type { FriendInfo, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
-import { compareGames, filterFriends, popularWithFriends, takeFriendFocus, type FriendFilter } from '../lib/friends'
+import { compareGames, filterFriends, headToHead, popularWithFriends, takeFriendFocus, type ComparedGame, type FriendFilter, type Matchup } from '../lib/friends'
 import { gameKey, openGame } from '../lib/gameNav'
 import { useSwr } from '../lib/swr'
 import { useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
-import { cachedFriendGames, loadFriendGames, useFriends, useRecentTitles } from '../lib/xbl'
+import { cachedFriendGames, loadFriendGames, useFriends, useProfile, useRecentTitles } from '../lib/xbl'
 
 /** Everyone on your friends list: who is online, what they play, and how your progress compares. */
 export function FriendsScreen() {
@@ -141,6 +141,8 @@ function FriendDetail({ f }: { f: FriendInfo }) {
         </div>
       </div>
 
+      {theirs.data && theirs.data.length > 0 && <HeadToHeadCard f={f} games={games} />}
+
       <div className="row between" style={{ alignItems: 'baseline' }}>
         <h3 style={{ margin: 0 }}>Recently played</h3>
         {theirs.data && theirs.data.length > 0 && <span className="muted" style={{ fontSize: 13 }}>{shared ? `${shared} game${shared === 1 ? '' : 's'} in common` : 'No games in common'}</span>}
@@ -184,6 +186,73 @@ function FriendDetail({ f }: { f: FriendInfo }) {
         </ul>
       )}
     </aside>
+  )
+}
+
+/** You against one friend: Gamerscore, who leads in the games you both play, and where to race next. */
+function HeadToHeadCard({ f, games }: { f: FriendInfo; games: ComparedGame[] }) {
+  const s = useStore()
+  const me = useProfile(s.account.signedIn).data
+  const h = useMemo(() => headToHead(games), [games])
+  const you = me?.gamerscore
+  const them = f.gamerscore
+  const share = you !== undefined && them !== undefined && you + them > 0 ? Math.round((you / (you + them)) * 100) : null
+  const verdict =
+    h.compared === 0
+      ? 'No shared games with progress to compare yet.'
+      : h.youLead > h.theyLead
+        ? `You lead in ${h.youLead} of ${h.compared} game${h.compared === 1 ? '' : 's'} you both play.`
+        : h.theyLead > h.youLead
+          ? `${f.gamertag} leads in ${h.theyLead} of ${h.compared} game${h.compared === 1 ? '' : 's'} you both play.`
+          : `Dead even across ${h.compared} game${h.compared === 1 ? '' : 's'} you both play.`
+  const open = (m: Matchup) => openGame(s, { name: m.game.name, titleId: m.game.mine?.titleId ?? m.game.titleId, productId: m.game.mine?.productId ?? m.game.productId, image: m.game.mine?.image ?? m.game.image })
+  const facts = [
+    h.closest && { key: 'closest', icon: 'bolt', label: 'Closest race', m: h.closest },
+    h.catchUp && h.catchUp !== h.closest && { key: 'catch', icon: 'trophy', label: 'Catch up in', m: h.catchUp },
+    h.best && h.best !== h.closest && { key: 'best', icon: 'star', label: 'Your best lead', m: h.best }
+  ].filter(Boolean) as { key: string; icon: string; label: string; m: Matchup }[]
+  return (
+    <section className="h2h" aria-label={`You and ${f.gamertag}, head to head`}>
+      <div className="h2h-top">
+        <span className="h2h-side">
+          <span className="h2h-who">You</span>
+          <b>{you !== undefined ? you.toLocaleString() : '—'}</b>
+          <span className="h2h-unit">Gamerscore</span>
+        </span>
+        <span className="h2h-tally" aria-label={`Games led: you ${h.youLead}, ${f.gamertag} ${h.theyLead}`}>
+          <b className={h.youLead > h.theyLead ? 'win' : ''}>{h.youLead}</b>
+          <i>–</i>
+          <b className={h.theyLead > h.youLead ? 'win' : ''}>{h.theyLead}</b>
+        </span>
+        <span className="h2h-side them">
+          <span className="h2h-who">{f.gamertag}</span>
+          <b>{them !== undefined ? them.toLocaleString() : '—'}</b>
+          <span className="h2h-unit">Gamerscore</span>
+        </span>
+      </div>
+      {share !== null && (
+        <span className="h2h-gs" role="img" aria-label={`Gamerscore share: you ${share}%, ${f.gamertag} ${100 - share}%`}>
+          <i style={{ width: `${share}%` }} />
+        </span>
+      )}
+      <p className="h2h-verdict">{verdict}</p>
+      {facts.length > 0 && (
+        <ul className="h2h-facts">
+          {facts.map((x) => (
+            <li key={x.key}>
+              <button onClick={() => open(x.m)}>
+                <Icon name={x.icon as never} size={14} />
+                <span className="h2h-fact-label">{x.label}</span>
+                <strong>{x.m.game.name}</strong>
+                <span className="h2h-fact-score">
+                  {x.m.you}% <span className="muted">vs</span> {x.m.them}%
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -244,7 +313,7 @@ function PopularRail({ friends }: { friends: FriendInfo[] | null }) {
             </span>
             <strong>{g.name}</strong>
             <span className="popular-who">
-              <span className="faces" aria-hidden>
+              <span className="friend-faces" aria-hidden>
                 {g.players.slice(0, 4).map((p) => (
                   <span key={p.xuid} className="friend-face">
                     {p.picture ? <img src={artUrl(p.picture, 48)} alt="" /> : p.gamertag.slice(0, 1)}
