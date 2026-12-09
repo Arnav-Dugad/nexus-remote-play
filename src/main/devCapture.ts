@@ -1,4 +1,4 @@
-import { app, clipboard, nativeImage, net, type BrowserWindow } from 'electron'
+import { app, BrowserWindow, clipboard, nativeImage, net } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { watchFriends } from './friendAlerts'
@@ -140,6 +140,47 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       await clickText('.nav-item', label)
       await shot(`set-${label.toLowerCase()}`)
     }
+    app.quit()
+    return
+  }
+  if (only === 'companion') {
+    // Needs NEXUS_DEMO_STREAM=1 and NEXUS_COMPANION_ADDR=127.0.0.1. Turn the phone companion on in
+    // Settings, check the QR and link, stream, then load the page in a phone-sized window.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}', companion: { on: false } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Settings')
+    await clickText('.nav-item', 'General')
+    await wait(400)
+    await js(`document.querySelector('[aria-label="Phone as a second screen"]')?.click()`)
+    await wait(1200)
+    await js(`document.querySelector('.companion')?.scrollIntoView({ block: 'center' })`)
+    await wait(300)
+    await shot('companion-01-settings')
+    const ui = await js(`({ qr: !!document.querySelector('.companion svg.qr path'), shown: document.querySelector('.companion-url')?.textContent })`)
+    const url = await js(`window.nexus.companion.info().then((i) => i?.url ?? null)`)
+    const get = async (u: string) => {
+      const r = await net.fetch(u)
+      return { status: r.status, body: await r.text() }
+    }
+    const idle = url ? JSON.parse((await get(url.replace('/?', '/api/state?'))).body) : null
+    const noKey = url ? (await get(url.replace(/\?k=.*/, ''))).status : null
+    await clickText('.tab', 'Home')
+    await wait(600)
+    await clickText('button', 'Play')
+    await wait(9000)
+    const live = url ? JSON.parse((await get(url.replace('/?', '/api/state?'))).body) : null
+    let phoneShot = false
+    if (url) {
+      const phone = new BrowserWindow({ width: 390, height: 844, show: false, webPreferences: { partition: 'companion-check' } })
+      await phone.loadURL(url)
+      await wait(2500)
+      const img = await phone.webContents.capturePage()
+      fs.writeFileSync(path.join(outDir, 'companion-02-phone.png'), img.toPNG())
+      phoneShot = true
+      phone.destroy()
+    }
+    fs.writeFileSync(path.join(outDir, 'companion.json'), JSON.stringify({ ui, urlShape: url?.replace(/k=.*/, 'k=<key>'), idle, noKey, live: live && { streaming: live.streaming, title: live.title, consoleName: live.consoleName, stats: live.stats, achievements: live.achievements && { earned: live.achievements.earned, total: live.achievements.total, next: live.achievements.next.length } }, phoneShot }, null, 1))
     app.quit()
     return
   }
@@ -1737,16 +1778,7 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
     }
     if (channels.titlesAchievements) {
       ipcMain.removeHandler(channels.titlesAchievements)
-      const ach = ['First lap', 'Clean sweep', 'Photo finish', 'Night owl', 'Drift king', 'Collector', 'Marathon', 'Perfectionist']
-      ipcMain.handle(channels.titlesAchievements, (_e, id: string) => {
-        // NEXUS_DEMO_UNLOCK_AFTER_MS: "Clean sweep" unlocks that long after start (session unlock checks).
-        const later = Number(process.env.NEXUS_DEMO_UNLOCK_AFTER_MS ?? 0)
-        const done = (i: number) => i % 3 === 0 || (later > 0 && i === 1 && Date.now() - now > later)
-        const list = ach.map((name, i) => ({ id: String(i), name, description: done(i) ? 'Done: you did the thing.' : 'Finish a demo race without touching a wall.', unlocked: done(i), unlockedAt: done(i) ? (i === 1 ? Date.now() - 2000 : now - i * 3_600_000) : undefined, gamerscore: [10, 20, 30, 50][i % 4], rarity: [62, 18, 4.2, 0.6, 33, 9, 45, 1.5][i] }))
-        const locked = list.filter((a) => !a.unlocked).sort((a, b) => b.rarity - a.rarity)
-        const unlocked = list.filter((a) => a.unlocked)
-        return { ok: true, value: { titleId: String(id), earned: unlocked.length, total: list.length, gamerscore: unlocked.reduce((n, a) => n + a.gamerscore, 0), maxGamerscore: list.reduce((n, a) => n + a.gamerscore, 0), list: [...locked, ...unlocked] } }
-      })
+      ipcMain.handle(channels.titlesAchievements, (_e, id: string) => ({ ok: true, value: demoAchievements(id) }))
     }
   }
   if (channels.friendsList) {
@@ -1876,4 +1908,17 @@ function demoArt(i: number, size = 160): string {
       buf[o + 3] = 255
     }
   return nativeImage.createFromBitmap(buf, { width: size, height: size }).toDataURL()
+}
+
+const demoStart = Date.now()
+/** Demo achievements for any title (also used by the phone companion in demo mode). */
+export function demoAchievements(id: string) {
+  const ach = ['First lap', 'Clean sweep', 'Photo finish', 'Night owl', 'Drift king', 'Collector', 'Marathon', 'Perfectionist']
+  // NEXUS_DEMO_UNLOCK_AFTER_MS: "Clean sweep" unlocks that long after start (session unlock checks).
+  const later = Number(process.env.NEXUS_DEMO_UNLOCK_AFTER_MS ?? 0)
+  const done = (i: number) => i % 3 === 0 || (later > 0 && i === 1 && Date.now() - demoStart > later)
+  const list = ach.map((name, i) => ({ id: String(i), name, description: done(i) ? 'Done: you did the thing.' : 'Finish a demo race without touching a wall.', unlocked: done(i), unlockedAt: done(i) ? (i === 1 ? Date.now() - 2000 : demoStart - i * 3_600_000) : undefined, gamerscore: [10, 20, 30, 50][i % 4], rarity: [62, 18, 4.2, 0.6, 33, 9, 45, 1.5][i] }))
+  const locked = list.filter((a) => !a.unlocked).sort((a, b) => b.rarity - a.rarity)
+  const unlocked = list.filter((a) => a.unlocked)
+  return { titleId: String(id), earned: unlocked.length, total: list.length, gamerscore: unlocked.reduce((n, a) => n + a.gamerscore, 0), maxGamerscore: list.reduce((n, a) => n + a.gamerscore, 0), list: [...locked, ...unlocked] }
 }

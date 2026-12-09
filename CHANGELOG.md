@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.70.0 (2026-12-09)
+
+- **Phone as a second screen**: turn it on in Settings › General and scan the QR code with your phone. Your phone then shows the game you're streaming, live latency, frame rate, resolution and bitrate, and the next achievements to go for, updating every second. It works over your home Wi-Fi, needs no app on the phone, and is read-only. The link has a secret key that changes every time you turn it on (or press **New link**), so old links stop working.
+- When Windows reserves the usual port (Hyper-V and WSL do this), the phone page now simply uses another one.
+
 ## 0.69.0 (2026-12-09)
 
 - **Playing away from home?** (Network Lab): run it on the network you'll stream from, like a friend's house, a hotel or another country. It checks whether that network lets your PC reach your Xbox directly or only through Microsoft's relay (it finds the network's NAT type), how far away Xbox is from there, and whether IPv6 works. Then it tells you in plain words what to expect, with the profile to use and a one-click switch. It also reminds you to run Test remote play on the Xbox for the home side.

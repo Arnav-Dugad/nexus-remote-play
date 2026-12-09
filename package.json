@@ -1,7 +1,7 @@
 {
   "name": "nexus-remote-play",
   "productName": "Arnav Xbox Streaming",
-  "version": "0.69.0",
+  "version": "0.70.0",
   "description": "Arnav Xbox Streaming — an independent, low-latency Xbox Remote Play client for Windows.",
   "author": "Arnav Dugad",
   "license": "MIT",
@@ -36,6 +36,7 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "qrcode-generator": "^1.5.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",

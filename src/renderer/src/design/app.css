@@ -5783,3 +5783,26 @@ textarea.report-text {
   cursor: default;
   pointer-events: none;
 }
+
+/* Phone companion (Settings › General) */
+.companion {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 14px;
+  margin: 0 0 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--accent-line);
+}
+.qr {
+  flex: none;
+  border-radius: 10px;
+}
+.companion-url {
+  font-size: 12px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -42,6 +42,13 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 
 * Runs only when the user clicks **Check this network** in Network Lab. One WebRTC connection asks two public STUN servers (`stun.l.google.com:19302`, `stun.cloudflare.com:3478`) for this network's outside address and port, to tell direct-friendly ("cone") NATs from symmetric ones. The servers see the public IP address, as any website does; the app sends nothing else, and the addresses are not stored, logged or shown.
 
+## Phone companion (second screen)
+
+* Off by default. When the user turns it on, a small HTTP server listens on this PC's **private** IPv4 address only (10/8, 172.16/12, 192.168/16; never a public or virtual-adapter address), on a free port.
+* Every request must carry a 144-bit random key (from the QR code), compared in constant time; anything else gets 404. The key is new each time the companion is turned on and each time the app starts. GET only; no cookies or CORS; `Content-Security-Policy: default-src 'none'` with inline script/style only, images only from Xbox and Microsoft Store image hosts; `X-Frame-Options: DENY`; `Referrer-Policy: no-referrer`.
+* It serves only the game in front, stream statistics, the console's name and the next locked achievements. No tokens, account IDs, gamertags of friends or network addresses. Values pushed from the stream screen are type-checked and length-limited, and game art must be an `https://` URL.
+* Plain HTTP on the home network: anyone who can see that Wi-Fi traffic could read these statistics. Windows asks for firewall permission the first time; allowing **private networks only** is enough.
+
 ## Logging and diagnostics
 
 * All log lines and diagnostic reports pass through `src/shared/redact.ts`: JWTs, bearer/XBL3.0 headers, MSA tokens, long opaque blobs, OAuth `code`/`state`, e-mail addresses, public IP addresses, Xbox user IDs inside service addresses (`xuid(…)`) and 16-hex-digit console IDs are removed; sensitive keys (token, gamertag, xuid, credential…) are masked in structured data. Unit tests cover this.

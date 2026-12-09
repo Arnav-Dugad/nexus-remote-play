@@ -54,6 +54,11 @@ const api: NexusApi = {
   messages: {
     inbox: (force) => invoke(IPC.messagesInbox, force)
   },
+  companion: {
+    setEnabled: (on) => invoke(IPC.companionSet, on),
+    info: () => invoke(IPC.companionInfo),
+    push: (state) => ipcRenderer.send(IPC.companionPush, state)
+  },
   profile: {
     get: (force) => invoke(IPC.profileGet, force)
   },

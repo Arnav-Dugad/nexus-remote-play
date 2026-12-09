@@ -8,6 +8,7 @@ import type {
   BackupSummary,
   FriendInfo,
   MessageInbox,
+  CompanionState,
   GameDetails,
   InstalledApp,
   NetModeStatus,
@@ -118,6 +119,13 @@ export interface NexusApi {
     /** A friend notification was clicked: show that friend. */
     onOpen(cb: (xuid: string) => void): () => void
   }
+  /** Phone companion (read-only second screen on the home network). */
+  companion: {
+    /** Starts or stops it; resolves to its address (with key) when on. */
+    setEnabled(on: boolean): Promise<IpcResult<{ url: string; address: string; port: number } | null>>
+    info(): Promise<{ url: string; address: string; port: number } | null>
+    push(state: CompanionState): void
+  }
   /** Xbox messages, read-only: newest message of each conversation. */
   messages: {
     inbox(force?: boolean): Promise<IpcResult<MessageInbox>>
@@ -218,6 +226,9 @@ export const IPC = {
   friendsGames: 'friends:games',
   friendsOpen: 'friends:open',
   messagesInbox: 'messages:inbox',
+  companionSet: 'companion:set',
+  companionInfo: 'companion:info',
+  companionPush: 'companion:push',
   profileGet: 'profile:get',
   batteriesGet: 'controllers:batteries',
   backupExport: 'backup:export',

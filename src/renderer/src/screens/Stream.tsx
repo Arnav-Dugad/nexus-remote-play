@@ -74,6 +74,11 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [titleArt, setTitleArt] = useState<string | null>(null)
   const [titleId, setTitleId] = useState<string | null>(null)
   const titleRef = useRef<string | null>(null)
+  const titleIdRef = useRef<string | null>(null)
+  const titleArtRef = useRef<string | null>(null)
+  const companionStart = useRef<number | null>(null)
+  titleIdRef.current = titleId
+  titleArtRef.current = titleArt
   const lastLookup = useRef<string | null>(null)
   // ----- per-game setups: switch profile and keyboard layout while a remembered game is in front -----
   const settingsRef = useRef(settings)
@@ -299,6 +304,18 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         setQuality(snap.width ? { w: snap.width, h: snap.height ?? 0, fps: snap.fps } : null)
         latencySamples.current = [...latencySamples.current.slice(-4), snap]
         watchLowStart(snap)
+        if (settingsRef.current.companion.on && snap.width) {
+          companionStart.current ??= Date.now()
+          nx().companion.push({
+            streaming: true,
+            consoleName,
+            title: titleRef.current ?? undefined,
+            titleId: titleIdRef.current ?? undefined,
+            art: titleArtRef.current ?? undefined,
+            startedAt: companionStart.current,
+            stats: { rttMs: snap.rttMs, fps: snap.fps, resolution: `${snap.width}x${snap.height}`, bitrateKbps: snap.bitrateKbps, lossPct: snap.packetLossPct, stability: null }
+          })
+        }
       }),
       s.on('kbmLayout', (l) => {
         const g = gameRef.current
@@ -353,6 +370,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     return () => {
       offs.forEach((o) => o())
       offPower()
+      if (settingsRef.current.companion.on) nx().companion.push({ streaming: false })
       void (async () => {
         await stopRecordingRef.current?.()
         if (s.state !== 'ended' && s.state !== 'failed') await s.stop(stopReason.current)

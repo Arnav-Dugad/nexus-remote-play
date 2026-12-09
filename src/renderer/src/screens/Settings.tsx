@@ -14,6 +14,7 @@ import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { useProfile } from '../lib/xbl'
 import { openReportProblem } from '../components/ReportProblem'
+import { PhoneCompanionField } from '../components/PhoneCompanion'
 import { accentPalette } from '../lib/accent'
 
 const SECTIONS: { id: string; label: string; icon: IconName }[] = [
@@ -193,6 +194,7 @@ function GeneralSection() {
       <Field title="Automatic reconnection" description="Reconnect automatically when the network drops">
         <Switch label="Automatic reconnection" checked={settings.autoReconnect} onChange={(v) => void saveSettings((x) => ({ ...x, autoReconnect: v }))} />
       </Field>
+      <PhoneCompanionField />
       <Field title="Fix low-resolution starts" description="If your console starts a stream at 720p while your connection is fine, start a fresh stream once to get 1080p">
         <Switch label="Fix low-resolution starts" checked={settings.retryLowStart} onChange={(v) => void saveSettings((x) => ({ ...x, retryLowStart: v }))} />
       </Field>

@@ -30,6 +30,7 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 - **What's running on your Xbox right now**, with the game's own status line, and a **Resume** button.
 - **Game pages**: Store art and screenshots, what the game supports on Xbox (4K, 120 fps, HDR, couch co-op…), your progress and playtime, **friends who play it**, and an **achievement hunter** that lists the locked achievements most players already have first.
 - **Profile**: real achievement numbers and Xbox playtime (checked against Xbox Live), **recent unlocks** by day, **easy wins**, your next Gamerscore milestone, rarest achievements, and a **share card** image you can paste anywhere.
+- **Phone as a second screen**: scan a QR code and your phone shows the game, live stream stats and the next achievements over your home Wi-Fi (read-only, secret link).
 - **Friends**: who's online and what they play, **popular with your friends**, a **head to head** with each friend (Gamerscore, games led, closest race), side-by-side progress in games you both play, a read-only **Messages** inbox, optional **Windows notifications** when friends come online, and an option to keep running in the notification area.
 - **Library**: everything installed on the console, with your progress and playtime; open any game on the console and stream it in one step.
 - **Consoles**: what each console is running, and a **setup check** that tells you exactly what to change on the Xbox when Remote Play can't work. Home also warns you when **Xbox Live itself** has problems.

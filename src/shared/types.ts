@@ -176,6 +176,8 @@ export interface Settings {
   retryLowStart: boolean
   /** Sharpening strength judged from each game's picture and learned per game (decimal title ID). */
   autoSharpness: { on: boolean; games: Record<string, { name: string; value: number; sessions: number }> }
+  /** Phone companion: a read-only page on the home network (off unless turned on). */
+  companion: { on: boolean }
   maxReconnectAttempts: number
   autoCheckUpdates: boolean
   telemetryOptIn: boolean
@@ -365,6 +367,17 @@ export interface MessageInbox {
   threads: MessageThread[]
   unread: number
   total: number
+}
+
+/** What the phone companion shows while streaming (pushed by the stream screen). */
+export interface CompanionState {
+  streaming: boolean
+  consoleName?: string
+  title?: string
+  titleId?: string
+  art?: string
+  startedAt?: number
+  stats?: { rttMs: number | null; fps: number; resolution: string; bitrateKbps: number; lossPct: number; stability: number | null }
 }
 
 export interface FriendInfo {

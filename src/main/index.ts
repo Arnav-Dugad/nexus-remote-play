@@ -18,6 +18,9 @@ import { watchFriends } from './friendAlerts'
 import { Background, setStartWithWindows } from './background'
 import { xboxStatus } from './xboxStatus'
 import { issueUrl } from './problemReport'
+import { Companion } from './companion'
+import { companionPage } from './companionPage'
+import { demoAchievements } from './devCapture'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -81,6 +84,13 @@ if (initial.network.disableMdnsHostObfuscation) app.commandLine.appendSwitch('di
 const secure = new SecureStore()
 const auth = new XboxAuth(secure)
 const xhome = new XHomeClient(auth)
+// Phone companion: next achievements for the game in front (demo data in the development demo).
+const companion = new Companion(async (titleId) => {
+  const summary = !app.isPackaged && process.env.NEXUS_DEMO === '1' ? demoAchievements(titleId) : auth.account().xuid ? await xhome.achievements(auth.account().xuid!, titleId) : null
+  if (!summary) return null
+  const next = summary.list.filter((a) => !a.unlocked).sort((a, b) => (b.rarity ?? 0) - (a.rarity ?? 0)).slice(0, 4)
+  return { earned: summary.earned, total: summary.total, next: next.map((a) => ({ name: a.name, description: a.description, rarity: a.rarity, gamerscore: a.gamerscore })) }
+}, companionPage)
 const history = new HistoryStore()
 let updater: Updater
 let mainWindow: BrowserWindow | null = null
@@ -549,6 +559,30 @@ function registerIpc(): void {
 
   // Logs
   raw(IPC.logsRecent, () => recentLogs())
+  // Phone companion
+  handle(IPC.companionSet, async (on: unknown) => {
+    // NEXUS_COMPANION_ADDR (development only): bind elsewhere, e.g. 127.0.0.1 for automated checks.
+    if (on === true) return companion.start(undefined, !app.isPackaged ? process.env.NEXUS_COMPANION_ADDR : undefined)
+    await companion.stop()
+    return null
+  })
+  raw(IPC.companionInfo, () => companion.current())
+  ipcMain.on(IPC.companionPush, (_e, st: unknown) => {
+    if (!st || typeof st !== 'object') return
+    const v = st as Record<string, unknown>
+    const text = (x: unknown, n: number) => (typeof x === 'string' ? x.slice(0, n) : undefined)
+    const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+    const stats = v.stats && typeof v.stats === 'object' ? (v.stats as Record<string, unknown>) : null
+    companion.setState({
+      streaming: v.streaming === true,
+      consoleName: text(v.consoleName, 80),
+      title: text(v.title, 120),
+      titleId: typeof v.titleId === 'string' && /^\d{1,12}$/.test(v.titleId) ? v.titleId : undefined,
+      art: typeof v.art === 'string' && /^https:\/\/[^\s"']+$/.test(v.art) ? v.art.slice(0, 1000) : undefined,
+      startedAt: num(v.startedAt) ?? undefined,
+      stats: stats ? { rttMs: num(stats.rttMs), fps: num(stats.fps) ?? 0, resolution: text(stats.resolution, 20) ?? '', bitrateKbps: num(stats.bitrateKbps) ?? 0, lossPct: num(stats.lossPct) ?? 0, stability: num(stats.stability) } : undefined
+    })
+  })
   ipcMain.on(IPC.logsWrite, (_e, level: unknown, scope: unknown, message: unknown) => {
     const lv = ['debug', 'info', 'warn', 'error'].includes(String(level)) ? (level as LogEntryForUi['level']) : 'info'
     log(lv, `ui:${String(scope).slice(0, 32)}`, String(message).slice(0, 2000))
@@ -638,6 +672,7 @@ app.whenReady().then(() => {
   if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, titlesFeatures: IPC.titlesFeatures, xboxStatus: IPC.xboxStatus, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts, messagesInbox: IPC.messagesInbox })
   createWindow()
   background.set(settings.get().keepRunning)
+  if (settings.get().companion.on) companion.start().catch((e) => mlog.warn(`Phone companion not started: ${String(e)}`))
   setStartWithWindows(settings.get().startWithWindows)
 
   for (const ev of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {
