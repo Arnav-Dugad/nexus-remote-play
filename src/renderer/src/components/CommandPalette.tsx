@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { allProfiles } from '../../../shared/profiles'
 import type { TitleInfo } from '../../../shared/types'
 import { useFriends, useRecentTitles } from '../lib/xbl'
-import { focusFriend } from '../lib/friends'
+import { focusFriend, showMessages } from '../lib/friends'
 import { openReportProblem } from './ReportProblem'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
@@ -99,6 +99,17 @@ export function CommandPalette() {
       ['settings', 'Settings', 'settings', 'preferences options']
     ]
     for (const [r, t, i, k] of pages) a.push({ id: `go:${r}`, group: 'Go to', title: t, icon: i, keywords: k, run: close(() => s.navigate(r)) })
+    a.push({
+      id: 'go:messages',
+      group: 'Go to',
+      title: 'Messages',
+      icon: 'message',
+      keywords: 'inbox chat xbox messages unread',
+      run: close(() => {
+        showMessages()
+        s.navigate('friends')
+      })
+    })
     for (const [sec, t] of [
       ['account', 'Account'],
       ['streaming', 'Streaming profiles'],

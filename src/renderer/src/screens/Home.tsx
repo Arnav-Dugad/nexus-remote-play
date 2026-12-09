@@ -10,12 +10,12 @@ import { playGame } from '../lib/play'
 import { gameKey, openGame } from '../lib/gameNav'
 import { adviseSession } from '../lib/advisor'
 import { allProfiles } from '../../../shared/profiles'
-import { focusFriend } from '../lib/friends'
+import { focusFriend, showMessages } from '../lib/friends'
 import { renderSessionCard, saveCard } from '../lib/shareCard'
 import { recordPlaytime } from '../lib/playLog'
 import { nextTip } from '../lib/tips'
 import { clearBaselines, newUnlocks, sessionBaselines } from '../lib/sessionUnlocks'
-import { runningOn, streamingIssues, useFriends, useNowPlaying, useRecentTitles, useXboxStatus, XBOX_STATUS_PAGE } from '../lib/xbl'
+import { runningOn, streamingIssues, useFriends, useInbox, useNowPlaying, useRecentTitles, useXboxStatus, XBOX_STATUS_PAGE } from '../lib/xbl'
 import { artUrl, weekSummary } from '../lib/text'
 import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
 
@@ -410,6 +410,7 @@ function SummarySheet() {
 function FriendsRail() {
   const { navigate } = useStore()
   const friends = useFriends(true, 60_000).data
+  const unread = useInbox(true, 120_000).data?.unread ?? 0
   if (!friends?.length) return null
   const online = friends.filter((f) => f.online).length
   return (
@@ -418,9 +419,26 @@ function FriendsRail() {
         <h2 className="rail-title">
           Friends <span className="rail-count">{online ? `${online} online` : 'nobody online'}</span>
         </h2>
-        <button className="btn sm ghost" onClick={() => navigate('friends')}>
-          See all
-        </button>
+        <div className="row" style={{ gap: 6 }}>
+          <button
+            className="btn sm ghost"
+            onClick={() => {
+              showMessages()
+              navigate('friends')
+            }}
+          >
+            <Icon name="message" size={14} /> Messages
+            {unread > 0 && (
+              <span className="seg-badge">
+                {unread}
+                <span className="sr-only"> unread</span>
+              </span>
+            )}
+          </button>
+          <button className="btn sm ghost" onClick={() => navigate('friends')}>
+            See all
+          </button>
+        </div>
       </div>
       <div className="friend-rail stagger">
         {friends.slice(0, 24).map((f, i) => (

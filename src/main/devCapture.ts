@@ -962,6 +962,34 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'messages') {
+    // Messages (demo inbox): Home badge, the view, filters, link and Compare games buttons.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    const homeBadge = await js(`document.querySelector('.friend-rail')?.closest('section')?.querySelector('.seg-badge')?.textContent ?? null`)
+    await clickText('button', 'Messages')
+    await wait(1500)
+    await shot('messages-01')
+    const view = await js(`({ h1: document.querySelector('.page-header h1')?.textContent, sub: document.querySelector('.page-header p')?.textContent, rows: document.querySelectorAll('.msg-row').length, unreadRows: document.querySelectorAll('.msg-row.unread').length, titles: [...document.querySelectorAll('.msg-title')].map((e) => e.textContent), texts: [...document.querySelectorAll('.msg-text')].map((e) => e.textContent), buttons: [...document.querySelectorAll('.msg-actions button')].map((b) => b.textContent.trim()) })`)
+    await clickText('.chip', 'Unread')
+    await wait(300)
+    const unreadOnly = await js(`document.querySelectorAll('.msg-row').length`)
+    await clickText('.chip', 'From Xbox')
+    await wait(300)
+    await clickText('.msg-actions button', "See what's new")
+    await clickText('.chip', 'All')
+    await wait(300)
+    await clickText('.msg-actions button', 'Compare games')
+    await wait(1500)
+    const afterCompare = await js(`({ h1: document.querySelector('.page-header h1')?.textContent, selected: document.querySelector('.friend-row.on strong')?.textContent, h2h: !!document.querySelector('.h2h') })`)
+    const urls = fs.existsSync(path.join(outDir, 'opened-urls.txt')) ? fs.readFileSync(path.join(outDir, 'opened-urls.txt'), 'utf8').trim().split('\n') : []
+    await js(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })) })()`)
+    await wait(400)
+    fs.writeFileSync(path.join(outDir, 'messages.json'), JSON.stringify({ homeBadge, view, unreadOnly, afterCompare, urls }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'h2h') {
     // Head to head with a friend (demo data): scoreline, Gamerscore bar, race facts open the game.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
@@ -1133,6 +1161,17 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     const searched = await js(`[...document.querySelectorAll('.ach-row strong')].map((s) => s.textContent)`)
     const imgs = await js(`(async () => { for (const i of document.querySelectorAll('.page img')) { i.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 80)) } await new Promise((r) => setTimeout(r, 2500)); return [...document.querySelectorAll('.page img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.src.slice(0, 80)) })()`)
     fs.writeFileSync(path.join(outDir, 'realhunter.json'), JSON.stringify({ firstTileMs: firstTile, home, opened, header, features, side, ui, rarest, searched, brokenImages: imgs }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'realmessages') {
+    // Read-only, real account: the messages inbox. Records counts only (no names, no message text).
+    await wait(5000)
+    await clickText('button', 'Got it')
+    await js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith('Messages')); b && b.click() })()`)
+    await wait(6000)
+    const r = await js(`(async () => { for (const i of document.querySelectorAll('.msg-row img')) { i.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 60)) } await new Promise((r) => setTimeout(r, 2000)); const rows = [...document.querySelectorAll('.msg-row')]; return { h1: document.querySelector('.page-header h1')?.textContent, rows: rows.length, unread: rows.filter((x) => x.classList.contains('unread')).length, system: rows.filter((x) => x.querySelector('.msg-pic.xbox')).length, unnamed: [...document.querySelectorAll('.msg-title')].filter((t) => t.textContent.includes('Xbox player')).length, withText: rows.filter((x) => x.querySelector('.msg-text')).length, attachmentOnly: [...document.querySelectorAll('.msg-text')].filter((t) => t.textContent.startsWith('Sent something')).length, links: [...document.querySelectorAll('.msg-actions button')].filter((b) => !b.textContent.includes('Compare')).length, compare: [...document.querySelectorAll('.msg-actions button')].filter((b) => b.textContent.includes('Compare')).length, times: [...document.querySelectorAll('.msg-when')].filter((t) => t.textContent.trim()).length, pictures: document.querySelectorAll('.msg-pic img').length, broken: [...document.querySelectorAll('.msg-pic img')].filter((i) => !(i.complete && i.naturalWidth > 0)).length, brokenSrc: [...document.querySelectorAll('.msg-pic img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => { try { const u = new URL(i.src); return u.protocol + '//' + u.host + ' ' + u.pathname.split('/').slice(0, 2).join('/') + (u.search ? ' ?' + [...u.searchParams.keys()].join(',') : '') } catch { return 'bad url' } }), error: !!document.querySelector('.messages .empty .icon-alert, .messages .empty strong') && document.querySelector('.messages .empty strong')?.textContent } })()`)
+    fs.writeFileSync(path.join(outDir, 'realmessages.json'), JSON.stringify(r, null, 1))
     app.quit()
     return
   }
@@ -1382,6 +1421,9 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(800)
     await js(`document.querySelector('.friend-rail .friend')?.click()`)
     await audit('friends')
+    await js(`(() => { const b = [...document.querySelectorAll('.view-switch button')].find((x) => x.textContent.startsWith('Messages')); b && b.click() })()`)
+    await wait(800)
+    await audit('messages')
     // Overlays: search, the controller keyboard, What's new.
     await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }))`)
     await wait(300)
@@ -1545,7 +1587,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
  * Development-only demo data so signed-in screens can be reviewed without an account.
  * Active only in unpackaged builds with NEXUS_DEMO=1. All values are obviously fictional.
  */
-export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; titlesNowPlaying?: string; titlesFeatures?: string; xboxStatus?: string; friendsList?: string; friendsGames?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string; consolesInstalled?: string; storeProducts?: string }): void {
+export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: string; consolesList: string; sessionHistory: string; sessionStart?: string; titlesRecent?: string; titlesNowPlaying?: string; titlesFeatures?: string; xboxStatus?: string; friendsList?: string; friendsGames?: string; titlesLookup?: string; titlesAchievements?: string; consolesLaunch?: string; profileGet?: string; consolesInstalled?: string; storeProducts?: string; messagesInbox?: string }): void {
   if (app.isPackaged) return
   const now = Date.now()
   const timeline = Array.from({ length: 60 }, (_, i) => ({ t: now - 3_600_000 + i * 5000, rtt: 92 + Math.round(Math.sin(i / 4) * 6 + (i % 7)), jitter: 2 + (i % 5) * 0.6, loss: i === 31 ? 0.8 : 0.05, kbps: 17000 + Math.round(Math.cos(i / 6) * 2500) }))
@@ -1625,6 +1667,24 @@ export function installDemoData(ipcMain: Electron.IpcMain, channels: { authGet: 
     ipcMain.handle(channels.friendsGames, (_e, xuid: string) => ({
       ok: true,
       value: names.map((name, i) => ({ titleId: String(name === 'Another Game' ? 7777 : [1000, 1002, 1001][i]), name, lastPlayed: now - i * 3 * 86_400_000, devices: ['XboxSeries'], image: i === 3 ? undefined : demoArt([0, 2, 1][i]), achievements: { earned: 10 + i * 7 + (Number(xuid) % 5), total: 50, gamerscore: 200 + i * 150, maxGamerscore: 1000 }, progress: 20 + i * 15 }))
+    }))
+  }
+  if (channels.messagesInbox) {
+    ipcMain.removeHandler(channels.messagesInbox)
+    const p = (xuid: string, gamertag: string) => ({ xuid, gamertag })
+    ipcMain.handle(channels.messagesInbox, () => ({
+      ok: true,
+      value: {
+        unread: 2,
+        total: 5,
+        threads: [
+          { id: 'd1', people: [p('9001', 'NovaPilot')], group: false, system: false, text: 'gg! Rematch tonight? I finally beat your lap on the coast track.', from: 'NovaPilot', at: now - 4 * 60_000, unread: true },
+          { id: 'd2', people: [p('9002', 'QuietFalcon'), p('9003', 'MapleKnight'), p('9004', 'Copperleaf')], group: true, system: false, text: 'Squad up at 9?', from: 'MapleKnight', at: now - 50 * 60_000, unread: true },
+          { id: 'd3', people: [], group: false, system: true, text: 'New this month on Xbox: four games join the library, plus a free weekend.', from: 'xbox', link: { label: "See what's new", url: 'https://www.xbox.com/' }, at: now - 26 * 3_600_000, unread: false },
+          { id: 'd4', people: [p('9005', 'SunnyByte')], group: false, system: false, text: 'Thanks for the invite, see you Saturday', from: 'you', at: now - 3 * 86_400_000, unread: false },
+          { id: 'd5', people: [p('9100', 'Wanderer42')], group: false, system: false, text: '', from: 'Wanderer42', at: now - 9 * 86_400_000, unread: false }
+        ]
+      }
     }))
   }
   if (channels.consolesInstalled) {

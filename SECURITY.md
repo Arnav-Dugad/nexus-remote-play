@@ -28,6 +28,12 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 * Permissions: only microphone (`media`), fullscreen and sanitized clipboard writes are granted; everything else is denied. The sign-in partition is denied all permissions.
 * TLS certificate validation is never disabled.
 
+## Messages
+
+* The Messages view reads the Xbox inbox (`xblmessaging.xboxlive.com`, read-only) and looks up the gamertags of people who aren't on your friends list (`profile.xboxlive.com` batch). Nothing is sent.
+* Message text is kept only in memory (30 seconds in the main process, the open window's memory in the renderer). It is never written to disk, logged or included in diagnostics. Signing out clears it with the other cached account data.
+* Links inside messages open in the browser only when they are `https://` web links; app links and other schemes are dropped.
+
 ## Logging and diagnostics
 
 * All log lines and diagnostic reports pass through `src/shared/redact.ts`: JWTs, bearer/XBL3.0 headers, MSA tokens, long opaque blobs, OAuth `code`/`state`, e-mail addresses, public IP addresses, Xbox user IDs inside service addresses (`xuid(…)`) and 16-hex-digit console IDs are removed; sensitive keys (token, gamertag, xuid, credential…) are masked in structured data. Unit tests cover this.

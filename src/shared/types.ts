@@ -339,6 +339,30 @@ export interface NowPlaying {
 }
 
 /** A friend and what they are doing right now (peoplehub). Never logged or stored. */
+/** One conversation in the Xbox messages inbox (read-only), newest message only. */
+export interface MessageThread {
+  id: string
+  /** The other people in it (you left out); empty for messages from Xbox itself. */
+  people: { xuid: string; gamertag: string; picture?: string }[]
+  group: boolean
+  /** Sent by Xbox (offers, announcements), not by a player. */
+  system: boolean
+  /** The newest message's text; empty when it only holds an attachment. */
+  text: string
+  /** Who sent the newest message: 'you', 'xbox' or a gamertag. */
+  from: string
+  /** A web link the message carries (https only), with its button text. */
+  link?: { label: string; url: string }
+  at: number
+  unread: boolean
+}
+
+export interface MessageInbox {
+  threads: MessageThread[]
+  unread: number
+  total: number
+}
+
 export interface FriendInfo {
   xuid: string
   gamertag: string

@@ -3,12 +3,13 @@ import type { FriendInfo, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
-import { compareGames, filterFriends, headToHead, popularWithFriends, takeFriendFocus, type ComparedGame, type FriendFilter, type Matchup } from '../lib/friends'
+import { compareGames, filterFriends, headToHead, popularWithFriends, takeFriendFocus, takeMessagesView, type ComparedGame, type FriendFilter, type Matchup } from '../lib/friends'
 import { gameKey, openGame } from '../lib/gameNav'
 import { useSwr } from '../lib/swr'
 import { useStore } from '../lib/store'
 import { artUrl } from '../lib/text'
-import { cachedFriendGames, loadFriendGames, useFriends, useProfile, useRecentTitles } from '../lib/xbl'
+import { MessagesView } from './Messages'
+import { cachedFriendGames, loadFriendGames, useFriends, useInbox, useProfile, useRecentTitles } from '../lib/xbl'
 
 /** Everyone on your friends list: who is online, what they play, and how your progress compares. */
 export function FriendsScreen() {
@@ -18,6 +19,14 @@ export function FriendsScreen() {
   const [filter, setFilter] = useState<FriendFilter>('all')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(() => takeFriendFocus())
+  const [view, setView] = useState<'friends' | 'messages'>(() => (takeMessagesView() ? 'messages' : 'friends'))
+  const unread = useInbox(s.account.signedIn, 120_000).data?.unread ?? 0
+  const openFriend = (xuid: string) => {
+    setFilter('all')
+    setQuery('')
+    setSelected(xuid)
+    setView('friends')
+  }
   const shown = useMemo(() => (friends ? filterFriends(friends, filter, query) : []), [friends, filter, query])
   const current = friends?.find((f) => f.xuid === selected) ?? null
 
@@ -29,10 +38,16 @@ export function FriendsScreen() {
         setFilter('all')
         setQuery('')
         setSelected(x)
+        setView('friends')
       }
     }
+    const onMessages = () => takeMessagesView() && setView('messages')
     window.addEventListener('nx-friend-focus', on)
-    return () => window.removeEventListener('nx-friend-focus', on)
+    window.addEventListener('nx-messages', onMessages)
+    return () => {
+      window.removeEventListener('nx-friend-focus', on)
+      window.removeEventListener('nx-messages', onMessages)
+    }
   }, [])
 
   // Pick someone to show: the friend asked for, else the first one listed.
@@ -47,12 +62,36 @@ export function FriendsScreen() {
     <div className="page friends-page">
       <div className="page-header">
         <div>
-          <h1>Friends</h1>
-          <p>{friends ? `${friends.length} friend${friends.length === 1 ? '' : 's'} · ${online} online · ${playing} playing` : 'Loading your friends…'}</p>
+          <h1>{view === 'messages' ? 'Messages' : 'Friends'}</h1>
+          <p>
+            {view === 'messages'
+              ? unread
+                ? `${unread} unread`
+                : 'Your Xbox messages'
+              : friends
+                ? `${friends.length} friend${friends.length === 1 ? '' : 's'} · ${online} online · ${playing} playing`
+                : 'Loading your friends…'}
+          </p>
+        </div>
+        <div className="segmented view-switch" role="group" aria-label="Show">
+          <button type="button" aria-pressed={view === 'friends'} onClick={() => setView('friends')}>
+            Friends
+          </button>
+          <button type="button" aria-pressed={view === 'messages'} onClick={() => setView('messages')}>
+            Messages
+            {unread > 0 && (
+              <span className="seg-badge">
+                {unread}
+                <span className="sr-only"> unread</span>
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
-      {friends && friends.length === 0 ? (
+      {view === 'messages' ? (
+        <MessagesView friends={friends} onOpenFriend={openFriend} />
+      ) : friends && friends.length === 0 ? (
         <div className="empty" style={{ padding: '60px 0' }}>
           <Icon name="user" size={34} />
           <strong>No friends yet</strong>

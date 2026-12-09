@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.66.0 (2026-12-09)
+
+- **Messages**: your Xbox inbox in the app, read-only. Each conversation's newest message with who sent it and when, unread ones marked, filters for unread, players and Xbox, and the links Xbox sends. Reply on your Xbox, phone or xbox.com. Find it on the Friends page, the Messages button on Home (with an unread count) or search (Ctrl K).
+- **Head to head**: pick a friend to see both Gamerscores, who leads in the games you both play, the closest race and where to catch up. Each opens that game's page. A message from a friend has a **Compare games** button too.
+- The friend faces on "Popular with your friends" now overlap in a row as designed.
+- Signing out now also clears your profile, friends and messages from the app's memory straight away.
+
 ## 0.65.0 (2026-12-09)
 
 - **Report a problem**: describe what went wrong and the app opens a GitHub issue with your words, app version, PC and last session filled in, ready for you to check before posting. A full diagnostics file is saved to Documents › Arnav Xbox Streaming › Reports for you to attach. It's in Settings › About, Network Lab, search (Ctrl K) and on the stream error screen.

@@ -51,6 +51,9 @@ const api: NexusApi = {
     games: (xuid) => invoke(IPC.friendsGames, xuid),
     onOpen: (cb) => subscribe(IPC.friendsOpen, cb)
   },
+  messages: {
+    inbox: (force) => invoke(IPC.messagesInbox, force)
+  },
   profile: {
     get: (force) => invoke(IPC.profileGet, force)
   },

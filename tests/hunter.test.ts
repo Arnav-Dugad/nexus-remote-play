@@ -337,3 +337,35 @@ it('head to head on shared games', async () => {
   expect(h.best?.game.name).toBe('A')
   expect(headToHead([])).toMatchObject({ compared: 0, youLead: 0, closest: undefined })
 })
+
+it('reads the messages inbox without trusting odd links', async () => {
+  const { parseInbox } = await import('../src/main/xbox/xhome')
+  const msg = (id: string, sender: string, parts: unknown[], extra: Record<string, unknown> = {}) => ({
+    conversationId: id,
+    type: 'OneToOne',
+    participants: ['111', sender === '0' ? '222' : sender],
+    isRead: true,
+    lastMessage: { sender, timestamp: `2026-12-0${id}T10:00:00.0000000Z`, contentPayload: { content: { parts } } },
+    ...extra
+  })
+  const r = parseInbox(
+    {
+      totalCount: 4,
+      unreadCount: 1,
+      conversations: [
+        msg('1', '0', [{ contentType: 'text', text: ' Free game this week ' }, { contentType: 'deeplink', buttonText: 'Get it', appUri: 'ms-windows-store://x', webUri: 'https://www.xbox.com/x' }]),
+        msg('3', '333', [{ contentType: 'text', text: 'gg' }], { isRead: false }),
+        msg('2', '111', [{ contentType: 'deeplink', buttonText: 'Bad', webUri: 'javascript:alert(1)' }]),
+        { conversationId: '4', lastMessage: { isDeleted: true } }
+      ]
+    },
+    '111'
+  )
+  expect(r.threads.map((t) => t.id)).toEqual(['3', '2', '1'])
+  expect(r.threads[0]).toMatchObject({ from: '333', unread: true, text: 'gg', people: [{ xuid: '333' }], system: false })
+  expect(r.threads[1]).toMatchObject({ from: 'you', text: '', link: undefined })
+  expect(r.threads[2]).toMatchObject({ system: true, from: 'xbox', people: [], text: 'Free game this week', link: { label: 'Get it', url: 'https://www.xbox.com/x' } })
+  expect(r.senders).toEqual(['333'])
+  expect(r).toMatchObject({ unread: 1, total: 4 })
+  expect(parseInbox(null, '1')).toEqual({ threads: [], senders: [], unread: 0, total: 0 })
+})

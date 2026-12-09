@@ -8,6 +8,8 @@ import type {
   AchievementSummary,
   PlayerProfile,
   FriendInfo,
+  MessageInbox,
+  MessageThread,
   NowPlaying,
   GameFeature,
   InstalledApp,
@@ -232,6 +234,45 @@ export class XHomeClient {
     this.friendCache = { at: Date.now(), list }
     log.info(`Friends: ${list.length} (${list.filter((f) => f.online).length} online)`)
     return list
+  }
+
+  private inboxCache: { at: number; value: MessageInbox } | null = null
+  private peopleCache = new Map<string, { gamertag: string; picture?: string }>()
+
+  /**
+   * The Xbox messages inbox, read-only: each conversation's newest message, with gamertags
+   * (friends from the friends list, anyone else by a profile lookup). Cached for 30 seconds;
+   * never logged or written to disk.
+   */
+  async inbox(me: string, force = false): Promise<MessageInbox> {
+    if (!force && this.inboxCache && Date.now() - this.inboxCache.at < 30_000) return this.inboxCache.value
+    const auth = await this.auth.webAuthorizationHeader()
+    const res = await request<unknown>('https://xblmessaging.xboxlive.com/network/xbox/users/me/inbox/primary?maxItems=40', {
+      headers: { Authorization: auth, 'x-xbl-contract-version': '1', 'Accept-Language': 'en-US' }
+    })
+    const raw = parseInbox(res.json, me)
+    for (const f of this.friendCache?.list ?? (await this.friends().catch(() => []))) this.peopleCache.set(f.xuid, { gamertag: f.gamertag, picture: f.picture })
+    const unknown = [...new Set(raw.threads.flatMap((t) => t.people.map((p) => p.xuid)).concat(raw.senders))].filter((x) => !this.peopleCache.has(x)).slice(0, 100)
+    if (unknown.length) {
+      const r = await request<{ profileUsers?: { id?: string; settings?: { id?: string; value?: string }[] }[] }>('https://profile.xboxlive.com/users/batch/profile/settings', {
+        method: 'POST',
+        headers: { Authorization: auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'en-US', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userIds: unknown, settings: ['Gamertag', 'GameDisplayPicRaw'] })
+      }).catch(() => undefined)
+      for (const u of r?.json?.profileUsers ?? []) {
+        const get = (k: string) => u.settings?.find((x) => x.id === k)?.value
+        if (u.id && get('Gamertag')) this.peopleCache.set(u.id, { gamertag: get('Gamertag')!, picture: get('GameDisplayPicRaw') })
+      }
+    }
+    const name = (x: string) => this.peopleCache.get(x)?.gamertag ?? 'Xbox player'
+    const threads = raw.threads.map((t) => ({
+      ...t,
+      people: t.people.map((p) => ({ xuid: p.xuid, gamertag: name(p.xuid), picture: this.peopleCache.get(p.xuid)?.picture })),
+      from: t.from === 'you' || t.from === 'xbox' ? t.from : name(t.from)
+    }))
+    const value = { threads, unread: raw.unread, total: raw.total }
+    this.inboxCache = { at: Date.now(), value }
+    return value
   }
 
   private playerTitleCache = new Map<string, { at: number; list: TitleInfo[] }>()
@@ -582,6 +623,15 @@ export class XHomeClient {
   /** Whether a streaming session is running (or being set up). */
   hasActiveSession(): boolean {
     return this.sessions.size > 0
+  }
+
+  /** Drops everything cached about the signed-in account (sign-out, delete all data). */
+  forgetAccount(): void {
+    this.consolesCache = this.titleCache = null
+    this.friendCache = this.inboxCache = this.presenceCache = this.profileCache = null
+    this.achievementCache.clear()
+    this.peopleCache.clear()
+    this.playerTitleCache.clear()
   }
 
   async stopAll(): Promise<void> {
@@ -939,4 +989,45 @@ export class SessionFailedError extends Error {
     super(message)
     this.name = 'SessionFailedError'
   }
+}
+
+/**
+ * Reads the xblmessaging inbox (contract 1). People are XUIDs here (gamertags are filled in later);
+ * `from` is 'you', 'xbox' (sender "0") or the sender's XUID. Only https web links are kept.
+ * Exported for tests.
+ */
+export function parseInbox(json: unknown, me: string): { threads: MessageThread[]; senders: string[]; unread: number; total: number } {
+  const j = (json ?? {}) as { totalCount?: number; unreadCount?: number; conversations?: unknown[] }
+  const senders: string[] = []
+  const threads: MessageThread[] = []
+  for (const c of j.conversations ?? []) {
+    const conv = c as { conversationId?: string; type?: string; participants?: unknown[]; isRead?: boolean; timestamp?: string; lastMessage?: { sender?: string; timestamp?: string; isDeleted?: boolean; contentPayload?: { content?: { parts?: unknown[] } } } }
+    const m = conv.lastMessage
+    if (!conv.conversationId || !m || m.isDeleted) continue
+    const parts = (m.contentPayload?.content?.parts ?? []) as { contentType?: string; text?: string; buttonText?: string; webUri?: string }[]
+    const text = parts
+      .filter((p) => p.contentType === 'text' && typeof p.text === 'string')
+      .map((p) => p.text!.trim())
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 2000)
+    const deeplink = parts.find((p) => (p.contentType === 'deeplink' || p.contentType === 'weblink') && typeof p.webUri === 'string' && /^https:\/\/[^\s]+$/i.test(p.webUri))
+    const sender = String(m.sender ?? '')
+    const people = (conv.participants ?? []).map(String).filter((x) => /^\d{1,20}$/.test(x) && x !== me)
+    const system = sender === '0'
+    if (!system && sender && sender !== me && /^\d{1,20}$/.test(sender)) senders.push(sender)
+    threads.push({
+      id: conv.conversationId,
+      people: system ? [] : people.map((xuid) => ({ xuid, gamertag: '' })),
+      group: conv.type === 'Group' || people.length > 1,
+      system,
+      text,
+      from: system ? 'xbox' : sender === me ? 'you' : sender,
+      link: deeplink ? { label: (deeplink.buttonText ?? '').trim().slice(0, 60) || 'Open link', url: deeplink.webUri! } : undefined,
+      at: Date.parse(m.timestamp ?? conv.timestamp ?? '') || 0,
+      unread: conv.isRead === false
+    })
+  }
+  threads.sort((a, b) => b.at - a.at)
+  return { threads, senders, unread: Number(j.unreadCount) || threads.filter((t) => t.unread).length, total: Number(j.totalCount) || threads.length }
 }

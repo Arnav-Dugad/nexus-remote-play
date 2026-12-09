@@ -1,10 +1,12 @@
-import type { AchievementSummary, FriendInfo, NowPlaying, PlayerProfile, TitleInfo, XboxStatusInfo } from '../../../shared/types'
+import type { AchievementSummary, FriendInfo, MessageInbox, NowPlaying, PlayerProfile, TitleInfo, XboxStatusInfo } from '../../../shared/types'
 import { nx } from './bridge'
 import { peek, revalidate, useSwr } from './swr'
 
 /** Xbox Live data with instant cached answers (see swr.ts). `enabled` false pauses the request. */
 export const useRecentTitles = (enabled = true) => useSwr<TitleInfo[]>(enabled ? 'titles' : null, () => nx().titles.recent())
 export const useProfile = (enabled = true) => useSwr<PlayerProfile>(enabled ? 'profile' : null, () => nx().profile.get())
+/** Xbox messages inbox, read-only. Kept in memory only (never saved with the rest of the cache). */
+export const useInbox = (enabled = true, refreshMs = 60_000) => useSwr<MessageInbox>(enabled ? 'messages' : null, () => nx().messages.inbox(), { persist: false, refreshMs })
 export const useFriends = (enabled = true, refreshMs?: number) => useSwr<FriendInfo[]>(enabled ? 'friends' : null, () => nx().friends.list(true), { refreshMs })
 export const useAchievements = (titleId: string | null | undefined) =>
   useSwr<AchievementSummary>(titleId && /^\d{1,12}$/.test(titleId) ? `ach.${titleId}` : null, () => nx().titles.achievements(titleId!))

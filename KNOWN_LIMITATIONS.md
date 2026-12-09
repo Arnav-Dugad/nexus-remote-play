@@ -26,6 +26,9 @@ Honest list of what Arnav Xbox Streaming 0.3 does not do, does not do yet, or ca
 * **Record that** runs two staggered recorders (10 Mb/s each) for as long as it is on, using the GPU video encoder and up to about 150 MB of memory; saved moments are 30 to 60 seconds long because recordings can only be cut where a recorder started.
 * **Night mode** routes stream audio through WebAudio (a compressor), which adds a few milliseconds of audio latency while it is on.
 * **Opening games** needs the console to be on with Remote features enabled, and only works for games that have a Microsoft Store product ID in your title history. Otherwise the stream still starts and you open the game from the console's Home.
+* **Messages** are read-only and show each conversation's newest message. Images, clips and invites only show on Xbox, and sending needs Xbox's chat service, which this app does not use.
+* **Party chat** status isn't shown: Xbox's party service returned nothing to check against on the test account, so it can't be verified.
+* **Remote downloads** (watching or starting installs on the console) aren't possible: Xbox's remote-management service exposes the installed list and launching games, but none of its download or install-queue lists (eight list names were tried; all are rejected as invalid).
 
 ## Platform / engine limits
 

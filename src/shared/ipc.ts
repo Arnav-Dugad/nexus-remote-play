@@ -7,6 +7,7 @@ import type {
   AchievementSummary,
   BackupSummary,
   FriendInfo,
+  MessageInbox,
   GameDetails,
   InstalledApp,
   NetModeStatus,
@@ -117,6 +118,10 @@ export interface NexusApi {
     /** A friend notification was clicked: show that friend. */
     onOpen(cb: (xuid: string) => void): () => void
   }
+  /** Xbox messages, read-only: newest message of each conversation. */
+  messages: {
+    inbox(force?: boolean): Promise<IpcResult<MessageInbox>>
+  }
   titles: {
     recent(force?: boolean): Promise<IpcResult<TitleInfo[]>>
     /** Games running on the user's consoles right now. */
@@ -212,6 +217,7 @@ export const IPC = {
   friendsList: 'friends:list',
   friendsGames: 'friends:games',
   friendsOpen: 'friends:open',
+  messagesInbox: 'messages:inbox',
   profileGet: 'profile:get',
   batteriesGet: 'controllers:batteries',
   backupExport: 'backup:export',

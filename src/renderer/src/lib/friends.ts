@@ -120,3 +120,15 @@ export function friendsWhoPlayed(friends: FriendInfo[], games: Map<string, Title
   }
   return out.sort((a, b) => (b.game.lastPlayed ?? 0) - (a.game.lastPlayed ?? 0))
 }
+
+let messages = false
+/** Opens the Friends page on Messages (call before navigating to 'friends'). */
+export const showMessages = () => {
+  messages = true
+  window.dispatchEvent(new CustomEvent('nx-messages'))
+}
+export const takeMessagesView = (): boolean => {
+  const m = messages
+  messages = false
+  return m
+}

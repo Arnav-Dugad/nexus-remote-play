@@ -310,6 +310,7 @@ function registerIpc(): void {
 
   handle(IPC.deleteAllData, async () => {
     await xhome.stopAll()
+    xhome.forgetAccount()
     auth.signOut()
     history.clear()
     settings.set({})
@@ -400,6 +401,7 @@ function registerIpc(): void {
   raw(IPC.authCancel, () => auth.cancelSignIn())
   raw(IPC.authSignOut, async () => {
     await xhome.stopAll()
+    xhome.forgetAccount()
     auth.signOut()
   })
   auth.onEvent((e) => mainWindow?.webContents.send(IPC.authEvent, e))
@@ -432,6 +434,8 @@ function registerIpc(): void {
     return xhome.playerTitles(xuid)
   })
   handle(IPC.profileGet, (force: unknown) => xhome.profile(!!force))
+  // Messages: read-only, kept in memory for 30 seconds, never logged or saved
+  handle(IPC.messagesInbox, (force: unknown) => xhome.inbox(auth.account().xuid ?? '', !!force))
   let batteries: PadBattery[] = []
   raw(IPC.batteriesGet, () => batteries)
   watchBatteries((list) => {
@@ -631,7 +635,7 @@ app.whenReady().then(() => {
   })
   if (!app.isPackaged && process.env.NEXUS_PROBE_IN) return void devProbe(auth)
   registerIpc()
-  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, titlesFeatures: IPC.titlesFeatures, xboxStatus: IPC.xboxStatus, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts })
+  if (!app.isPackaged && process.env.NEXUS_DEMO === '1') installDemoData(ipcMain, { authGet: IPC.authGet, consolesList: IPC.consolesList, sessionHistory: IPC.sessionHistory, sessionStart: IPC.sessionStart, titlesRecent: IPC.titlesRecent, titlesNowPlaying: IPC.titlesNowPlaying, titlesFeatures: IPC.titlesFeatures, xboxStatus: IPC.xboxStatus, friendsList: IPC.friendsList, friendsGames: IPC.friendsGames, titlesLookup: IPC.titlesLookup, titlesAchievements: IPC.titlesAchievements, consolesLaunch: IPC.consolesLaunch, profileGet: IPC.profileGet, consolesInstalled: IPC.consolesInstalled, storeProducts: IPC.storeProducts, messagesInbox: IPC.messagesInbox })
   createWindow()
   background.set(settings.get().keepRunning)
   setStartWithWindows(settings.get().startWithWindows)

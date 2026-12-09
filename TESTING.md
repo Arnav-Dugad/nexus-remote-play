@@ -40,6 +40,9 @@ Run with `npm test` (Vitest). Last run: **145 tests, 6 files, all passing** (202
 | `xboxbutton`, `xbdiagram` | With an `xbox-button` image in the brand folder: the on-screen controller's Xbox button shows it (loaded, 18 px) and a press reaches the loopback console; the Settings controller diagram shows it too |
 | `report` | Report a problem from Settings › About: the saved report file has the description but no Xbox user IDs or the typed email address; the GitHub issue link (recorded, not opened, in capture mode) is under 8000 characters |
 | `guides` | A locked achievement opens to Watch a guide / Read tips (aria-expanded), and both open searches for that game and achievement |
+| `h2h` | Head to head (demo): Gamerscores, games-led tally, closest race and catch-up facts, and a fact opens its game page |
+| `messages` | Messages (demo inbox): Home unread badge, 5 conversations (friend, group, Xbox with https link, sent by you, attachment-only), Unread filter, the link is opened (recorded), Compare games shows that friend's head to head |
+| `realmessages` | Read-only, real account: inbox rows, unread, Xbox messages, resolved gamertags and broken pictures as counts only (no names or text recorded) |
 | `firstrun` | A brand-new user: every setup step can be reached (Continue/Skip) through to starting the first session, and What's new is not shown |
 | `background` | Loopback console with "Keep running in the background" on: closing hides the window (not destroyed), a second launch shows it, closing mid-stream returns to Home (stream ended); with the setting off the final close quits the app |
 | `xblstatus` | Xbox Live status: with real data (no outage) Home shows no banner and Network Lab reads "all services running"; with `NEXUS_DEMO=1 NEXUS_DEMO_XBL_DOWN=1` the Home banner and Network Lab line name the affected area |
