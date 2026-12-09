@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.71.0 (2026-12-09)
+
+- **Only the game while you stream.** No messages, banners, tips or statistics appear over the stream, and the top bar is gone. The stream always fills the screen.
+- The toolbar stays hidden until you move the mouse to the bottom edge, and hides again by itself. It now has just what you might want: achievements, switch game, volume, screenshot, save the last moments, statistics and the mini player.
+- Things the app handles on its own are no longer buttons: stream settings, latency details, controller checks, the picture A/B and fullscreen. Restarting a stream that started at 720p now happens silently.
+- Click anywhere on the game to play with mouse & keyboard. The hint only shows while you move the mouse.
+
 ## 0.70.1 (2026-12-09)
 
 - The shortcut tiles on Home (Keyboard & mouse, Picture, Network, Consoles) keep their text readable on light photos too.

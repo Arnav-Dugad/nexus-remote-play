@@ -5810,3 +5810,7 @@ textarea.report-text {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.app.route-stream .topbar {
+  background: #000;
+  border-color: transparent;
+}

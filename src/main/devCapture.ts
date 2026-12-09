@@ -143,6 +143,38 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'calmstream') {
+    // Needs NEXUS_DEMO_STREAM=1. While streaming only the game is on screen: no top bar content,
+    // no toolbar until the mouse reaches the bottom edge, no messages, no statistics unless asked.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}', display: { ...s.display, overlayLevel: 'detailed' } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(9000)
+    const visible = (sel: string) => js(`[...document.querySelectorAll('${sel}')].filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05 }).length`)
+    const atStart = { toolbar: await visible('[role="toolbar"]'), toasts: await visible('.toast'), brand: await visible('.topbar .brand'), overlay: await visible('[aria-label="Performance overlay"]'), banners: await visible('.cheatsheet, .kbm-chip') }
+    await shot('calm-01-stream')
+    // A message raised during the stream (e.g. a background warning) must not appear.
+    await js(`window.dispatchEvent(new CustomEvent('nx-test-toast'))`)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 400 })
+    await wait(400)
+    const middleMove = await visible('[role="toolbar"]')
+    const h = win.getContentSize()[1]
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: h - 30 })
+    await wait(500)
+    const bottomMove = await visible('[role="toolbar"]')
+    const buttons = await js(`[...document.querySelectorAll('[role="toolbar"] button')].map((b) => b.getAttribute('aria-label') || b.textContent.trim())`)
+    await shot('calm-02-toolbar')
+    await wait(3200)
+    const hidesAgain = await visible('[role="toolbar"]')
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F2' })
+    await wait(1500)
+    await shot('calm-03-stats')
+    const statsOn = await visible('[aria-label="Performance overlay"]')
+    fs.writeFileSync(path.join(outDir, 'calmstream.json'), JSON.stringify({ atStart, middleMove, bottomMove, buttons, hidesAgain, statsOn }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'companion') {
     // Needs NEXUS_DEMO_STREAM=1 and NEXUS_COMPANION_ADDR=127.0.0.1. Turn the phone companion on in
     // Settings, check the QR and link, stream, then load the page in a phone-sized window.
@@ -216,21 +248,12 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(9000)
     const cfg = () => js(`window.__nxSession?.renderer.currentConfig().sharpness ?? null`)
     const before = await cfg()
-    const poke = () => win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
-    await poke()
-    await js(`document.querySelector('[aria-label="Stream settings"]')?.click()`)
-    const status = await js(`(async () => { for (let i = 0; i < 400; i++) { const t = [...document.querySelectorAll('.faint')].find((x) => /judged|learned/.test(x.textContent)); if (t) return t.textContent; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
-    const tuned = await cfg()
-    await shot('autosharp-01-panel')
-    await clickText('.segmented button', 'B · Profile')
-    await wait(400)
-    const showingB = await cfg()
-    await clickText('.segmented button', 'A · Auto')
-    await wait(400)
-    const backToA = await cfg()
+    // Auto sharpness is silent now: watch the renderer's strength move from the profile's.
+    const tuned = await js(`(async () => { for (let i = 0; i < 400; i++) { const v = window.__nxSession?.renderer.currentConfig().sharpness; if (v !== undefined && v !== ${before}) return v; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
+    const toasts = await js(`document.querySelectorAll('.toast').length`)
     const saved = await js(`(async () => { for (let i = 0; i < 400; i++) { const s = await window.nexus.settings.get(); const g = s.autoSharpness.games['1000']; if (g) return g; await new Promise((r) => setTimeout(r, 150)) } return null })()`)
     const logs = await js(`window.nexus.logs.recent().then((l) => l.filter((e) => /Auto sharpness/.test(e.message)).map((e) => e.message))`)
-    fs.writeFileSync(path.join(outDir, 'autosharp.json'), JSON.stringify({ before, status, tuned, showingB, backToA, saved, logs }, null, 1))
+    fs.writeFileSync(path.join(outDir, 'autosharp.json'), JSON.stringify({ before, tuned, toasts, saved, logs }, null, 1))
     app.quit()
     return
   }
@@ -267,14 +290,21 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     if (process.env.NEXUS_LOWSTART_CONTROL !== '1') await js('window.__loopbackLowStart = true')
     await clickText('button', 'Play')
     const t0 = Date.now()
-    // Wait for the automatic reconnect: the toast, then a fresh session.
-    const toast = await js(`(async () => { for (let i = 0; i < 300; i++) { const t = [...document.querySelectorAll('.toast')].find((x) => x.textContent.includes('started at')); if (t) return t.innerText; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
-    const toastAfterS = Math.round((Date.now() - t0) / 1000)
-    await shot('lowstart-01-toast')
-    const banner = await js(`(async () => { for (let i = 0; i < 400; i++) { const b = [...document.querySelectorAll('.toast')].find((x) => x.textContent.includes('Reconnect for 1080p')); if (b) return b.innerText; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
-    const bannerAfterS = Math.round((Date.now() - t0) / 1000)
-    await shot('lowstart-02-banner')
-    await wait(500)
+    // The restart is silent: count frames-from-the-start in the log, and anything shown on screen.
+    let shown = 0
+    const firstFrames = async () => (await js(`window.nexus.logs.recent().then((l) => l.filter((e) => /First frame/.test(e.message)).length)`)) as number
+    const base = await firstFrames()
+    let restartAfterS: number | null = null
+    for (let i = 0; i < 90; i++) {
+      await wait(500)
+      shown = Math.max(shown, (await js(`document.querySelectorAll('.toast').length`)) as number)
+      if (restartAfterS === null && (await firstFrames()) >= base + 2) restartAfterS = Math.round((Date.now() - t0) / 1000)
+    }
+    await shot('lowstart-01-after')
+    const toast = shown
+    const toastAfterS = restartAfterS
+    const banner = null
+    const bannerAfterS = null
     const hist = await js(`window.nexus.session.history().then((r) => (Array.isArray(r) ? r : []).slice(0, 2).map((x) => ({ endReason: x.endReason, lowStart: x.summary.lowStart, resolution: x.summary.resolution, server: x.summary.serverResolution })))`)
     const logs = await js(`window.nexus.logs.recent().then((l) => l.filter((e) => /First frame|started at/.test(e.message)).map((e) => e.message))`)
     fs.writeFileSync(path.join(outDir, 'lowstart.json'), JSON.stringify({ toast, toastAfterS, banner, bannerAfterS, hist, logs }, null, 1))
@@ -1596,16 +1626,14 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       await wait(800)
       await clickText('button', 'Play')
       await wait(7000)
-      win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: win.getContentSize()[1] - 30 })
       await wait(300)
       await audit('stream')
-      for (const label of ['Achievements', 'Switch game', 'Audio', 'Controllers', 'Stream settings', 'Latency']) {
+      for (const label of ['Achievements', 'Switch game', 'Volume']) {
         await js(`document.querySelector('[aria-label="${label}"]')?.click()`)
         await audit(`stream-${label.toLowerCase().replace(/ /g, '-')}`)
         await js(`document.querySelector('[aria-label="${label}"]')?.click()`)
       }
-      await js(`document.querySelector('[aria-label="On-screen controller"]')?.click()`)
-      await audit('stream-vpad')
     }
     fs.writeFileSync(path.join(outDir, 'a11y.json'), JSON.stringify(report, null, 1))
     app.quit()

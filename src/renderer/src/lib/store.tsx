@@ -26,6 +26,8 @@ export interface Toast {
   tone?: 'info' | 'ok' | 'warn' | 'danger'
   /** Toasts with the same key replace each other instead of stacking. */
   key?: string
+  /** Shown during a stream too: only for direct answers to something the player just did. */
+  stream?: boolean
 }
 
 interface Store {
@@ -102,11 +104,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const toastId = useRef(0)
 
+  // While streaming, only the game is on screen: everything else waits silently (and is dropped).
+  const routeRef = useRef<Route>('home')
+  routeRef.current = route
   const toast = useCallback((t: Omit<Toast, 'id'>) => {
+    if (routeRef.current === 'stream' && !t.stream) return
     const id = ++toastId.current
     setToasts((x) => [...x.filter((y) => !t.key || y.key !== t.key).slice(-3), { ...t, id }])
     setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), t.tone === 'danger' ? 9000 : t.key ? 2500 : 5500)
   }, [])
+
+  // Entering a stream clears whatever was on screen (the connecting screen says what is opening).
+  useEffect(() => {
+    if (route === 'stream') setToasts((x) => x.filter((t) => t.stream))
+  }, [route])
 
   const dismissToast = useCallback((id: number) => setToasts((x) => x.filter((y) => y.id !== id)), [])
 

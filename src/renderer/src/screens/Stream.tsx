@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { listAudioDevices } from '../../../engine/audio/audioController'
-import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
-import type { AchievementSummary, AdaptiveDecision, KbmLayout, NetModeStatus, StreamStatsSnapshot, TitleInfo, UserFacingError } from '../../../shared/types'
+import type { AchievementSummary, KbmLayout, StreamStatsSnapshot, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
-import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
+import { Modal, Segmented, Slider, Switch } from '../components/ui'
 import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
 import { autoTransport, isDemo, nx, uiLog } from '../lib/bridge'
@@ -17,7 +15,6 @@ import { achievementView, formatRarity, rarityTier } from '../lib/achievements'
 import { useStore } from '../lib/store'
 import { artUrl, holdTrigger } from '../lib/text'
 import { ReplayBuffer, type RecorderLike } from '../lib/replayBuffer'
-import { latencyBreakdown, type LatencySample, type LatencySegment } from '../lib/latency'
 import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
 import { VirtualPad } from '../components/VirtualPad'
@@ -53,23 +50,21 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [state, setState] = useState<SessionState>('idle')
   const [detail, setDetail] = useState<string | undefined>()
   const [error, setError] = useState<UserFacingError | null>(null)
-  const [toolbar, setToolbar] = useState(true)
-  const [panel, setPanel] = useState<'audio' | 'controller' | 'quality' | 'games' | 'achievements' | 'latency' | null>(null)
-  const [pads, setPads] = useState<ConnectedPad[]>([])
+  // Only the game is on screen: the toolbar starts hidden and comes up at the bottom edge.
+  const [toolbar, setToolbar] = useState(false)
+  const [panel, setPanel] = useState<'audio' | 'games' | 'achievements' | null>(null)
   const [dialog, setDialog] = useState<{ id: string; title: string; text: string; buttons: string[] } | null>(null)
-  const [suggestion, setSuggestion] = useState<AdaptiveDecision | null>(null)
   // Routine Adaptive Engine adjustments are silent unless the overlay is in a detailed mode.
   const verboseAdaptive = useRef(false)
-  verboseAdaptive.current = settings.display.overlayLevel === 'detailed' || settings.display.overlayLevel === 'engineering'
-  const [needsReconnect, setNeedsReconnect] = useState(false)
+  verboseAdaptive.current = false
   // Low start: the console began below the requested resolution on a healthy connection (lowStart.ts).
-  const [lowStart, setLowStart] = useState<number | null>(null)
   const lowStartRef = useRef<'retried' | 'prompted' | null>(null)
   const stopReason = useRef('user')
   const onRetryRef = useRef(onRetry)
   onRetryRef.current = onRetry
   const [mic, setMic] = useState(false)
-  const [compare, setCompare] = useState(false)
+  // The on-screen controller is for touch screens; other PCs never see its button.
+  const touchScreen = navigator.maxTouchPoints > 0
   const [title, setTitle] = useState<string | null>(null)
   const [titleArt, setTitleArt] = useState<string | null>(null)
   const [titleId, setTitleId] = useState<string | null>(null)
@@ -116,21 +111,6 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     },
     [restoreBase, saveSettings, toast]
   )
-  const rememberGame = useCallback(
-    (on: boolean) => {
-      const g = gameRef.current
-      if (!g) return
-      const layoutNow = sessionRef.current?.input.kbmLayout() ?? settingsRef.current.controller.kbmLayout
-      void saveSettings((x) => {
-        const perGame = { ...x.perGame }
-        if (on) perGame[g.id] = { name: g.name, profileId: x.activeProfileId, kbmLayout: layoutNow }
-        else delete perGame[g.id]
-        return { ...x, perGame }
-      })
-      // The current profile becomes this game's; the base to return to stays whatever it was.
-    },
-    [saveSettings]
-  )
   const applyGameRef = useRef(applyGameSetup)
   applyGameRef.current = applyGameSetup
   const restoreRef = useRef(restoreBase)
@@ -138,10 +118,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   useEffect(() => () => restoreRef.current(), [])
 
   // ----- live quality badge -----
-  const [quality, setQuality] = useState<{ w: number; h: number; fps: number } | null>(null)
 
   // ----- auto sharpness: judged from the picture, learned per game (lib/sharpness.ts) -----
-  const [sharpAb, setSharpAb] = useState<'auto' | 'profile'>('auto')
   const [autoSharp, setAutoSharp] = useState<{ value: number; source: 'learned' | 'tuned' | 'measuring'; sessions?: number } | null>(null)
   const sharpOn = settings.autoSharpness.on && profile.settings.renderMode === 'enhanced' && profile.settings.sharpen !== 'none'
   const isStreaming = state === 'streaming'
@@ -185,21 +163,15 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharpOn, titleId, isStreaming])
   useEffect(() => {
-    void session?.setSharpnessOverride(autoSharp && autoSharp.source !== 'measuring' && sharpAb === 'auto' ? autoSharp.value : null)
-  }, [session, autoSharp, sharpAb])
+    void session?.setSharpnessOverride(autoSharp && autoSharp.source !== 'measuring' ? autoSharp.value : null)
+  }, [session, autoSharp])
   // ----- Game Network Mode: on while streaming, everything restored afterwards -----
-  const [netMode, setNetMode] = useState<NetModeStatus | null>(null)
   const netModeOn = settings.gameNetworkMode && state === 'streaming'
   useEffect(() => {
     if (!netModeOn) return
-    void nx().netmode.begin().then(setNetMode)
-    return () => {
-      setNetMode(null)
-      void nx().netmode.end()
-    }
+    void nx().netmode.begin()
+    return () => void nx().netmode.end()
   }, [netModeOn])
-  // ----- Latency Lab: the last five stats samples feed the breakdown -----
-  const latencySamples = useRef<LatencySample[]>([])
   // ----- on-screen controller -----
   const [vpad, setVpad] = useState(false)
   const onVirtual = useCallback((mask: number) => sessionRef.current?.input.setVirtualButtons(mask), [])
@@ -232,8 +204,6 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const [keyGuide, setKeyGuide] = useState(false)
   const [layout, setLayout] = useState(settings.controller.kbmLayout)
   const [layoutFlash, setLayoutFlash] = useState(false)
-  const [cheat, setCheat] = useState(false)
-  const cheatShown = useRef(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastProfile = useRef(profile.settings)
 
@@ -267,9 +237,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         setDetail(e.detail)
       }),
       s.on('error', setError),
-      s.on('pads', setPads),
       s.on('dialog', setDialog),
-      s.on('warning', (m) => toast({ title: m, tone: 'warn' })),
+      s.on('warning', (m) => log.warn(m)),
       s.on('title', (t) => {
         // An all-zero title ID is the Xbox Home screen: drop the game name and art (so captures and
         // the toolbar stop showing the previous game) and don't ask Xbox Live about it.
@@ -301,8 +270,6 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       }),
       s.on('kbm', setKbm),
       s.on('stats', (snap) => {
-        setQuality(snap.width ? { w: snap.width, h: snap.height ?? 0, fps: snap.fps } : null)
-        latencySamples.current = [...latencySamples.current.slice(-4), snap]
         watchLowStart(snap)
         if (settingsRef.current.companion.on && snap.width) {
           companionStart.current ??= Date.now()
@@ -325,10 +292,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         setLayoutFlash(true)
         setTimeout(() => setLayoutFlash(false), 2200)
       }),
-      s.on('decision', (d) => {
-        if (d.action === 'suggest-tier') setSuggestion(d)
-        else if (d.explanation.startsWith('No new video') || (verboseAdaptive.current && d.action !== 'keyframe')) toast({ title: `Adaptive Engine · ${d.action === 'recovered' ? 'Recovered' : d.action === 'detected' ? 'Condition detected' : 'Adjusted'}`, body: d.explanation, tone: d.action === 'recovered' ? 'ok' : 'info', key: 'adaptive' })
-      })
+      // The Adaptive Engine acts on its own; its decisions go to the log, never on screen.
+      s.on('decision', (d) => log.info(`Adaptive: ${d.action}: ${d.explanation}`))
     ]
     // What the console decides at the start, and one automatic reconnect when it starts low.
     const tier = profile.settings.resolution
@@ -354,17 +319,13 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         if (settingsRef.current.retryLowStart && takeLowStartRetry(consoleId)) {
           lowStartRef.current = 'retried'
           stopReason.current = 'low-start'
-          toast({ title: `Your console started at ${snap.height}p`, body: 'Starting a fresh stream for 1080p…', tone: 'info', key: 'lowstart' })
           setTimeout(() => onRetryRef.current(), 1200)
-        } else {
-          lowStartRef.current = 'prompted'
-          setLowStart(snap.height)
-        }
+        } else lowStartRef.current = 'prompted'
       }
     }
     // Development demo only: the capture flows read the live session.
     void isDemo().then((d) => d && ((window as unknown as { __nxSession?: StreamSession }).__nxSession = s))
-    if (settings.display.startFullscreen) void nx().app.setFullscreen(true)
+    void nx().app.setFullscreen(true)
     void s.start()
     const offPower = nx().app.onPowerEvent((e) => void s.handlePowerEvent(e))
     return () => {
@@ -396,24 +357,10 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     const s = sessionRef.current
     if (!s || lastProfile.current === profile.settings) return
     lastProfile.current = profile.settings
-    void s.applyProfile(profile.settings).then((reconnect) => setNeedsReconnect(reconnect))
+    void s.applyProfile(profile.settings)
   }, [profile.settings])
   useEffect(() => sessionRef.current?.setControllerConfig(settings.controller), [settings.controller])
   useEffect(() => sessionRef.current?.setAudioConfig(settings.audio), [settings.audio])
-  useEffect(() => session?.renderer.setCompareSplit(compare ? 0.5 : -1), [compare, session])
-
-  useEffect(() => {
-    // The quick-start card is for newcomers: the first three streams with keyboard & mouse, and never
-    // again once dismissed (F1 always shows the full key list).
-    const seen = Number(localStorage.getItem('nx.kbmCheatSeen') ?? '0')
-    if (state === 'streaming' && kbm.active && !cheatShown.current && seen < 3) {
-      cheatShown.current = true
-      localStorage.setItem('nx.kbmCheatSeen', String(seen + 1))
-      setCheat(true)
-      const t = setTimeout(() => setCheat(false), 12000)
-      return () => clearTimeout(t)
-    }
-  }, [state, kbm.active])
 
   // ----- toolbar auto-hide -----
   const poke = useCallback(() => {
@@ -421,14 +368,14 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     if (document.pointerLockElement) return
     setToolbar(true)
     if (hideTimer.current) clearTimeout(hideTimer.current)
-    hideTimer.current = setTimeout(() => setToolbar(false), settings.display.hideToolbarAfterMs)
-  }, [settings.display.hideToolbarAfterMs])
-  useEffect(() => {
-    poke()
-    return () => {
+    hideTimer.current = setTimeout(() => setToolbar(false), 2200)
+  }, [])
+  useEffect(
+    () => () => {
       if (hideTimer.current) clearTimeout(hideTimer.current)
-    }
-  }, [poke])
+    },
+    []
+  )
 
   // ----- controller menu: hold LB + RB + View to drive the toolbar with a controller -----
   const [padMenu, setPadMenu] = useState(false)
@@ -473,10 +420,15 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   }, [padMenu, panel])
 
   // Less distraction: moving the mouse only reveals the cursor; the toolbar comes up near the bottom edge.
-  const [cursorIdle, setCursorIdle] = useState(false)
+  const [cursorIdle, setCursorIdle] = useState(true)
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastPos = useRef({ x: -1, y: -1 })
   const onMove = useCallback(
     (e: React.MouseEvent) => {
+      // Chromium sends a mousemove whenever the page changes under a resting cursor: only real
+      // movement counts, or every overlay that appears would wake the cursor and the prompts.
+      if (e.clientX === lastPos.current.x && e.clientY === lastPos.current.y) return
+      lastPos.current = { x: e.clientX, y: e.clientY }
       setCursorIdle(false)
       if (idleTimer.current) clearTimeout(idleTimer.current)
       idleTimer.current = setTimeout(() => setCursorIdle(true), 1500)
@@ -524,7 +476,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     })
     await r.queue
     const file = await nx().captures.clipEnd(r.id)
-    if (file) toast({ title: 'Clip saved', body: 'Find it in Captures.', tone: 'ok' })
+    if (file) toast({ title: 'Clip saved', body: 'Find it in Captures.', tone: 'ok', stream: true })
   }, [toast])
   const stopRecordingRef = useRef(stopRecording)
   stopRecordingRef.current = stopRecording
@@ -534,7 +486,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     const sess = sessionRef.current
     const v = sess?.renderer.video.srcObject as MediaStream | null
     const a = sess?.audio.element.srcObject as MediaStream | null
-    if (!v || !v.getVideoTracks().length) return toast({ title: 'Nothing to record yet', tone: 'warn' })
+    if (!v || !v.getVideoTracks().length) return toast({ title: 'Nothing to record yet', tone: 'warn', stream: true })
     const stream = new MediaStream([...v.getVideoTracks(), ...(a?.getAudioTracks() ?? [])])
     const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
     const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
@@ -543,7 +495,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
     try {
       rec = new MediaRecorder(stream, { mimeType: mimeType || undefined, videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 160_000 })
     } catch (e) {
-      return toast({ title: 'Recording is not available', body: (e as Error).message, tone: 'danger' })
+      return toast({ title: 'Recording is not available', body: (e as Error).message, tone: 'danger', stream: true })
     }
     const id = await nx().captures.clipBegin(ext, titleRef.current)
     const state = { rec, id, queue: Promise.resolve() }
@@ -589,14 +541,14 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   const recordThat = useCallback(async () => {
     const buf = replay.current
-    if (!buf) return toast({ title: 'Record that is off', body: 'Turn it on in Settings › General to keep the last minute ready.', tone: 'info' })
+    if (!buf) return toast({ title: 'Nothing to save yet', body: 'Give it a few seconds.', tone: 'warn', stream: true })
     const got = await buf.save()
-    if (!got) return toast({ title: 'Nothing to save yet', body: 'Give it a few seconds.', tone: 'warn' })
+    if (!got) return toast({ title: 'Nothing to save yet', body: 'Give it a few seconds.', tone: 'warn', stream: true })
     const ext: 'mp4' | 'webm' = replayMime.current.startsWith('video/mp4') ? 'mp4' : 'webm'
     const id = await nx().captures.clipBegin(ext, titleRef.current)
     for (const b of got.blobs) nx().captures.clipChunk(id, new Uint8Array(await b.arrayBuffer()))
     const file = await nx().captures.clipEnd(id)
-    if (file) toast({ title: `Saved the last ${got.seconds} seconds`, body: 'Find it in Captures.', tone: 'ok' })
+    if (file) toast({ title: `Saved the last ${got.seconds} seconds`, body: 'Find it in Captures.', tone: 'ok', stream: true })
   }, [toast])
 
   const [shotPreview, setShotPreview] = useState<{ src: string; key: number } | null>(null)
@@ -613,17 +565,18 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         setShotPreview({ src: `data:image/png;base64,${b64}`, key: Date.now() })
         if (shotTimer.current) clearTimeout(shotTimer.current)
         shotTimer.current = setTimeout(() => setShotPreview(null), 3500)
-      } else toast({ title: 'Screenshot failed', body: r.error.message, tone: 'danger' })
+      } else toast({ title: 'Screenshot failed', body: r.error.message, tone: 'danger', stream: true })
     } catch (e) {
-      toast({ title: 'Screenshot failed', body: (e as Error).message, tone: 'danger' })
+      toast({ title: 'Screenshot failed', body: (e as Error).message, tone: 'danger', stream: true })
     }
   }, [toast])
 
+  // Statistics only when asked for (F2 or the toolbar), and never carried into the next stream.
+  const [overlay, setOverlay] = useState<'off' | 'minimal' | 'detailed' | 'engineering'>('off')
   const cycleOverlay = useCallback(() => {
     const order = ['off', 'minimal', 'detailed', 'engineering'] as const
-    const next = order[(order.indexOf(settings.display.overlayLevel) + 1) % order.length]
-    void saveSettings((x) => ({ ...x, display: { ...x.display, overlayLevel: next } }))
-  }, [settings.display.overlayLevel, saveSettings])
+    setOverlay((o) => order[(order.indexOf(o) + 1) % order.length])
+  }, [])
 
   const toggleFullscreen = useCallback(() => void nx().app.setFullscreen(!store.fullscreen), [store.fullscreen])
 
@@ -696,12 +649,19 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       onDoubleClick={() => mini && void toggleMini()}
       style={{ position: 'absolute', inset: 0, background: '#000', cursor: streaming && cursorIdle && !toolbar && !panel ? 'none' : 'default', overflow: 'hidden' }}
     >
-      <div ref={container} style={{ position: 'absolute', inset: 0 }} />
+      {/* Clicking the game starts keyboard & mouse play (the prompt only appears while the mouse moves). */}
+      <div
+        ref={container}
+        style={{ position: 'absolute', inset: 0 }}
+        onClick={() => {
+          if (streaming && kbm.active && !kbm.captured && !panel && !mini) sessionRef.current?.input.captureMouse()
+        }}
+      />
 
       {session && streaming && !mini && (
         <PerformanceOverlay
           session={session}
-          level={settings.display.overlayLevel}
+          level={overlay}
           position={settings.display.overlayPosition}
           scale={settings.display.overlayScale}
           opacity={settings.display.overlayOpacity}
@@ -715,7 +675,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           consoleType={store.streamTarget?.consoleType ?? 'XboxSeriesX'}
           consoleName={consoleName}
           reconnecting={state === 'reconnecting'}
-          detail={state === 'reconnecting' ? detail : `${profile.name} · ${profile.settings.resolution === '1080p-hq' ? '1080p HQ' : profile.settings.resolution}`}
+          detail={state === 'reconnecting' ? detail : undefined}
           stepIndex={stepIndex}
           on={state !== 'starting'}
           onCancel={disconnect}
@@ -762,44 +722,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </div>
       )}
 
-      {/* Banners */}
-      {streaming && !mini && lowStart !== null && !needsReconnect && (
-        <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 25, width: 'min(640px, 90%)' }}>
-          <div className="toast" style={{ alignItems: 'center' }} role="status">
-            <Icon name="monitor" size={16} style={{ color: 'var(--accent)' }} />
-            <div style={{ flex: 1 }}>
-              <strong>Your console started this stream at {lowStart}p</strong>
-              <span className="muted">Your connection is fine, so a fresh start usually gets 1080p.</span>
-            </div>
-            <button className="btn sm primary" onClick={() => { stopReason.current = 'low-start'; onRetry() }}>
-              Reconnect for 1080p
-            </button>
-            <button className="btn icon sm ghost" aria-label="Dismiss" onClick={() => setLowStart(null)}>
-              <Icon name="close" size={14} />
-            </button>
-          </div>
-        </div>
-      )}
-      {streaming && !mini && (suggestion || needsReconnect) && (
-        <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 25, width: 'min(640px, 90%)' }}>
-          <div className="toast" style={{ alignItems: 'center' }}>
-            <Icon name="sparkle" size={16} style={{ color: 'var(--accent)' }} />
-            <div style={{ flex: 1 }}>
-              <strong>{needsReconnect ? 'Reconnect to apply' : 'Adaptive Engine recommendation'}</strong>
-              <span className="muted">{needsReconnect ? 'Resolution, codec and bitrate changes take effect on a new session.' : suggestion?.explanation}</span>
-            </div>
-            <button className="btn sm primary" onClick={onRetry}>
-              Reconnect
-            </button>
-            <button className="btn icon sm ghost" aria-label="Dismiss" onClick={() => (needsReconnect ? setNeedsReconnect(false) : setSuggestion(null))}>
-              <Icon name="close" size={14} />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Keyboard & mouse capture prompt */}
-      {streaming && kbm.active && !kbm.captured && !panel && !dialog && !vpad && !mini && (
+      {streaming && kbm.active && !kbm.captured && !cursorIdle && !toolbar && !panel && !dialog && !vpad && !mini && (
         <button
           className={`kbm-prompt ${promptCompact ? 'compact' : ''}`}
           onClick={() => sessionRef.current?.input.captureMouse()}
@@ -812,7 +736,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         </button>
       )}
       {keyGuide && <KeyGuide controller={settings.controller} onClose={() => setKeyGuide(false)} />}
-      {streaming && kbm.active && (kbm.captured || layoutFlash) && (
+      {streaming && kbm.active && layoutFlash && (
         <div className="kbm-chip" role="status">
           {KBM_LAYOUTS.find((l) => l.id === layout)?.name}
           {settings.controller.layoutSwitchKey && (
@@ -822,40 +746,6 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
           )}
         </div>
       )}
-      {streaming && cheat && !keyGuide && !mini && (
-        <div
-          className="cheatsheet"
-          role="dialog"
-          aria-label="Keyboard and mouse quick start"
-          onClick={() => {
-            setCheat(false)
-            localStorage.setItem('nx.kbmCheatSeen', '3')
-          }}
-        >
-          <div className="row between" style={{ marginBottom: 8 }}>
-            <strong>Playing with keyboard & mouse</strong>
-            <span className="faint" style={{ fontSize: 12 }}>click to close</span>
-          </div>
-          {[
-            ['Move', 'W A S D'],
-            ['Look and aim', 'Mouse'],
-            ['Fire / Aim', 'Left / Right click'],
-            ['Jump', 'Space'],
-            ['Sprint', 'Shift'],
-            ['Interact / Reload', 'E or R'],
-            ['Enter vehicle', 'F'],
-            ['Driving layout', keyLabel(settings.controller.layoutSwitchKey || 'CapsLock')],
-            ['All keys', 'F1'],
-            ['Free the mouse', 'Esc']
-          ].map(([a, k]) => (
-            <div key={a} className="line">
-              <span>{a}</span>
-              <b>{k}</b>
-            </div>
-          ))}
-        </div>
-      )}
-
       {mini && !error && (
         <div className="mini-chrome">
           <div className="mini-drag" title="Drag to move · double-click to go back" />
@@ -911,28 +801,15 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             </span>
           </span>
           {since !== null && <ToolbarClock since={since} />}
-          {quality && <QualityBadge q={quality} />}
-          <TB icon={store.fullscreen ? 'exitFullscreen' : 'fullscreen'} label={store.fullscreen ? 'Exit fullscreen' : 'Fullscreen'} shortcut="F11" onClick={toggleFullscreen} />
-          <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Audio" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
-          {settings.experimental.microphone && <TB icon={mic ? 'mic' : 'micOff'} label={mic ? 'Microphone on (experimental)' : 'Microphone off (experimental)'} active={mic} onClick={() => void toggleMic()} />}
           {titleId && <TB icon="trophy" label="Achievements" active={panel === 'achievements'} onClick={() => setPanel(panel === 'achievements' ? null : 'achievements')} />}
-          <TB icon="dpad" label="On-screen controller" active={vpad} onClick={() => setVpad((v) => !v)} />
           <TB icon="grid" label="Switch game" active={panel === 'games'} onClick={() => setPanel(panel === 'games' ? null : 'games')} />
-          <TB icon="gamepad" label="Controllers" active={panel === 'controller'} onClick={() => setPanel(panel === 'controller' ? null : 'controller')} />
-          <TB icon="sliders" label="Stream settings" active={panel === 'quality'} onClick={() => setPanel(panel === 'quality' ? null : 'quality')} />
-          <TB icon="pulse" label="Latency" active={panel === 'latency'} onClick={() => setPanel(panel === 'latency' ? null : 'latency')} />
-          <TB icon="chart" label={`Statistics: ${settings.display.overlayLevel}`} shortcut="F2" active={settings.display.overlayLevel !== 'off'} onClick={cycleOverlay} />
-          <TB icon="pip" label="Mini player" shortcut="F3" onClick={() => void toggleMini()} />
+          <TB icon={settings.audio.muted ? 'mute' : 'volume'} label="Volume" shortcut="F9" active={panel === 'audio'} onClick={() => setPanel(panel === 'audio' ? null : 'audio')} />
+          {settings.experimental.microphone && <TB icon={mic ? 'mic' : 'micOff'} label={mic ? 'Microphone on' : 'Microphone off'} active={mic} onClick={() => void toggleMic()} />}
+          {touchScreen && <TB icon="dpad" label="On-screen controller" active={vpad} onClick={() => setVpad((v) => !v)} />}
           <TB icon="camera" label="Screenshot" shortcut="F8" onClick={() => void screenshot()} />
-          <button className="btn sm ghost" style={{ height: 36, color: recordingSince ? '#fff' : undefined }} title="Record a clip (F7)" onClick={() => void toggleRecording()}>
-            {recordingSince ? <span className="rec-dot" /> : <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid currentColor', display: 'inline-block' }} />}
-            {recordingSince ? new Date(Date.now() - recordingSince).toISOString().slice(14, 19) : 'Record'}
-          </button>
-          {replayReady > 0 && (
-            <button className="btn sm ghost" style={{ height: 36 }} title="Record that: save the last moments (F6)" onClick={() => void recordThat()}>
-              <Icon name="clock" size={15} /> Save {replayReady} s
-            </button>
-          )}
+          <TB icon="clock" label={replayReady > 0 ? `Save the last ${replayReady} seconds` : 'Save the last moments'} shortcut="F6" onClick={() => void recordThat()} />
+          <TB icon="chart" label="Statistics" shortcut="F2" active={overlay !== 'off'} onClick={cycleOverlay} />
+          <TB icon="pip" label="Mini player" shortcut="F3" onClick={() => void toggleMini()} />
           <div style={{ width: 1, height: 22, background: 'rgba(255,255,255,0.1)', margin: '0 4px' }} />
           <button className="btn sm danger" onClick={disconnect} title="Disconnect (Ctrl+Alt+Q)" style={{ height: 36 }}>
             <Icon name="disconnect" size={16} /> Disconnect
@@ -970,19 +847,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       {panel && !connecting && (
         <div style={{ position: 'absolute', bottom: 84, left: '50%', transform: 'translateX(-50%)', zIndex: 31, width: 380 }} className="card" onMouseEnter={() => hideTimer.current && clearTimeout(hideTimer.current)}>
           {panel === 'audio' && <AudioPanel />}
-          {panel === 'controller' && <ControllerPanel pads={pads} onTest={(slot) => session?.input.testRumble(slot)} />}
-          {panel === 'quality' && (
-            <QualityPanel
-              compare={compare}
-              setCompare={setCompare}
-              game={titleId && title ? { id: titleId, name: title } : null}
-              onRemember={rememberGame}
-              netMode={netMode}
-              sharp={{ auto: autoSharp, ab: sharpAb, setAb: setSharpAb }}
-            />
-          )}
           {panel === 'achievements' && titleId && <AchievementsPanel titleId={titleId} title={title} />}
-          {panel === 'latency' && <LatencyPanel samples={latencySamples} refreshHz={store.hardware?.displays.find((d) => d.primary)?.refreshHz ?? 60} />}
           {panel === 'games' && <GamesPanel consoleId={consoleId} current={title} onLaunched={() => setPanel(null)} />}
         </div>
       )}
@@ -1071,53 +936,8 @@ function AchievementsPanel({ titleId, title }: { titleId: string; title: string 
   )
 }
 
-const LATENCY_COLORS: Record<LatencySegment['key'], string> = { network: '#4f97d4', console: '#30b46a', buffer: '#a882ff', decode: '#d08a1a', display: '#e8618c' }
 
 /** Latency Lab: the total delay from input to picture and where it goes, updated every second. */
-function LatencyPanel({ samples, refreshHz }: { samples: React.MutableRefObject<LatencySample[]>; refreshHz: number }) {
-  const [b, setB] = useState(() => latencyBreakdown(samples.current, refreshHz))
-  useEffect(() => {
-    const t = setInterval(() => setB(latencyBreakdown(samples.current, refreshHz)), 1000)
-    return () => clearInterval(t)
-  }, [samples, refreshHz])
-  if (!b) return <div className="skeleton" style={{ height: 160 }} />
-  return (
-    <div className="col latency">
-      <div className="row between" style={{ alignItems: 'baseline' }}>
-        <h3>Latency</h3>
-        <span className="lat-total">
-          ≈ {Math.round(b.total)}
-          <small> ms</small>
-        </span>
-      </div>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-        {b.verdict}
-      </p>
-      <div className="lat-bar" role="img" aria-label={`About ${Math.round(b.total)} milliseconds from input to picture`}>
-        {b.segments.map((s) => (
-          <i key={s.key} title={`${s.label}: ${s.ms.toFixed(1)} ms${s.estimate ? ' (estimate)' : ''}`} className={s.estimate ? 'est' : ''} style={{ flexGrow: Math.max(0.5, s.ms), background: LATENCY_COLORS[s.key] }} />
-        ))}
-      </div>
-      <ul className="lat-list">
-        {b.segments.map((s) => (
-          <li key={s.key}>
-            <span className={`sw ${s.estimate ? 'est' : ''}`} style={{ background: LATENCY_COLORS[s.key] }} />
-            <span className="name">
-              {s.label}
-              {s.estimate && <em> estimate</em>}
-            </span>
-            <b>{s.ms < 10 ? s.ms.toFixed(1) : Math.round(s.ms)} ms</b>
-          </li>
-        ))}
-      </ul>
-      <span className="faint" style={{ fontSize: 11.5 }}>
-        Measured live on this PC every second; the console's encoding time is a typical value because the console doesn't report it.
-      </span>
-    </div>
-  )
-}
-
-/** Recent games, opened on the console being streamed without leaving the stream. */
 function GamesPanel({ consoleId, current, onLaunched }: { consoleId: string; current: string | null; onLaunched: () => void }) {
   const { toast } = useStore()
   const recent = useRecentTitles()
@@ -1129,9 +949,9 @@ function GamesPanel({ consoleId, current, onLaunched }: { consoleId: string; cur
     const r = await nx().consoles.launch(consoleId, g.productId)
     setBusy(null)
     if (r.ok) {
-      toast({ title: `Opening ${g.name}`, tone: 'ok' })
+      toast({ title: `Opening ${g.name}`, tone: 'ok', stream: true })
       onLaunched()
-    } else toast({ title: `Couldn't open ${g.name}`, body: 'Turn on Remote features on your Xbox (Settings › Devices & connections › Remote features).', tone: 'danger' })
+    } else toast({ title: `Couldn't open ${g.name}`, body: 'Turn on Remote features on your Xbox (Settings › Devices & connections › Remote features).', tone: 'danger', stream: true })
   }
   return (
     <div className="col">
@@ -1152,26 +972,19 @@ function GamesPanel({ consoleId, current, onLaunched }: { consoleId: string; cur
   )
 }
 
+/** Volume: the level, mute and night mode. Sound follows the Windows output device. */
 function AudioPanel() {
   const { settings, saveSettings } = useStore()
-  const [outputs, setOutputs] = useState<MediaDeviceInfo[]>([])
-  useEffect(() => {
-    void listAudioDevices().then((d) => setOutputs(d.outputs))
-  }, [])
   const a = settings.audio
   return (
     <div className="col">
       <div className="row between">
-        <h3>Audio</h3>
-        <Switch label="Mute" checked={!a.muted} onChange={(v) => void saveSettings((x) => ({ ...x, audio: { ...x.audio, muted: !v } }))} />
+        <h3>Volume</h3>
+        <button className="btn sm ghost" onClick={() => void saveSettings((x) => ({ ...x, audio: { ...x.audio, muted: !x.audio.muted } }))}>
+          <Icon name={a.muted ? 'mute' : 'volume'} size={15} /> {a.muted ? 'Unmute' : 'Mute'}
+        </button>
       </div>
-      <Slider label="Volume" value={a.volume} min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => void saveSettings((x) => ({ ...x, audio: { ...x.audio, volume: v } }))} />
-      <Select
-        label="Output device"
-        value={a.outputDeviceId}
-        options={[{ value: '', label: 'System default' }, ...outputs.filter((o) => o.deviceId !== 'default').map((o) => ({ value: o.deviceId, label: o.label || 'Audio device' }))]}
-        onChange={(v) => void saveSettings((x) => ({ ...x, audio: { ...x.audio, outputDeviceId: v } }))}
-      />
+      <Slider label="Volume" value={a.muted ? 0 : a.volume} min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => void saveSettings((x) => ({ ...x, audio: { ...x.audio, volume: v, muted: false } }))} />
       <div className="row between">
         <span>
           Night mode
@@ -1185,168 +998,12 @@ function AudioPanel() {
   )
 }
 
-function ControllerPanel({ pads, onTest }: { pads: ConnectedPad[]; onTest: (slot: number) => void }) {
-  const { settings, saveSettings } = useStore()
-  return (
-    <div className="col">
-      <h3>Controllers</h3>
-      {pads.length === 0 ? (
-        <Callout tone="neutral">No controller detected yet. Press any button on a connected controller.</Callout>
-      ) : (
-        pads.map((p) => (
-          <div key={p.slot} className="row between">
-            <span>
-              <span className="badge" style={{ marginRight: 8 }}>
-                P{p.slot + 1}
-              </span>
-              {p.name}
-            </span>
-            {p.vibration && (
-              <button className="btn sm ghost" onClick={() => onTest(p.slot)}>
-                Test rumble
-              </button>
-            )}
-          </div>
-        ))
-      )}
-      <div className="row between">
-        <span>Keyboard & mouse</span>
-        <Segmented
-          label="Keyboard and mouse mode"
-          value={settings.controller.kbmMode}
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'auto', label: 'Auto' },
-            { value: 'on', label: 'On' }
-          ]}
-          onChange={(v) => void saveSettings((x) => ({ ...x, controller: { ...x.controller, kbmMode: v } }))}
-        />
-      </div>
-      <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>
-        Hold View + Menu for {(settings.controller.guideChordMs / 1000).toFixed(1)} s to press the Xbox button. Hold LB + RB + View to open this menu with a controller. Keyboard & mouse: click the stream to capture the mouse, Esc releases it, F1 shows the keys. Auto turns it on whenever no controller is connected.
-      </span>
-    </div>
-  )
-}
-
-type SharpState = { auto: { value: number; source: 'learned' | 'tuned' | 'measuring'; sessions?: number } | null; ab: 'auto' | 'profile'; setAb: (v: 'auto' | 'profile') => void }
-
-function QualityPanel({ compare, setCompare, game, onRemember, netMode, sharp }: { compare: boolean; setCompare: (v: boolean) => void; game: { id: string; name: string } | null; onRemember: (on: boolean) => void; netMode: NetModeStatus | null; sharp: SharpState }) {
-  const { settings, saveSettings, profile } = useStore()
-  const remembered = !!game && !!settings.perGame[game.id]
-  const pct = (v: number) => `${Math.round(v * 100)}%`
-  const enhanced = profile.settings.renderMode === 'enhanced' && profile.settings.sharpen !== 'none'
-  const a = sharp.auto
-  const sharpStatus = !settings.autoSharpness.on
-    ? `Off · the profile's ${pct(profile.settings.sharpness)} is used`
-    : !enhanced
-      ? 'Needs a profile with GPU enhancement and a sharpener'
-      : !a
-        ? 'Starts when a game is in front'
-        : a.source === 'measuring'
-          ? "Measuring this game's picture…"
-          : a.source === 'tuned'
-            ? `${pct(a.value)} for ${game?.name ?? 'this game'}, judged from its picture`
-            : `${pct(a.value)} for ${game?.name ?? 'this game'}, learned over ${a.sessions ?? 1} session${(a.sessions ?? 1) === 1 ? '' : 's'}`
-  return (
-    <div className="col">
-      <h3>Stream settings</h3>
-      <Select
-        label="Profile"
-        value={profile.id}
-        options={allProfiles(settings.customProfiles).map((p) => ({ value: p.id, label: p.name }))}
-        onChange={(v) =>
-          void saveSettings((x) => ({
-            ...x,
-            activeProfileId: v,
-            // Changing the profile while a remembered game is in front updates that game's setup.
-            perGame: game && x.perGame[game.id] ? { ...x.perGame, [game.id]: { ...x.perGame[game.id], profileId: v } } : x.perGame
-          }))
-        }
-      />
-      <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>{profile.description}</span>
-      <div className="row between">
-        <span>
-          Game network mode
-          <span className="faint" style={{ display: 'block', fontSize: 12 }}>
-            {!settings.gameNetworkMode
-              ? 'Off'
-              : !netMode
-                ? 'Starts with the stream'
-                : [netMode.wifi === 'optimized' ? 'Wi-Fi in streaming mode' : netMode.wifi === 'not-wifi' ? 'Wired (no Wi-Fi changes needed)' : null, netMode.power === 'best' ? 'Best performance power' : netMode.power === 'already' ? 'Power already at best' : null, netMode.priority ? 'high priority' : null]
-                    .filter(Boolean)
-                    .join(' · ') || 'Nothing to change on this PC'}
-          </span>
-        </span>
-        <Switch label="Game network mode" checked={settings.gameNetworkMode} onChange={(v) => void saveSettings((x) => ({ ...x, gameNetworkMode: v }))} />
-      </div>
-      {game && (
-        <div className="row between">
-          <span>
-            Remember for {game.name}
-            <span className="faint" style={{ display: 'block', fontSize: 12 }}>
-              Uses this profile and keyboard layout whenever you play it
-            </span>
-          </span>
-          <Switch label={`Remember for ${game.name}`} checked={remembered} onChange={onRemember} />
-        </div>
-      )}
-      <div className="row between">
-        <span>
-          Auto sharpness
-          <span className="faint" style={{ display: 'block', fontSize: 12 }}>
-            {sharpStatus}
-          </span>
-        </span>
-        <Switch label="Auto sharpness" checked={settings.autoSharpness.on} onChange={(v) => void saveSettings((x) => ({ ...x, autoSharpness: { ...x.autoSharpness, on: v } }))} />
-      </div>
-      {settings.autoSharpness.on && enhanced && a && a.source !== 'measuring' && (
-        <div className="col" style={{ gap: 6 }}>
-          <Segmented
-            label="Compare sharpness"
-            value={sharp.ab}
-            options={[
-              { value: 'auto', label: `A · Auto ${pct(a.value)}` },
-              { value: 'profile', label: `B · Profile ${pct(profile.settings.sharpness)}` }
-            ]}
-            onChange={sharp.setAb}
-          />
-          <span className="faint" style={{ fontSize: 12 }}>
-            Flip between A and B to compare. {sharp.ab === 'profile' ? 'Showing your profile’s strength.' : 'Showing the auto strength.'}
-          </span>
-        </div>
-      )}
-      <div className="row between">
-        <span>Before / after split</span>
-        <Switch label="Before and after comparison" checked={compare} disabled={profile.settings.renderMode !== 'enhanced'} onChange={setCompare} />
-      </div>
-      {profile.settings.renderMode !== 'enhanced' && <span className="faint" style={{ fontSize: 'var(--fs-12)' }}>Comparison needs a profile with GPU enhancement.</span>}
-    </div>
-  )
-}
-
 const HERO_FOR: Record<string, 'hero-series-x' | 'hero-series-s' | null> = { tower: 'hero-series-x', compact: 'hero-series-s', classic: null }
 
-/** Full-bleed connecting screen: the console photo behind segmented progress. */
-/** Stream toolbar button. Defined at module level so React keeps the same DOM node across renders (and focus with it). */
 /** Title IDs the console reports for its Home screen (no game in front). */
 export const isHomeTitle = (id: string | undefined): boolean => !!id && /^(0x)?0+$/i.test(id)
 
-/** Live picture quality in the toolbar: the received resolution and frame rate, explained when below 1080p. */
-function QualityBadge({ q }: { q: { w: number; h: number; fps: number } }) {
-  const full = q.h >= 1000
-  const label = full ? '1080p' : `${q.h}p`
-  const tip = full
-    ? `Receiving ${q.w}×${q.h} at ${Math.round(q.fps)} fps, the best Remote Play sends.`
-    : `Receiving ${q.w}×${q.h}. The console chooses the resolution from its own bandwidth estimate: a wired connection or the 1080p HQ profile usually brings 1080p back.`
-  return (
-    <span key={label} className={`q-badge ${full ? 'full' : 'reduced'}`} title={tip} aria-label={tip}>
-      {label}
-      <span>{Math.round(q.fps)}</span>
-    </span>
-  )
-}
-
+/** Stream toolbar button. Defined at module level so React keeps the same DOM node across renders (and focus with it). */
 function TB({ icon, label, onClick, active, shortcut }: { icon: IconName; label: string; onClick: () => void; active?: boolean; shortcut?: string }) {
   return (
     <button className="btn icon ghost" aria-label={label} title={shortcut ? `${label} (${shortcut})` : label} onClick={onClick} style={{ color: active ? 'var(--accent)' : 'var(--text-1)' }} aria-pressed={active}>

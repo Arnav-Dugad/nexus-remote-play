@@ -219,11 +219,14 @@ export function App() {
 
   return (
     <div className={`app route-${route} ${fullscreen ? 'fullscreen' : ''}`}>
+      {/* While streaming the bar is empty (only Windows' own window buttons when not full screen). */}
       <header className="topbar">
-        <div className="brand">
-          <NexusMark size={24} />
-          <span className="brand-name">{APP_NAME}</span>
-        </div>
+        {route !== 'stream' && (
+          <div className="brand">
+            <NexusMark size={24} />
+            <span className="brand-name">{APP_NAME}</span>
+          </div>
+        )}
         {!immersive && (
           <nav aria-label="Main" ref={navRef}>
             <span className="tab-pill" style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} aria-hidden />
@@ -235,7 +238,7 @@ export function App() {
           </nav>
         )}
         <div className="right">
-          <BatteryIndicator />
+          {route !== 'stream' && <BatteryIndicator />}
           {!immersive && (
             <button className="btn sm ghost" onClick={() => setPaletteOpen(true)} title="Search actions (Ctrl+K)">
               <Icon name="search" size={15} /> <span className="kbd hide-narrow">Ctrl K</span>
@@ -246,7 +249,7 @@ export function App() {
               <Icon name="refresh" size={14} /> Restart to update
             </button>
           )}
-          {update.state === 'available' && (
+          {update.state === 'available' && route !== 'stream' && (
             <button className="btn sm secondary" onClick={() => navigate('settings', { section: 'updates' })}>
               <Icon name="download" size={14} /> Update {update.version}
             </button>
