@@ -3,7 +3,7 @@ import { listAudioDevices } from '../../../engine/audio/audioController'
 import type { ConnectedPad } from '../../../engine/input/inputManager'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import { allProfiles } from '../../../shared/profiles'
-import type { AchievementSummary, AdaptiveDecision, KbmLayout, NetModeStatus, TitleInfo, UserFacingError } from '../../../shared/types'
+import type { AchievementSummary, AdaptiveDecision, KbmLayout, NetModeStatus, StreamStatsSnapshot, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
@@ -22,6 +22,7 @@ import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
 import { VirtualPad } from '../components/VirtualPad'
 import { openReportProblem } from '../components/ReportProblem'
+import { clearLowStartRetry, lowStartVerdict, takeLowStartRetry, targetHeight, type LowStartSample } from '../lib/lowStart'
 
 const STEPS: { state: SessionState; label: string }[] = [
   { state: 'starting', label: 'Contacting Xbox Live' },
@@ -60,6 +61,12 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   const verboseAdaptive = useRef(false)
   verboseAdaptive.current = settings.display.overlayLevel === 'detailed' || settings.display.overlayLevel === 'engineering'
   const [needsReconnect, setNeedsReconnect] = useState(false)
+  // Low start: the console began below the requested resolution on a healthy connection (lowStart.ts).
+  const [lowStart, setLowStart] = useState<number | null>(null)
+  const lowStartRef = useRef<'retried' | 'prompted' | null>(null)
+  const stopReason = useRef('user')
+  const onRetryRef = useRef(onRetry)
+  onRetryRef.current = onRetry
   const [mic, setMic] = useState(false)
   const [compare, setCompare] = useState(false)
   const [title, setTitle] = useState<string | null>(null)
@@ -242,6 +249,7 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       s.on('stats', (snap) => {
         setQuality(snap.width ? { w: snap.width, h: snap.height ?? 0, fps: snap.fps } : null)
         latencySamples.current = [...latencySamples.current.slice(-4), snap]
+        watchLowStart(snap)
       }),
       s.on('kbmLayout', (l) => {
         const g = gameRef.current
@@ -256,6 +264,38 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         else if (d.explanation.startsWith('No new video') || (verboseAdaptive.current && d.action !== 'keyframe')) toast({ title: `Adaptive Engine · ${d.action === 'recovered' ? 'Recovered' : d.action === 'detected' ? 'Condition detected' : 'Adjusted'}`, body: d.explanation, tone: d.action === 'recovered' ? 'ok' : 'info', key: 'adaptive' })
       })
     ]
+    // What the console decides at the start, and one automatic reconnect when it starts low.
+    const tier = profile.settings.resolution
+    const low = { samples: [] as LowStartSample[], first: 0, done: false }
+    const dims = () => {
+      const d = s.serverVideoDims()
+      return d.width ? `${d.width}x${d.height}` : 'no size yet'
+    }
+    function watchLowStart(snap: StreamStatsSnapshot) {
+      if (low.done || !snap.height) return
+      if (!low.first) {
+        low.first = snap.t
+        log.info(`First frame ${snap.width}x${snap.height} at ${Math.round(snap.fps)} fps (asked for ${tier}; console reports ${dims()}; ${snap.candidateType}, ${snap.rttMs ?? '?'} ms)`)
+      }
+      low.samples.push({ t: snap.t, height: snap.height, rttMs: snap.rttMs, lossPct: snap.packetLossPct })
+      const v = lowStartVerdict(tier, s.serverVideoDims().height, low.first, low.samples)
+      if (v === 'ok') {
+        low.done = true
+        if (snap.height >= targetHeight(tier, s.serverVideoDims().height) * 0.95) clearLowStartRetry(consoleId)
+      } else if (v === 'low') {
+        low.done = true
+        log.info(`Console started at ${snap.width}x${snap.height} on a healthy connection (asked for ${tier}; console reports ${dims()}; ${snap.rttMs ?? '?'} ms, ${snap.packetLossPct}% loss)`)
+        if (settingsRef.current.retryLowStart && takeLowStartRetry(consoleId)) {
+          lowStartRef.current = 'retried'
+          stopReason.current = 'low-start'
+          toast({ title: `Your console started at ${snap.height}p`, body: 'Starting a fresh stream for 1080p…', tone: 'info', key: 'lowstart' })
+          setTimeout(() => onRetryRef.current(), 1200)
+        } else {
+          lowStartRef.current = 'prompted'
+          setLowStart(snap.height)
+        }
+      }
+    }
     if (settings.display.startFullscreen) void nx().app.setFullscreen(true)
     void s.start()
     const offPower = nx().app.onPowerEvent((e) => void s.handlePowerEvent(e))
@@ -264,10 +304,11 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       offPower()
       void (async () => {
         await stopRecordingRef.current?.()
-        if (s.state !== 'ended' && s.state !== 'failed') await s.stop('user')
+        if (s.state !== 'ended' && s.state !== 'failed') await s.stop(stopReason.current)
         if (s.hasData()) {
           const rec = s.buildRecord()
           if (titleRef.current) rec.summary.title = titleRef.current
+          if (lowStartRef.current) rec.summary.lowStart = lowStartRef.current
           await nx().session.record(rec)
           store.setLastSession(rec)
           void refreshHistory()
@@ -653,6 +694,23 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       )}
 
       {/* Banners */}
+      {streaming && !mini && lowStart !== null && !needsReconnect && (
+        <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 25, width: 'min(640px, 90%)' }}>
+          <div className="toast" style={{ alignItems: 'center' }} role="status">
+            <Icon name="monitor" size={16} style={{ color: 'var(--accent)' }} />
+            <div style={{ flex: 1 }}>
+              <strong>Your console started this stream at {lowStart}p</strong>
+              <span className="muted">Your connection is fine, so a fresh start usually gets 1080p.</span>
+            </div>
+            <button className="btn sm primary" onClick={() => { stopReason.current = 'low-start'; onRetry() }}>
+              Reconnect for 1080p
+            </button>
+            <button className="btn icon sm ghost" aria-label="Dismiss" onClick={() => setLowStart(null)}>
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        </div>
+      )}
       {streaming && !mini && (suggestion || needsReconnect) && (
         <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 25, width: 'min(640px, 90%)' }}>
           <div className="toast" style={{ alignItems: 'center' }}>

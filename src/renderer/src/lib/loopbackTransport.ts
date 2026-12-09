@@ -78,6 +78,15 @@ export function createLoopbackTransport(): SignalingTransport {
           // Like a console: read the controller reports, kept for development checks.
           dc.binaryType = 'arraybuffer'
           const seen: number[] = ((window as unknown as { __loopbackButtons: number[] }).__loopbackButtons = [])
+          // Like a console: report the size it renders at (server metadata, type 16). The scene is
+          // 720p; __loopbackLowStart makes it claim 1080p, i.e. a console that started a stream low.
+          dc.onopen = () => {
+            const meta = new DataView(new ArrayBuffer(10))
+            meta.setUint8(0, 16)
+            meta.setUint32(2, (window as unknown as { __loopbackLowStart?: boolean }).__loopbackLowStart ? 1080 : 720, true)
+            meta.setUint32(6, (window as unknown as { __loopbackLowStart?: boolean }).__loopbackLowStart ? 1920 : 1280, true)
+            if (dc.readyState === 'open') dc.send(meta.buffer)
+          }
           dc.onmessage = (m) => {
             try {
               const r = decodeInputReport(m.data as ArrayBuffer)

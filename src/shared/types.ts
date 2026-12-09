@@ -172,6 +172,8 @@ export interface Settings {
   /** Profile to use automatically per network: 'ethernet' or 'wifi:<sha-256 of the network name, 16 hex>'. */
   networkProfiles: Record<string, string>
   autoReconnect: boolean
+  /** Reconnect once when the console starts a stream at 720p on a healthy connection. */
+  retryLowStart: boolean
   maxReconnectAttempts: number
   autoCheckUpdates: boolean
   telemetryOptIn: boolean
@@ -510,6 +512,8 @@ export interface SessionRecord {
     serverResolution?: string
     /** Game being played, when the console reported it. */
     title?: string
+    /** The console started below the requested resolution on a healthy link: reconnected automatically, or offered a button. */
+    lowStart?: 'retried' | 'prompted'
     /** H.264 negotiation details for diagnosing resolution caps. */
     negotiation?: { offeredLevels: string[]; answerFmtp: string; levelOverride: boolean }
   }

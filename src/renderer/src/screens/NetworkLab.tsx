@@ -40,7 +40,12 @@ export function diagnose(probe: NetworkProbeResult | null, rec: SessionRecord | 
       f.push({
         tone: 'info',
         title: `Console sent ${mostH}p although ${s.requestedTier} was requested`,
-        detail: `Observed: ${seen || s.resolution}${s.serverResolution ? `; console reported ${s.serverResolution}` : ''}. The Xbox encoder picks the resolution from its own bandwidth estimate and can lower it at any time. On Wi-Fi it often starts lower; try the 1080p HQ tier or Ethernet, and compare in the next session.`
+        detail:
+          s.lowStart === 'retried'
+            ? `Observed: ${seen || s.resolution}${s.serverResolution ? `; console reported ${s.serverResolution}` : ''}. The connection was healthy, so the app started a fresh stream to get full resolution (Settings › General › Fix low-resolution starts).`
+            : s.lowStart === 'prompted'
+              ? `Observed: ${seen || s.resolution}${s.serverResolution ? `; console reported ${s.serverResolution}` : ''}. The connection was healthy but the console started low again soon after a fresh start; the stream offered a Reconnect button.`
+              : `Observed: ${seen || s.resolution}${s.serverResolution ? `; console reported ${s.serverResolution}` : ''}. The Xbox encoder picks the resolution from its own bandwidth estimate and can lower it at any time. On Wi-Fi it often starts lower; try the 1080p HQ tier or Ethernet, and compare in the next session.`
       })
     }
     if (s.candidateType === 'relay') f.push({ tone: 'info', title: 'Relayed connection', detail: 'This session went through a TURN relay. Compare its RTT with direct sessions below to see if the relay helps.' })

@@ -143,6 +143,30 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'lowstart') {
+    // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1. The loopback console claims 1080p but sends 720p: the
+    // app should reconnect once by itself, then offer a button when the next start is low too.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}', activeProfileId: 'balanced' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    // NEXUS_LOWSTART_CONTROL=1: an honest 720p console; nothing should happen.
+    if (process.env.NEXUS_LOWSTART_CONTROL !== '1') await js('window.__loopbackLowStart = true')
+    await clickText('button', 'Play')
+    const t0 = Date.now()
+    // Wait for the automatic reconnect: the toast, then a fresh session.
+    const toast = await js(`(async () => { for (let i = 0; i < 300; i++) { const t = [...document.querySelectorAll('.toast')].find((x) => x.textContent.includes('started at')); if (t) return t.innerText; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
+    const toastAfterS = Math.round((Date.now() - t0) / 1000)
+    await shot('lowstart-01-toast')
+    const banner = await js(`(async () => { for (let i = 0; i < 400; i++) { const b = [...document.querySelectorAll('.toast')].find((x) => x.textContent.includes('Reconnect for 1080p')); if (b) return b.innerText; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
+    const bannerAfterS = Math.round((Date.now() - t0) / 1000)
+    await shot('lowstart-02-banner')
+    await wait(500)
+    const hist = await js(`window.nexus.session.history().then((r) => (Array.isArray(r) ? r : []).slice(0, 2).map((x) => ({ endReason: x.endReason, lowStart: x.summary.lowStart, resolution: x.summary.resolution, server: x.summary.serverResolution })))`)
+    const logs = await js(`window.nexus.logs.recent().then((l) => l.filter((e) => /First frame|started at/.test(e.message)).map((e) => e.message))`)
+    fs.writeFileSync(path.join(outDir, 'lowstart.json'), JSON.stringify({ toast, toastAfterS, banner, bannerAfterS, hist, logs }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'streamui') {
     // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1: a loopback "console" streams a test scene.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', display: { ...s.display, overlayLevel: 'detailed' } }))`)

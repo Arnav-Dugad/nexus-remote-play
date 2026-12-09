@@ -42,6 +42,7 @@ Run with `npm test` (Vitest). Last run: **145 tests, 6 files, all passing** (202
 | `guides` | A locked achievement opens to Watch a guide / Read tips (aria-expanded), and both open searches for that game and achievement |
 | `h2h` | Head to head (demo): Gamerscores, games-led tally, closest race and catch-up facts, and a fact opens its game page |
 | `messages` | Messages (demo inbox): Home unread badge, 5 conversations (friend, group, Xbox with https link, sent by you, attachment-only), Unread filter, the link is opened (recorded), Compare games shows that friend's head to head |
+| `lowstart` | Needs `NEXUS_DEMO_STREAM=1`. The loopback console claims 1080p but sends 720p: a toast and an automatic fresh start after ~15 s, then a **Reconnect for 1080p** banner on the second low start; logs show the first frame and the console's reported size. With `NEXUS_LOWSTART_CONTROL=1` (an honest 720p console) nothing may appear for 70 s |
 | `realmessages` | Read-only, real account: inbox rows, unread, Xbox messages, resolved gamertags and broken pictures as counts only (no names or text recorded) |
 | `firstrun` | A brand-new user: every setup step can be reached (Continue/Skip) through to starting the first session, and What's new is not shown |
 | `background` | Loopback console with "Keep running in the background" on: closing hides the window (not destroyed), a second launch shows it, closing mid-stream returns to Home (stream ended); with the setting off the final close quits the app |

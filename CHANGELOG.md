@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.67.0 (2026-12-09)
+
+- **Fix for 720p starts**: sometimes the Xbox starts a stream at 720p and stays there, even on a fast connection where the next stream gets 1080p (seen in your diagnostics: same profile, same network, the console reporting 1080p, the whole session at 720p). The app now notices within about 15 seconds and, when your connection is healthy, starts a fresh stream once by itself. If it happens again soon after, you get a **Reconnect for 1080p** button instead. It never fights a struggling network. Turn it off in Settings › General › Fix low-resolution starts.
+- The log now notes what the console decided at the start of each stream (first frame size, the size the console reports, connection type and latency), and Network Lab explains sessions that were restarted for resolution.
+
 ## 0.66.0 (2026-12-09)
 
 - **Messages**: your Xbox inbox in the app, read-only. Each conversation's newest message with who sent it and when, unread ones marked, filters for unread, players and Xbox, and the links Xbox sends. Reply on your Xbox, phone or xbox.com. Find it on the Friends page, the Messages button on Home (with an unread count) or search (Ctrl K).
