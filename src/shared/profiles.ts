@@ -95,6 +95,26 @@ export const BUILT_IN_PROFILES: StreamProfile[] = [
   }
 ]
 
+/**
+ * The one profile the app uses, chosen on its own from the last session (no profile to pick):
+ * - At home (the last stream went direct, under 30 ms): the highest source tier with light
+ *   artifact reduction; adaptive buffering stays near zero on a clean network.
+ * - Anything else (relayed, far, or no history yet): Long Distance's steadier settings.
+ * The Adaptive Engine tunes the jitter buffer during the stream either way, and auto sharpness
+ * sets the sharpening per game. Exported for tests.
+ */
+export function autoProfile(last?: { candidateType?: string; medianRttMs?: number | null } | null): StreamProfile {
+  const near = !!last && last.candidateType === 'host' && last.medianRttMs !== null && last.medianRttMs !== undefined && last.medianRttMs < 30
+  const base = BUILT_IN_PROFILES.find((p) => p.id === (near ? 'balanced' : 'long-distance'))!
+  return {
+    id: 'auto',
+    name: 'Automatic',
+    description: near ? 'At home: highest picture quality.' : 'Away from home: steadier stream.',
+    builtIn: true,
+    settings: near ? { ...base.settings, resolution: '1080p-hq', artifactReduction: true, artifactStrength: 0.3 } : { ...base.settings }
+  }
+}
+
 export function getProfile(id: string, custom: StreamProfile[]): StreamProfile {
   return (
     BUILT_IN_PROFILES.find((p) => p.id === id) ??

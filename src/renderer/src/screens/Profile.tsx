@@ -193,8 +193,8 @@ export function ProfileScreen() {
           <button className="btn primary" disabled={!profile || !games || sharing} onClick={() => void shareCard()}>
             <Icon name="camera" size={16} /> {sharing ? 'Making card…' : 'Share card'}
           </button>
-          <button className="btn secondary" onClick={() => navigate('settings', { section: 'account' })}>
-            Account
+          <button className="btn secondary" onClick={() => navigate('captures')}>
+            <Icon name="camera" size={16} /> Captures
           </button>
         </div>
       </section>

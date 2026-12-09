@@ -5814,3 +5814,217 @@ textarea.report-text {
   background: #000;
   border-color: transparent;
 }
+
+/* ===== Simplified app (0.72) ===== */
+
+/* Top bar: three places, then icons for search and settings */
+.top-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--text-2);
+}
+.top-icon:hover,
+.top-icon[aria-current='page'] {
+  color: var(--text-1);
+  background: var(--surface-3);
+}
+
+/* Home stage: other consoles and the console menu */
+.console-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -2px 0 6px;
+}
+.console-switch .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+}
+.console-switch .dot {
+  width: 7px;
+  height: 7px;
+}
+.menu-wrap {
+  position: relative;
+}
+.btn.xl.icon-xl {
+  width: 52px;
+  padding: 0;
+  justify-content: center;
+  flex: none;
+}
+.menu {
+  position: absolute;
+  /* Beside the button: the stage card clips anything that hangs below it. */
+  left: calc(100% + 8px);
+  top: 0;
+  z-index: 40;
+  min-width: 190px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(22, 22, 22, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(16px);
+  animation: rise 160ms var(--ease) both;
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--surface-3);
+}
+
+/* Home: only what needs the player */
+.setup-issues {
+  border-radius: 16px;
+  padding: 6px;
+  background: rgba(255, 196, 0, 0.06);
+  border: 1px solid rgba(255, 196, 0, 0.25);
+}
+.setup-issues.fail {
+  background: rgba(255, 90, 90, 0.06);
+  border-color: rgba(255, 90, 90, 0.3);
+}
+.setup-issues ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.setup-issues li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+}
+.setup-issues li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.setup-issues .setup-icon {
+  color: var(--warn);
+  display: grid;
+}
+.setup-issues.fail .setup-icon {
+  color: var(--danger);
+}
+.setup-issues .txt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.setup-issues .txt span {
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+/* Settings: five sections, generous spacing */
+.settings-page {
+  max-width: 1040px;
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: var(--s8);
+  align-items: start;
+}
+.settings-nav {
+  position: sticky;
+  top: 0;
+  gap: 4px;
+}
+.settings-nav .nav-item {
+  height: 44px;
+  font-size: 15px;
+}
+.settings-body {
+  gap: var(--s5);
+  animation: rise 220ms var(--ease) both;
+}
+.disclosure {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.disclosure summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 6px 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--t-fast) var(--ease);
+}
+.disclosure[open] summary::before {
+  transform: rotate(45deg);
+}
+.disclosure summary:hover {
+  color: var(--text-1);
+}
+.disclosure h3 {
+  margin: var(--s4) 0 var(--s2);
+}
+
+/* First run */
+.onboard {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--s10);
+  position: relative;
+}
+.onboard .onboard-panel {
+  width: min(560px, 100%);
+  padding: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  animation: rise 360ms var(--ease) both;
+}
+.onboard .onboard-panel h1 {
+  margin: 0;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+.onboard-console {
+  display: grid;
+  place-items: start;
+}
+.onboard-note {
+  font-size: 12.5px;
+  margin: var(--s2) 0 0;
+}
+.onboard-warn {
+  color: var(--warn);
+  margin: 0;
+}

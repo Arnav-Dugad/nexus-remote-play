@@ -14,8 +14,6 @@ import { moveFocus, useGamepadNav, useInputMode } from './hooks/useGamepadNav'
 import { nx } from './lib/bridge'
 import { setUiSoundsEnabled } from './lib/sounds'
 import { orderedConsoles, useStore, type Route } from './lib/store'
-import { ConsolesScreen } from './screens/Consoles'
-import { ControlsScreen } from './screens/Controls'
 import { CapturesScreen } from './screens/Captures'
 import { ProfileScreen } from './screens/Profile'
 import { LibraryScreen } from './screens/Library'
@@ -27,23 +25,17 @@ import { ReportProblem } from './components/ReportProblem'
 import { accentPalette, applyAccent } from './lib/accent'
 import { useProfile } from './lib/xbl'
 import { HomeScreen } from './screens/Home'
-import { NetworkLab } from './screens/NetworkLab'
 import { Onboarding } from './screens/Onboarding'
-import { QualityStudio } from './screens/QualityStudio'
 import { SettingsScreen } from './screens/Settings'
 import { StreamScreen } from './screens/Stream'
 
 export const APP_NAME = 'Arnav Xbox Streaming'
 
+// Three places. Everything else is either automatic or one click away (search, settings, profile).
 const NAV: { route: Route; label: string }[] = [
   { route: 'home', label: 'Home' },
-  { route: 'library', label: 'Library' },
-  { route: 'consoles', label: 'Consoles' },
-  { route: 'controls', label: 'Keyboard & mouse' },
-  { route: 'captures', label: 'Captures' },
-  { route: 'studio', label: 'Picture' },
-  { route: 'network', label: 'Network' },
-  { route: 'settings', label: 'Settings' }
+  { route: 'library', label: 'Games' },
+  { route: 'friends', label: 'Friends' }
 ]
 
 export function App() {
@@ -113,7 +105,7 @@ export function App() {
 
   // Keep console status fresh (on, asleep, off) while Home or Consoles is open and the window is visible.
   useEffect(() => {
-    if (!account.signedIn || (route !== 'home' && route !== 'consoles')) return
+    if (!account.signedIn || route !== 'home') return
     const tick = () => {
       if (document.visibilityState === 'visible') void refreshConsoles(true, true)
     }
@@ -139,6 +131,16 @@ export function App() {
   useEffect(() => {
     applyAccent(settings?.display.accent === 'profile' && profileColor ? accentPalette(profileColor) : null)
   }, [settings?.display.accent, profileColor])
+
+  // Development flows open pages that have no tab (Captures, Profile) through this event.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const r = (e as CustomEvent<string>).detail
+      if (['home', 'library', 'friends', 'profile', 'captures', 'settings'].includes(r)) navigate(r as Route)
+    }
+    window.addEventListener('nx-dev-navigate', on)
+    return () => window.removeEventListener('nx-dev-navigate', on)
+  }, [navigate])
 
   // A friend notification was selected: show that friend (never interrupts a stream).
   useEffect(
@@ -240,8 +242,13 @@ export function App() {
         <div className="right">
           {route !== 'stream' && <BatteryIndicator />}
           {!immersive && (
-            <button className="btn sm ghost" onClick={() => setPaletteOpen(true)} title="Search actions (Ctrl+K)">
-              <Icon name="search" size={15} /> <span className="kbd hide-narrow">Ctrl K</span>
+            <button className="btn icon ghost top-icon" onClick={() => setPaletteOpen(true)} aria-label="Search" title="Search (Ctrl+K)">
+              <Icon name="search" size={18} />
+            </button>
+          )}
+          {!immersive && (
+            <button className="btn icon ghost top-icon" aria-current={route === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')} aria-label="Settings" title="Settings">
+              <Icon name="settings" size={18} />
             </button>
           )}
           {update.state === 'downloaded' && !immersive && (
@@ -250,7 +257,7 @@ export function App() {
             </button>
           )}
           {update.state === 'available' && route !== 'stream' && (
-            <button className="btn sm secondary" onClick={() => navigate('settings', { section: 'updates' })}>
+            <button className="btn sm secondary" onClick={() => navigate('settings', { section: 'about' })}>
               <Icon name="download" size={14} /> Update {update.version}
             </button>
           )}
@@ -264,15 +271,11 @@ export function App() {
 
       <main className="content" id="main">
         {route === 'home' && <HomeScreen />}
-        {route === 'consoles' && <ConsolesScreen />}
-        {route === 'controls' && <ControlsScreen />}
         {route === 'captures' && <CapturesScreen />}
         {route === 'profile' && <ProfileScreen />}
         {route === 'library' && <LibraryScreen />}
         {route === 'game' && <GameScreen />}
         {route === 'friends' && <FriendsScreen />}
-        {route === 'studio' && <QualityStudio />}
-        {route === 'network' && <NetworkLab />}
         {route === 'settings' && <SettingsScreen />}
         {route === 'stream' && <StreamScreen />}
         {route === 'onboarding' && <Onboarding />}

@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { getProfile } from '../../../shared/profiles'
+import { autoProfile } from '../../../shared/profiles'
 import type { AccountInfo, ConsoleInfo, HardwareInfo, NetworkProbeResult, SessionRecord, Settings, StreamProfile, TitleInfo, UpdateStatus } from '../../../shared/types'
 import type { DeviceCodePrompt } from '../../../shared/ipc'
 import { nx } from './bridge'
-import { allProfiles } from '../../../shared/profiles'
 import { networkKey } from './network'
 import { peek, remember, setCacheScope } from './swr'
 
@@ -17,7 +16,7 @@ export interface GameRef {
   image?: string
 }
 
-export type Route = 'home' | 'consoles' | 'controls' | 'captures' | 'profile' | 'friends' | 'library' | 'game' | 'studio' | 'network' | 'settings' | 'stream' | 'onboarding'
+export type Route = 'home' | 'captures' | 'profile' | 'friends' | 'library' | 'game' | 'settings' | 'stream' | 'onboarding'
 
 export interface Toast {
   id: number
@@ -224,13 +223,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const startStream = useCallback(
     (c: ConsoleInfo, game: TitleInfo | null = null) => {
       void (async () => {
-        // A profile chosen for this network is switched in before the stream starts.
-        const cur = await nx().settings.get()
-        const auto = netKey ? cur.networkProfiles[netKey] : undefined
-        if (auto && auto !== cur.activeProfileId && allProfiles(cur.customProfiles).some((p) => p.id === auto)) {
-          await saveSettings((s) => ({ ...s, activeProfileId: auto }))
-          toast({ title: `${allProfiles(cur.customProfiles).find((p) => p.id === auto)?.name} profile`, body: 'Chosen for this network.', key: 'net-profile' })
-        }
         setStreamTarget(c)
         setStreamGame(game)
         setRoute('stream')
@@ -246,7 +238,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ready,
       account,
       settings,
-      profile: getProfile(settings.activeProfileId, settings.customProfiles),
+      // Chosen automatically from the last stream (see autoProfile); there is nothing to pick.
+      profile: autoProfile(history[0]?.summary),
       consoles,
       consolesLoading,
       consolesError,

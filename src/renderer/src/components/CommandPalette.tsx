@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { allProfiles } from '../../../shared/profiles'
-import type { TitleInfo } from '../../../shared/types'
 import { useFriends, useRecentTitles } from '../lib/xbl'
 import { focusFriend, showMessages } from '../lib/friends'
 import { openReportProblem } from './ReportProblem'
@@ -87,15 +85,11 @@ export function CommandPalette() {
         })
       })
     const pages: [typeof s.route, string, IconName, string][] = [
-      ['home', 'Home', 'home', 'start'],
-      ['consoles', 'Consoles', 'console', 'xbox devices'],
-      ['controls', 'Keyboard & mouse', 'keyboard', 'keys controls layout driving'],
-      ['library', 'Library', 'grid', 'installed games apps console storage'],
-      ['captures', 'Captures', 'camera', 'screenshots clips videos gallery'],
-      ['profile', 'Profile & stats', 'user', 'achievements gamerscore play time statistics me'],
+      ['home', 'Home', 'home', 'start console play'],
+      ['library', 'Games', 'grid', 'library installed games apps console storage'],
       ['friends', 'Friends', 'user', 'people online playing compare gamertag'],
-      ['studio', 'Picture', 'sparkle', 'quality upscaling sharpening fsr'],
-      ['network', 'Network', 'pulse', 'latency ping lab diagnostics'],
+      ['profile', 'Profile & stats', 'user', 'achievements gamerscore play time statistics me'],
+      ['captures', 'Captures', 'camera', 'screenshots clips videos gallery'],
       ['settings', 'Settings', 'settings', 'preferences options']
     ]
     for (const [r, t, i, k] of pages) a.push({ id: `go:${r}`, group: 'Go to', title: t, icon: i, keywords: k, run: close(() => s.navigate(r)) })
@@ -110,71 +104,16 @@ export function CommandPalette() {
         s.navigate('friends')
       })
     })
-    for (const [sec, t] of [
-      ['account', 'Account'],
-      ['streaming', 'Streaming profiles'],
-      ['graphics', 'Graphics and GPU'],
-      ['controller', 'Controller and key mapping'],
-      ['audio', 'Audio devices'],
-      ['display', 'Display and overlay'],
-      ['accessibility', 'Accessibility'],
-      ['transfer', 'Move to another PC (export or import setup)'],
-      ['privacy', 'Privacy and data'],
-      ['updates', 'Updates'],
-      ['about', 'About']
+    for (const [sec, t, k] of [
+      ['controls', 'Controller, keyboard and mouse', 'buttons keys mapping vibration sensitivity'],
+      ['general', 'Notifications and startup', 'friends windows phone second screen night mode'],
+      ['help', 'Check my connection', 'network test latency nat relay away from home internet'],
+      ['about', 'Updates, data and other PCs', 'version export import delete privacy images']
     ] as const)
-      a.push({ id: `set:${sec}`, group: 'Settings', title: t, icon: 'settings', run: close(() => s.navigate('settings', { section: sec })) })
-    for (const p of allProfiles(s.settings.customProfiles))
-      a.push({
-        id: `profile:${p.id}`,
-        group: 'Streaming profile',
-        title: `Use ${p.name}`,
-        hint: s.settings.activeProfileId === p.id ? 'Active' : undefined,
-        icon: 'bolt',
-        keywords: p.description,
-        run: close(() => void s.saveSettings((x) => ({ ...x, activeProfileId: p.id })).then(() => s.toast({ title: `${p.name} profile active`, tone: 'ok' })))
-      })
-    for (const lvl of ['off', 'minimal', 'detailed', 'engineering'] as const)
-      a.push({ id: `ovl:${lvl}`, group: 'Overlay', title: `Statistics overlay: ${lvl}`, icon: 'chart', hint: s.settings.display.overlayLevel === lvl ? 'Current' : undefined, run: close(() => void s.saveSettings((x) => ({ ...x, display: { ...x.display, overlayLevel: lvl } }))) })
-    for (const m of ['off', 'auto', 'on'] as const)
-      a.push({
-        id: `kbm:${m}`,
-        group: 'Keyboard & mouse',
-        title: `Keyboard & mouse: ${m === 'on' ? 'always on' : m}`,
-        icon: 'keyboard',
-        hint: s.settings.controller.kbmMode === m ? 'Current' : undefined,
-        run: close(() => void s.saveSettings((x) => ({ ...x, controller: { ...x.controller, kbmMode: m } })))
-      })
+      a.push({ id: `set:${sec}`, group: 'Settings', title: t, icon: 'settings', keywords: k, run: close(() => s.navigate('settings', { section: sec })) })
     if (s.update.state === 'downloaded') a.push({ id: 'install', group: 'Actions', title: `Restart and install ${s.update.version ?? 'the update'}`, icon: 'download', keywords: 'update upgrade new version', run: close(() => void nx().updates.install()) })
     a.push({ id: 'shortcuts', group: 'Actions', title: 'Keyboard & controller shortcuts', icon: 'keyboard', keywords: 'keys hotkeys help ?', run: close(() => window.dispatchEvent(new Event('nx-shortcuts'))) })
-    const toggle = (id: string, title: string, on: boolean, keywords: string, set: (v: boolean) => void) =>
-      a.push({ id, group: 'Quick settings', title: `${title}: turn ${on ? 'off' : 'on'}`, icon: 'sliders', hint: on ? 'On' : 'Off', keywords, run: close(() => set(!on)) })
-    toggle('night', 'Night mode', s.settings.audio.nightMode, 'audio compressor quiet loud dialogue', (v) => void s.saveSettings((x) => ({ ...x, audio: { ...x.audio, nightMode: v } })))
-    toggle('replay', 'Record that', s.settings.replayBuffer, 'replay buffer clip last seconds f6', (v) => void s.saveSettings((x) => ({ ...x, replayBuffer: v })))
-    toggle('sounds', 'Navigation sounds', s.settings.uiSounds, 'controller clicks audio', (v) => void s.saveSettings((x) => ({ ...x, uiSounds: v })))
-    toggle('gamenet', 'Game network mode', s.settings.gameNetworkMode, 'wifi streaming power performance priority', (v) => void s.saveSettings((x) => ({ ...x, gameNetworkMode: v })))
-    toggle('background', 'Keep running in the background', s.settings.keepRunning, 'tray notification area close minimise', (v) => void s.saveSettings((x) => ({ ...x, keepRunning: v, startWithWindows: v ? x.startWithWindows : false })))
-    toggle('accent', 'My Xbox colour as accent', s.settings.display.accent === 'profile', 'colour color theme profile accent', (v) => void s.saveSettings((x) => ({ ...x, display: { ...x.display, accent: v ? 'profile' : 'xbox' } })))
-    a.push({
-      id: 'friend-alerts',
-      group: 'Quick settings',
-      title: s.settings.friendAlerts === 'off' ? 'Friend notifications: turn on' : 'Friend notifications: turn off',
-      icon: 'sliders',
-      hint: s.settings.friendAlerts === 'off' ? 'Off' : s.settings.friendAlerts === 'all' ? 'All friends' : 'Favorites',
-      keywords: 'friends online alerts windows notifications',
-      run: close(() => void s.saveSettings((x) => ({ ...x, friendAlerts: x.friendAlerts === 'off' ? 'favorites' : 'off' })))
-    })
-    if (s.settings.uiScale !== 1) a.push({ id: 'zoom-reset', group: 'Quick settings', title: 'Reset interface size to 100%', icon: 'sliders', hint: `${Math.round(s.settings.uiScale * 100)}%`, keywords: 'zoom text size scale', run: close(() => void s.saveSettings((x) => ({ ...x, uiScale: 1 }))) })
     a.push({ id: 'refresh', group: 'Actions', title: 'Refresh consoles', icon: 'refresh', run: close(() => void s.refreshConsoles(true)) })
-    a.push({ id: 'probe', group: 'Actions', title: 'Run network test', icon: 'pulse', run: close(() => (s.navigate('network'), void s.runProbe(false))) })
-    a.push({ id: 'updates', group: 'Actions', title: 'Check for updates', icon: 'download', run: close(() => void nx().updates.check().then(() => s.navigate('settings', { section: 'updates' }))) })
-    a.push({
-      id: 'report',
-      group: 'Actions',
-      title: 'Export diagnostic report',
-      icon: 'file',
-      run: close(() => void nx().logs.exportReport({}).then((r) => r.ok && r.value && s.toast({ title: 'Report saved', body: r.value, tone: 'ok' })))
-    })
     a.push({ id: 'report-problem', group: 'Actions', title: 'Report a problem', icon: 'alert', keywords: 'bug issue help support feedback github', run: close(() => openReportProblem()) })
     a.push({ id: 'fullscreen', group: 'Actions', title: s.fullscreen ? 'Exit fullscreen' : 'Enter fullscreen', icon: 'fullscreen', run: close(() => void nx().app.setFullscreen(!s.fullscreen)) })
     return a

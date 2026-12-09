@@ -25,8 +25,16 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     fs.writeFileSync(path.join(outDir, `${name}.png`), img.toPNG())
   }
   const js = (code: string) => win.webContents.executeJavaScript(code)
-  const clickText = (sel: string, text: string) =>
-    js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim().includes(${JSON.stringify(text)})); el && el.click(); return !!el })()`)
+  // Older flows name pages and settings sections from before the 0.72 simplification: map them.
+  const TAB: Record<string, string> = { Library: 'Games' }
+  const SECTION: Record<string, string> = { Controller: 'Controls', Privacy: 'About', 'Other PCs': 'About', Updates: 'About', Network: 'Help', Streaming: 'General', Display: 'General', Audio: 'General', Accessibility: 'General', Graphics: 'General', Advanced: 'About' }
+  const clickText = (sel: string, text: string) => {
+    if (sel === '.tab' && (text === 'Settings' || text === 'Captures'))
+      return js(text === 'Settings' ? `(() => { const el = document.querySelector('[aria-label="Settings"]'); el && el.click(); return !!el })()` : `(() => { window.dispatchEvent(new CustomEvent('nx-dev-navigate', { detail: 'captures' })); return true })()`)
+    if (sel === '.tab') text = TAB[text] ?? text
+    if (sel === '.nav-item') text = SECTION[text] ?? text
+    return js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim().includes(${JSON.stringify(text)})); el && el.click(); return !!el })()`)
+  }
 
   if (only !== 'realhunter') await wait(1500)
   if (only === 'bench') {
@@ -96,22 +104,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
-  if (only === 'kbm') {
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
-    await js('location.reload()')
-    await wait(2000)
-    await clickText('.nav-item', 'Settings')
-    await clickText('.nav-item', 'Controller')
-    await wait(500)
-    await js(`document.querySelector('.mouse-test')?.scrollIntoView({ block: 'center' })`)
-    await shot('kbm-01-tester')
-    await js(`[...document.querySelectorAll('h2, h3')].find(h => h.textContent.includes('Keyboard & mouse'))?.scrollIntoView({ block: 'start' })`)
-    await shot('kbm-02-settings')
-    await js(`[...document.querySelectorAll('h2, h3')].find(h => h.textContent.trim() === 'Mouse buttons')?.scrollIntoView({ block: 'start' })`)
-    await shot('kbm-03-buttons')
-    app.quit()
-    return
-  }
   if (only === 'debugstream') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1' }))`)
     await js('location.reload()')
@@ -140,6 +132,46 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       await clickText('.nav-item', label)
       await shot(`set-${label.toLowerCase()}`)
     }
+    app.quit()
+    return
+  }
+  if (only === 'simple') {
+    // The simplified app: three tabs, Home with the console menu, Settings' five sections, first run.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    const tabs = await js(`[...document.querySelectorAll('.tab')].map((t) => t.textContent.trim())`)
+    await shot('simple-01-home')
+    await js(`document.querySelector('.content').scrollTo(0, 99999)`)
+    await wait(500)
+    await shot('simple-02-home-end')
+    const homeSections = await js(`[...document.querySelectorAll('.page.home h2')].map((h) => h.textContent.trim())`)
+    await js(`document.querySelector('.content').scrollTo(0, 0)`)
+    await wait(600)
+    await js(`document.querySelector('[aria-label="More for this console"]')?.click()`)
+    await wait(400)
+    await shot('simple-03-console-menu')
+    const menu = await js(`[...document.querySelectorAll('.menu button')].map((b) => b.textContent.trim())`)
+    await js(`document.querySelector('[aria-label="More for this console"]')?.click()`)
+    const switcher = await js(`[...document.querySelectorAll('.console-switch button')].map((b) => b.textContent.trim())`)
+    await clickText('.tab', 'Settings')
+    const settings: Record<string, unknown> = {}
+    for (const sec of ['General', 'Controls', 'Account', 'Help', 'About']) {
+      await clickText('.nav-item', sec)
+      await wait(400)
+      settings[sec] = await js(`[...document.querySelectorAll('.settings-body .field')].map((f) => f.querySelector('strong, .field-title, h4')?.textContent?.trim() ?? f.textContent.trim().slice(0, 30))`)
+      await shot(`simple-04-settings-${sec.toLowerCase()}`)
+    }
+    await clickText('.tab', 'Games')
+    await wait(800)
+    await shot('simple-05-games')
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: false }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await shot('simple-06-first-run')
+    const firstRun = await js(`({ h1: document.querySelector('.onboard h1')?.textContent, buttons: [...document.querySelectorAll('.onboard button')].map((b) => b.textContent.trim()) })`)
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true }))`)
+    fs.writeFileSync(path.join(outDir, 'simple.json'), JSON.stringify({ tabs, homeSections, menu, switcher, settings, firstRun }, null, 1))
     app.quit()
     return
   }
@@ -212,6 +244,8 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       phoneShot = true
       phone.destroy()
     }
+    // Leave the companion off, so later runs never listen on the real home network.
+    await js(`window.nexus.companion.setEnabled(false).then(() => window.nexus.settings.get()).then((s) => window.nexus.settings.set({ ...s, companion: { on: false } }))`)
     fs.writeFileSync(path.join(outDir, 'companion.json'), JSON.stringify({ ui, urlShape: url?.replace(/k=.*/, 'k=<key>'), idle, noKey, live: live && { streaming: live.streaming, title: live.title, consoleName: live.consoleName, stats: live.stats, achievements: live.achievements && { earned: live.achievements.earned, total: live.achievements.total, next: live.achievements.next.length } }, phoneShot }, null, 1))
     app.quit()
     return
@@ -254,29 +288,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     const saved = await js(`(async () => { for (let i = 0; i < 400; i++) { const s = await window.nexus.settings.get(); const g = s.autoSharpness.games['1000']; if (g) return g; await new Promise((r) => setTimeout(r, 150)) } return null })()`)
     const logs = await js(`window.nexus.logs.recent().then((l) => l.filter((e) => /Auto sharpness/.test(e.message)).map((e) => e.message))`)
     fs.writeFileSync(path.join(outDir, 'autosharp.json'), JSON.stringify({ before, tuned, toasts, saved, logs }, null, 1))
-    app.quit()
-    return
-  }
-  if (only === 'pictureab') {
-    // Picture: A/B on the test scene, Use B, and the learned list with Forget.
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}', activeProfileId: 'cinematic', autoSharpness: { on: true, games: { '1000': { name: 'Demo Racer', value: 0.45, sessions: 3 }, '1001': { name: 'Sample Quest', value: 0.25, sessions: 1 } } } }))`)
-    await js('location.reload()')
-    await wait(2500)
-    await clickText('.tab', 'Picture')
-    const b = await js(`(async () => { for (let i = 0; i < 100; i++) { const x = [...document.querySelectorAll('.segmented button')].find((e) => e.textContent.startsWith('B · Auto')); if (x) return x.textContent; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
-    await clickText('.segmented button', 'B · Auto')
-    await wait(400)
-    await js(`[...document.querySelectorAll('.card')].find((c) => c.textContent.includes('Auto sharpness'))?.scrollIntoView({ block: 'center' })`)
-    await wait(300)
-    await shot('pictureab-01')
-    const learned = await js(`[...document.querySelectorAll('.learned-list li')].map((l) => l.innerText.split(String.fromCharCode(10)).join(' | '))`)
-    await clickText('button', "Use B as this profile")
-    await wait(300)
-    const aAfter = await js(`[...document.querySelectorAll('.segmented button')].find((e) => e.textContent.startsWith('A · '))?.textContent`)
-    await clickText('.learned-list button', 'Forget')
-    await wait(400)
-    const afterForget = await js(`document.querySelectorAll('.learned-list li').length`)
-    fs.writeFileSync(path.join(outDir, 'pictureab.json'), JSON.stringify({ b, learned, aAfter, afterForget }, null, 1))
     app.quit()
     return
   }
@@ -378,25 +389,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
-  if (only === 'streamui3') {
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', controller: { ...s.controller, kbmMode: 'on' }, display: { ...s.display, overlayLevel: 'engineering' } }))`)
-    await js('location.reload()')
-    await wait(2500)
-    await clickText('button', 'Play')
-    await wait(7000)
-    await shot('s3-01-kbm-engineering')
-    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'CapsLock' })
-    await wait(250)
-    await shot('s3-02-layout-switch')
-    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
-    const tb = (label: string) => js(`document.querySelector('[aria-label="${label}"]')?.click()`)
-    await tb('Controllers')
-    await shot('s3-03-controllers')
-    await tb('Stream settings')
-    await shot('s3-04-stream-settings')
-    app.quit()
-    return
-  }
   if (only === 'palette2') {
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '9.9.9' }))`)
     await js('location.reload()')
@@ -419,37 +411,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await shot('wn-02-full')
     const fullSections = await js(`document.querySelectorAll('.notes-version').length`)
     fs.writeFileSync(path.join(outDir, 'whatsnew.json'), JSON.stringify({ ...wn, fullSections }, null, 1))
-    app.quit()
-    return
-  }
-  if (only === 'gamesetup') {
-    // Needs NEXUS_DEMO_STREAM=1. Remembers Competitive for Demo Racer, reconnects on Balanced, checks the switch and the restore.
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', activeProfileId: 'competitive', perGame: {}, display: { ...s.display, startFullscreen: false } }))`)
-    await js('location.reload()')
-    await wait(2500)
-    await clickText('button', 'Play')
-    await wait(6000)
-    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
-    await js(`document.querySelector('[aria-label="Stream settings"]')?.click()`)
-    await wait(400)
-    await js(`document.querySelector('[aria-label="Remember for Demo Racer"]')?.click()`)
-    await wait(600)
-    await shot('gs-01-remember')
-    const saved = await js(`window.nexus.settings.get().then((s) => s.perGame)`)
-    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Q', modifiers: ['control', 'alt'] })
-    await wait(1500)
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, activeProfileId: 'balanced' }))`)
-    await wait(500)
-    await clickText('button', 'Play')
-    await wait(6000)
-    const during = await js(`window.nexus.settings.get().then((s) => s.activeProfileId)`)
-    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
-    await wait(300)
-    await shot('gs-02-applied')
-    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Q', modifiers: ['control', 'alt'] })
-    await wait(1500)
-    const after = await js(`window.nexus.settings.get().then((s) => s.activeProfileId)`)
-    fs.writeFileSync(path.join(outDir, 'gamesetup.json'), JSON.stringify({ saved, during, after }))
     app.quit()
     return
   }
@@ -535,24 +496,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await js(`document.querySelectorAll('.game')[1]?.click()`)
     await wait(1500)
     await shot('lib-05-game-from-home')
-    app.quit()
-    return
-  }
-  if (only === 'latency') {
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', display: { ...s.display, startFullscreen: false, overlayLevel: 'off' } }))`)
-    await js('location.reload()')
-    await wait(2500)
-    await clickText('button', 'Play')
-    await wait(9000)
-    await win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 900 })
-    await js(`document.querySelector('[aria-label="Latency"]')?.click()`)
-    await wait(1500)
-    await shot('lat-01')
-    await js(`document.querySelector('[aria-label="Stream settings"]')?.click()`)
-    await wait(500)
-    await shot('lat-02-netmode')
-    await win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Q', modifiers: ['control', 'alt'] })
-    await wait(1500)
     app.quit()
     return
   }
@@ -767,39 +710,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
-  if (only === 'realaccent') {
-    // Real account (data copy): profile colour accent applied; rendered colours and contrast measured.
-    await wait(3000)
-    await clickText('button', 'Got it')
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, display: { ...s.display, accent: 'profile' } }))`)
-    await wait(4000)
-    const measure = () =>
-      js(`(() => {
-        const cs = getComputedStyle(document.documentElement)
-        const v = (n) => cs.getPropertyValue(n).trim()
-        const btn = document.querySelector('.btn.primary')
-        const b = btn ? getComputedStyle(btn) : null
-        return { accent: v('--accent'), text: v('--accent-text'), rgb: v('--accent-rgb'), button: b ? { bg: b.backgroundColor, color: b.color } : null }
-      })()`)
-    const profile = await js(`window.nexus.profile.get().then((r) => (r.ok ? r.value.color ?? null : r.error.code))`)
-    const home = await measure()
-    await shot('ra-home')
-    await clickText('.tab', 'Settings')
-    await wait(800)
-    await clickText('.nav-item', 'Display')
-    await wait(800)
-    await shot('ra-settings')
-    await clickText('.accent-option', 'Xbox green')
-    await wait(800)
-    const back = await measure()
-    await clickText('.accent-option', 'My Xbox colour')
-    await wait(500)
-    fs.writeFileSync(path.join(outDir, 'realaccent.json'), JSON.stringify({ profile, home, back }, null, 1))
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, display: { ...s.display, accent: 'xbox' } }))`)
-    await wait(500)
-    app.quit()
-    return
-  }
   if (only === 'sessioncard') {
     // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1: a loopback stream, disconnect, then Share on the summary.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
@@ -862,40 +772,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(500)
     fs.writeFileSync(path.join(outDir, 'background.json'), JSON.stringify(out, null, 1))
     win.close() // with the setting off this really closes, and the app quits
-    return
-  }
-  if (only === 'xblstatus') {
-    // Home banner and Network Lab line for Xbox Live status (demo: NEXUS_DEMO_XBL_DOWN=1 simulates an outage).
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
-    await js('location.reload()')
-    await wait(4000)
-    await clickText('button', 'Got it')
-    const banner = await js(`document.querySelector('.xbox-status-banner')?.innerText ?? null`)
-    await shot('xs-home')
-    await clickText('.tab', 'Network')
-    await wait(2500)
-    const line = await js(`document.querySelector('.xbl-status')?.textContent ?? null`)
-    fs.writeFileSync(path.join(outDir, 'xblstatus.json'), JSON.stringify({ banner, line }, null, 1))
-    app.quit()
-    return
-  }
-  if (only === 'picture2') {
-    // Picture page works on a second visit (shared GPU device): GPU pass costs are measured.
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
-    await js('location.reload()')
-    await wait(3000)
-    const read = () => js(`[...document.querySelectorAll('.stat .value')].slice(0, 4).map((e) => e.childNodes[0]?.textContent)`)
-    await clickText('.tab', 'Picture')
-    await wait(3000)
-    const first = await read()
-    await clickText('.tab', 'Home')
-    await wait(1000)
-    await clickText('.tab', 'Picture')
-    await wait(3000)
-    const second = await read()
-    await shot('pic-second')
-    fs.writeFileSync(path.join(outDir, 'picture2.json'), JSON.stringify({ first, second }, null, 1))
-    app.quit()
     return
   }
   if (only === 'memorypages') {
@@ -1111,25 +987,6 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
-  if (only === 'xbdiagram') {
-    // The Xbox button logo on the controller diagram (Settings › Controller).
-    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
-    await js('location.reload()')
-    await wait(2500)
-    await clickText('.tab', 'Settings')
-    await clickText('.nav-item', 'Controller')
-    await wait(1500)
-    const d = await js(`(() => { const im = [...document.querySelectorAll('svg image')].find((i) => (i.getAttribute('href') || '').includes('xbox-button')); if (!im) return null; im.scrollIntoView({ block: 'center' }); return true })()`)
-    await wait(500)
-    const r = await js(`(() => { const im = [...document.querySelectorAll('svg image')].find((i) => (i.getAttribute('href') || '').includes('xbox-button')); if (!im) return null; const b = im.getBoundingClientRect(); return [b.x, b.y, b.width] })()`)
-    if (r) {
-      const img = await win.webContents.capturePage({ x: Math.max(0, Math.round(r[0] - 160)), y: Math.max(0, Math.round(r[1] - 60)), width: 340, height: 170 })
-      fs.writeFileSync(path.join(outDir, 'xb-diagram.png'), img.toPNG())
-    }
-    fs.writeFileSync(path.join(outDir, 'xbdiagram.json'), JSON.stringify({ found: d, rect: r }))
-    app.quit()
-    return
-  }
   if (only === 'messages') {
     // Messages (demo inbox): Home badge, the view, filters, link and Compare games buttons.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
@@ -1201,7 +1058,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await js('location.reload()')
     await wait(2500)
     await clickText('.tab', 'Settings')
-    await clickText('.nav-item', 'About')
+    await clickText('.nav-item', 'Help')
     await wait(500)
     await clickText('button', 'Report a problem')
     await wait(600)
@@ -1340,6 +1197,16 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await wait(6000)
     const r = await js(`(async () => { for (const i of document.querySelectorAll('.msg-row img')) { i.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 60)) } await new Promise((r) => setTimeout(r, 2000)); const rows = [...document.querySelectorAll('.msg-row')]; return { h1: document.querySelector('.page-header h1')?.textContent, rows: rows.length, unread: rows.filter((x) => x.classList.contains('unread')).length, system: rows.filter((x) => x.querySelector('.msg-pic.xbox')).length, unnamed: [...document.querySelectorAll('.msg-title')].filter((t) => t.textContent.includes('Xbox player')).length, withText: rows.filter((x) => x.querySelector('.msg-text')).length, attachmentOnly: [...document.querySelectorAll('.msg-text')].filter((t) => t.textContent.startsWith('Sent something')).length, links: [...document.querySelectorAll('.msg-actions button')].filter((b) => !b.textContent.includes('Compare')).length, compare: [...document.querySelectorAll('.msg-actions button')].filter((b) => b.textContent.includes('Compare')).length, times: [...document.querySelectorAll('.msg-when')].filter((t) => t.textContent.trim()).length, pictures: document.querySelectorAll('.msg-pic img').length, broken: [...document.querySelectorAll('.msg-pic img')].filter((i) => !(i.complete && i.naturalWidth > 0)).length, brokenSrc: [...document.querySelectorAll('.msg-pic img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => { try { const u = new URL(i.src); return u.protocol + '//' + u.host + ' ' + u.pathname.split('/').slice(0, 2).join('/') + (u.search ? ' ?' + [...u.searchParams.keys()].join(',') : '') } catch { return 'bad url' } }), error: !!document.querySelector('.messages .empty .icon-alert, .messages .empty strong') && document.querySelector('.messages .empty strong')?.textContent } })()`)
     fs.writeFileSync(path.join(outDir, 'realmessages.json'), JSON.stringify(r, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'realhome') {
+    // Read-only, real account: what the simplified Home shows (counts and generic labels only).
+    await wait(9000)
+    await clickText('button', 'Got it')
+    await wait(800)
+    const r = await js(`({ title: !!document.querySelector('.stage-title'), play: document.querySelector('.stage .btn.primary')?.textContent?.trim(), more: !!document.querySelector('[aria-label="More for this console"]'), switcher: document.querySelectorAll('.console-switch button').length, issues: [...document.querySelectorAll('.setup-issues li strong')].map((e) => e.textContent.replace(/^[^:]+: /, '<console>: ')), sections: [...document.querySelectorAll('.page.home h2')].map((h) => h.childNodes[0]?.textContent?.trim()), toasts: document.querySelectorAll('.toast').length })`)
+    fs.writeFileSync(path.join(outDir, 'realhome.json'), JSON.stringify(r, null, 1))
     app.quit()
     return
   }
@@ -1569,15 +1436,24 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
       report[name] = await js(`axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, count: v.nodes.length, targets: v.nodes.slice(0, 4).map((n) => n.target.join(' ')), why: v.nodes[0]?.failureSummary?.slice(0, 220) })))`)
     }
     await audit('home')
-    for (const tab of ['Library', 'Consoles', 'Keyboard', 'Captures', 'Picture', 'Network']) {
+    for (const tab of ['Games', 'Friends']) {
       await clickText('.tab', tab)
       await audit(tab.toLowerCase())
     }
+    await clickText('.tab', 'Captures')
+    await audit('captures')
     await clickText('.tab', 'Settings')
-    for (const sec of ['General', 'Streaming', 'Controller', 'Display', 'Accessibility']) {
+    for (const sec of ['General', 'Controls', 'Account', 'Help', 'About']) {
       await clickText('.nav-item', sec)
+      await js(`document.querySelectorAll('details.disclosure').forEach((d) => (d.open = true))`)
       await audit(`settings-${sec.toLowerCase()}`)
     }
+    // The console menu on Home.
+    await clickText('.tab', 'Home')
+    await wait(600)
+    await js(`document.querySelector('[aria-label="More for this console"]')?.click()`)
+    await audit('home-console-menu')
+    await js(`document.querySelector('[aria-label="More for this console"]')?.click()`)
     await js(`document.querySelector('.avatar-btn')?.click()`)
     await audit('profile')
     await js(`window.dispatchEvent(new Event('nx-noop'))`)

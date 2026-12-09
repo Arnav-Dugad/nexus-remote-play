@@ -25,35 +25,35 @@ On the Xbox: *Settings › Devices & connections › Remote features › Enable 
 
 ## Features
 
-**Your Xbox, at a glance**
-- **Starts instantly**: your games, friends and consoles appear straight away from the last visit and refresh in the background. The window opens at once.
-- **What's running on your Xbox right now**, with the game's own status line, and a **Resume** button.
-- **Game pages**: Store art and screenshots, what the game supports on Xbox (4K, 120 fps, HDR, couch co-op…), your progress and playtime, **friends who play it**, and an **achievement hunter** that lists the locked achievements most players already have first.
-- **Profile**: real achievement numbers and Xbox playtime (checked against Xbox Live), **recent unlocks** by day, **easy wins**, your next Gamerscore milestone, rarest achievements, and a **share card** image you can paste anywhere.
-- **Phone as a second screen**: scan a QR code and your phone shows the game, live stream stats and the next achievements over your home Wi-Fi (read-only, secret link).
-- **Friends**: who's online and what they play, **popular with your friends**, a **head to head** with each friend (Gamerscore, games led, closest race), side-by-side progress in games you both play, a read-only **Messages** inbox, optional **Windows notifications** when friends come online, and an option to keep running in the notification area.
-- **Library**: everything installed on the console, with your progress and playtime; open any game on the console and stream it in one step.
-- **Consoles**: what each console is running, and a **setup check** that tells you exactly what to change on the Xbox when Remote Play can't work. Home also warns you when **Xbox Live itself** has problems.
-- **This week on Xbox**: your real playtime this week, per game, plus **achievements unlocked during each stream**.
-- **Your colours**: the interface can take your **Xbox profile colour** (made readable automatically), and each game page takes its own colour from the box art.
+**Simple on purpose.** Three places: **Home**, **Games** and **Friends**. Everything the app can decide for itself (stream quality, network tuning, graphics card, audio device, sharpening, reconnection, recording, updates) happens automatically and has no setting. Settings holds only what needs you.
 
-**Streaming**
-- **Microsoft sign-in** on Microsoft's own page (browser window or a code at microsoft.com/link). Arnav Xbox Streaming never sees your password; tokens are encrypted with Windows DPAPI and refreshed automatically.
-- **Console management**: all consoles on the account, power state, storage, favourites, wake/turn off/restart, one-click streaming of the last console.
-- **Remote Play** over LAN or the internet: video, stereo audio, controllers with rumble (including impulse triggers where Windows exposes them), fullscreen or windowed, automatic reconnection, graceful sleep/resume.
-- **Streaming profiles**: Competitive, Balanced, Cinematic, Long Distance (tuned for international links such as Saudi Arabia → India), plus unlimited custom profiles you can duplicate, rename, import and export.
-- **the Adaptive Engine**: a deterministic engine that watches RTT, jitter, loss, bitrate, decode and GPU time, and adjusts the jitter buffer, requests recovery keyframes and steps enhancement down, with an explanation for every change.
-- **GPU enhancement** (WebGPU): FSR 1 (EASU + RCAS), CAS, Lanczos, debanding, compression-artifact reduction, colour controls, render at native/1080p/1440p/1600p/4K, live before/after split, **auto sharpness** judged from each game's picture and learned per game (with A/B), **measured** per-pass GPU cost.
-- **Performance overlay**: Minimal / Detailed / Engineering (frame-interval, RTT and jitter-buffer graphs), movable and scalable.
-- **Network Lab**: Wi-Fi and link details, latency to your Xbox streaming region, route trace, per-session RTT/jitter/loss/bitrate history, automatic diagnosis, direct-vs-relay comparison, an **away-from-home check** (NAT type, relay or direct, the profile to use), privacy-safe diagnostic export.
-- **No controller needed**: full keyboard & mouse play. Keys and mouse drive a virtual Xbox controller, so every game works. Raw mouse input, tunable mouse look (sensitivity, curve, anti-deadzone, smoothing), remappable keys, mouse buttons and wheel, a walk modifier, an F1 key guide, and Auto mode that turns it on whenever no controller is connected.
-- **Controllers**: Xbox, Elite, DualSense, DualShock 4 and standard gamepads; deadzones, remapping, live input diagram with measured polling rate, Xbox-button chord.
-- **Mini player** (F3): the stream in a small always-on-top window in a corner of the screen.
+**While you stream, only the game is on screen.** No messages, banners or statistics; the toolbar appears only when you move the mouse to the bottom edge.
+
+**Home**
+- Your console with what it's playing right now, and one big **Play** (or **Resume**). Switch consoles, wake, restart or turn off from the same card.
+- Problems only when there are any: a console setting to change, Xbox Live having trouble. Otherwise nothing.
+- **Recently played** and **friends online**, with **Messages**.
+
+**Games**
+- Everything installed on the console and recently played, with your progress; open any game on the console and stream it in one step.
+- **Game pages**: Store art and screenshots, what the game supports on Xbox, your progress and playtime, **friends who play it**, and an **achievement hunter** with guide links.
+
+**Friends**
+- Who's online and what they play, **popular with your friends**, a **head to head** with each friend, and a read-only **Messages** inbox.
+
+**Profile** (your picture, top right): real achievement numbers and playtime, recent unlocks, easy wins, a share card, and your **Captures**.
+
+**Streaming, all automatic**
+- **Microsoft sign-in** on Microsoft's own page; tokens encrypted with Windows DPAPI and refreshed by themselves.
+- **Remote Play** over LAN or the internet: video, stereo audio, controllers with rumble, always full screen, automatic reconnection, and a silent fresh start when the console begins a stream at 720p on a healthy connection.
+- **Stream settings chosen for you** from your connection: the highest picture tier at home, steadier settings away, and **the Adaptive Engine** tuning buffering and recovery during the stream.
+- **GPU enhancement** (WebGPU): FSR 1 upscaling with **auto sharpness** judged from each game's picture and learned per game.
 - **Game network mode**: Wi-Fi streaming mode, best-performance power and priority while you play, all put back afterwards.
-- **Captures**: screenshots, clips and **Record that** (save the last moments), plus a shareable card for each session.
-- **On-screen controller** for menus, and an **on-screen keyboard** so you can search with just a controller.
-- **Auto-update** from GitHub Releases, verified by SHA-512, never mid-session.
-- Controller, keyboard and screen-reader friendly UI (every screen passes an automated accessibility audit), reduced-motion support.
+- **No controller needed**: keyboard & mouse take over when no controller is connected; click the game to start, F1 shows the keys. Your layout is remembered per game.
+- **Captures**: screenshot (F8) and **save the last moments** (F6). **Mini player** (F3). **Statistics** (F2) only when you ask.
+- **Phone as a second screen**: scan a QR code and your phone shows the game, live stats and the next achievements (read-only, secret link).
+- **Updates** download by themselves and install when the app closes (verified by SHA-512, never mid-stream).
+- Controller, keyboard and screen-reader friendly (every screen passes an automated accessibility audit).
 
 ## Status
 
@@ -70,7 +70,7 @@ Please read this before relying on it:
 | Official Xbox imagery | Not bundled. Licensed assets can be added through brand slots, see [docs/BRAND_ASSETS.md](docs/BRAND_ASSETS.md). |
 | Microphone | Experimental, off by default. |
 
-See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist in [TESTING.md](TESTING.md). Bug reports are very welcome: **Report a problem** (Settings › About, Network Lab or Ctrl K) opens a pre-filled issue and saves a privacy-safe diagnostics file to attach.
+See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist in [TESTING.md](TESTING.md). Bug reports are very welcome: **Report a problem** (Settings › Help or Ctrl K) opens a pre-filled issue and saves a privacy-safe diagnostics file to attach.
 
 ## Keyboard shortcuts while streaming
 
@@ -103,7 +103,7 @@ See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist i
 | D-pad | 1–4, arrow keys, mouse wheel (up/down) |
 | View / Menu / Xbox button | Tab or M / P / Home |
 
-Everything is remappable in Settings › Controller.
+Everything is remappable in Settings › Controls.
 
 ## Building from source
 

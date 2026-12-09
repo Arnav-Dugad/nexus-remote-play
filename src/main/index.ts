@@ -684,7 +684,7 @@ app.whenReady().then(() => {
 
   app.on('child-process-gone', (_e, d) => mlog.warn(`Child process gone: ${d.type} (${d.reason})`))
 
-  if (settings.get().autoCheckUpdates) setTimeout(() => void updater.check(), 8000)
+  setTimeout(() => void updater.check(), 8000)
 
   // Friend notifications (Settings › General); never while streaming or when the app is in front.
   if (process.env.NEXUS_DEMO !== '1')

@@ -1,28 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { AchievementInfo, ConsoleInfo, FriendInfo, TitleInfo } from '../../../shared/types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { AchievementInfo, ConsoleInfo, TitleInfo } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
-import { Icon, type IconName } from '../components/Icon'
+import { Icon } from '../components/Icon'
 import { SignInPanel } from '../components/SignIn'
 import { GameAmbience } from '../components/GameAmbience'
-import { fmt } from '../components/ui'
+import { fmt, Modal } from '../components/ui'
+import { SetupIssues } from '../components/SetupIssues'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
 import { gameKey, openGame } from '../lib/gameNav'
 import { adviseSession } from '../lib/advisor'
-import { allProfiles } from '../../../shared/profiles'
 import { focusFriend, showMessages } from '../lib/friends'
 import { renderSessionCard, saveCard } from '../lib/shareCard'
 import { recordPlaytime } from '../lib/playLog'
-import { nextTip } from '../lib/tips'
 import { clearBaselines, newUnlocks, sessionBaselines } from '../lib/sessionUnlocks'
-import { runningOn, streamingIssues, useFriends, useInbox, useNowPlaying, useRecentTitles, useXboxStatus, XBOX_STATUS_PAGE } from '../lib/xbl'
-import { artUrl, weekSummary } from '../lib/text'
-import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore, type Route } from '../lib/store'
-
-function greeting(): string {
-  const h = new Date().getHours()
-  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
-}
+import { runningOn, useFriends, useInbox, useNowPlaying, useRecentTitles } from '../lib/xbl'
+import { artUrl } from '../lib/text'
+import { consoleTypeLabel, orderedConsoles, powerLabel, primaryConsole, useStore } from '../lib/store'
 
 const HERO_FOR_KIND = { tower: 'hero-series-x', compact: 'hero-series-s', classic: null } as const
 
@@ -40,9 +34,8 @@ function StageMedia({ consoleType, on }: { consoleType: string; on: boolean }) {
 
 export function HomeScreen() {
   const s = useStore()
-  const { account, settings, consoles, consolesLoading, consolesError, history, probe } = s
+  const { account, settings, consoles, consolesLoading, consolesError, probe } = s
   const primary = primaryConsole(consoles, settings)
-  const week = useMemo(() => weekSummary(history), [history])
   const [recentLead, setLead] = useState<TitleInfo | null>(null)
   // What is running on the console right now (its own presence), refreshed every 30 seconds.
   const nowPlaying = useNowPlaying(account.signedIn).data
@@ -62,9 +55,8 @@ export function HomeScreen() {
   }, [account.signedIn])
 
   return (
-    <div className={`page home ${lead?.image && settings.display.gameTheme ? 'themed' : ''}`}>
-      {account.signedIn && <GameAmbience game={lead} enabled={settings.display.gameTheme} />}
-      {account.signedIn && <XboxStatusBanner />}
+    <div className={`page home ${lead?.image ? 'themed' : ''}`}>
+      {account.signedIn && <GameAmbience game={lead} enabled />}
       {!account.signedIn ? (
         <section className="stage">
           <StageMedia consoleType="XboxSeriesX" on={false} />
@@ -97,109 +89,18 @@ export function HomeScreen() {
               <button className="btn primary xl" onClick={() => void s.refreshConsoles(true)}>
                 Search again
               </button>
-              <button className="btn secondary xl" onClick={() => s.navigate('consoles')}>
-                Help
-              </button>
+
             </div>
           </div>
         </section>
       )}
 
+      {account.signedIn && <SetupIssues />}
       {s.lastSession && <SummarySheet />}
 
       {account.signedIn && <RecentGames primary={primary} onLoaded={(g) => setLead(g[0] ?? null)} />}
       {account.signedIn && <FriendsRail />}
-      {account.signedIn && settings.tips.show && <TipCard />}
-
-      <section>
-        <h2 className="rail-title">
-          {greeting()}
-          {account.gamertag ? `, ${account.gamertag}` : ''}
-          {week && <span className="rail-count">{week}</span>}
-        </h2>
-        <div className="tiles stagger">
-          <Tile i={0} slot="tile-controls" icon="keyboard" title="Keyboard & mouse" sub="Play without a controller" to="controls" />
-          <Tile i={1} slot="tile-quality" icon="sparkle" title="Picture" sub="Sharpening and upscaling" to="studio" />
-          <Tile i={2} slot="tile-network" icon="pulse" title="Network" sub={probe?.tcpRttMedianMs ? `${Math.round(probe.tcpRttMedianMs)} ms to Xbox servers` : 'Check your connection'} to="network" />
-          <Tile i={3} slot="tile-consoles" icon="console" title="Consoles" sub={consoles.length ? `${consoles.length} on this account` : 'Wake, restart, manage'} to="consoles" />
-        </div>
-      </section>
-
-      {consoles.length > 1 && (
-        <section>
-          <h2 className="rail-title">Your consoles</h2>
-          <div className="tiles stagger">
-            {orderedConsoles(consoles, settings).map((c, i) => (
-              <button key={c.serverId} style={{ ['--i' as string]: i }} className="console-tile" onClick={() => (c.remotePlayEnabled && c.powerState !== 'Off' ? s.startStream(c) : s.navigate('consoles'))}>
-                <div className="art">
-                  <ConsoleVisual consoleType={c.consoleType} on={c.powerState === 'On'} size={170} glow={false} />
-                </div>
-                <div className="info">
-                  <strong>{c.name}</strong>
-                  <span className="faint" style={{ fontSize: 13 }}>
-                    {(() => {
-                      const run = runningOn(c, nowPlaying, consoles)
-                      return run ? `Playing ${run.name}` : `${powerLabel(c.powerState).label} · ${consoleTypeLabel(c.consoleType)}`
-                    })()}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {history.length > 0 && (
-        <section>
-          <div className="row between">
-            <h2 className="rail-title">Recent sessions</h2>
-            <button className="btn sm ghost" onClick={() => s.navigate('network')}>
-              See all
-            </button>
-          </div>
-          <div className="rows">
-            {history.slice(0, 4).map((h) => (
-              <div key={h.id} className="row-item">
-                <span style={{ flex: 1, fontWeight: 600 }}>{h.consoleName}</span>
-                <span className="muted" style={{ width: 140 }}>
-                  {fmt.ago(h.startedAt)}
-                </span>
-                <span className="muted" style={{ width: 90 }}>
-                  {fmt.duration(h.endedAt - h.startedAt)}
-                </span>
-                <span className="muted num" style={{ width: 110 }}>
-                  {(h.summary.resolutionsSeen?.[0]?.resolution ?? h.summary.resolution).replace('x', '×')}
-                </span>
-                <span className="num" style={{ width: 70, textAlign: 'right' }}>
-                  {fmt.ms(h.summary.medianRttMs)} ms
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
-  )
-}
-
-function Tile({ slot, icon, title, sub, to, i = 0 }: { slot: BrandSlot; icon: IconName; title: string; sub: string; to: Route; i?: number }) {
-  const { navigate } = useStore()
-  const img = useBrandAsset(slot)
-  return (
-    <button className="tile" style={{ ['--i' as string]: i }} onClick={() => navigate(to)}>
-      {img ? (
-        <img src={img} alt="" />
-      ) : (
-        <span className="tile-icon">
-          <Icon name={icon} size={30} />
-        </span>
-      )}
-      <span className="tile-scrim" />
-      <span className="tile-text">
-        <strong>{title}</strong>
-        <span>{sub}</span>
-      </span>
-    </button>
   )
 }
 
@@ -214,7 +115,8 @@ function Stage({ c, running }: { c: ConsoleInfo; running: (TitleInfo & { detail?
     s.toast(r.ok ? { title: 'Waking your console', body: 'It usually takes 10–20 seconds.', tone: 'ok' } : { title: 'Could not wake the console', body: r.error.message, tone: 'danger' })
     if (r.ok) setTimeout(() => void s.refreshConsoles(true), 12000)
   }
-  const meta = [consoleTypeLabel(c.consoleType), s.profile.name, c.storage?.free !== undefined ? `${fmt.bytes(c.storage.free)} free` : null].filter(Boolean).join('  ·  ')
+  const meta = [consoleTypeLabel(c.consoleType), c.storage?.free !== undefined ? `${fmt.bytes(c.storage.free)} free` : null].filter(Boolean).join('  ·  ')
+  const others = orderedConsoles(s.consoles, s.settings).filter((x) => x.serverId !== c.serverId)
   return (
     <section className="stage">
       <StageMedia consoleType={c.consoleType} on={on} />
@@ -237,6 +139,15 @@ function Stage({ c, running }: { c: ConsoleInfo; running: (TitleInfo & { detail?
           </div>
         )}
         <h1 className="stage-title">{c.name}</h1>
+        {others.length > 0 && (
+          <div className="console-switch" role="group" aria-label="Other consoles">
+            {others.map((o) => (
+              <button key={o.serverId} className="chip" onClick={() => void s.saveSettings((x) => ({ ...x, favoriteConsoleId: o.serverId }))}>
+                <span className={`dot ${powerLabel(o.powerState).tone}`} /> {o.name}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="stage-meta">{meta}</p>
         {!c.remotePlayEnabled && (
           <p className="stage-meta" style={{ color: 'var(--warn)' }}>
@@ -252,9 +163,7 @@ function Stage({ c, running }: { c: ConsoleInfo; running: (TitleInfo & { detail?
               <Icon name="power" size={18} /> Wake
             </button>
           )}
-          <button className="btn secondary xl" onClick={() => s.navigate('consoles')}>
-            Manage
-          </button>
+          <ConsoleMenu c={c} />
         </div>
         {last && (
           <p className="faint" style={{ fontSize: 13 }}>
@@ -275,11 +184,8 @@ function SummarySheet() {
   const score = sum.stabilityScore ?? null
   const verdict = score === null ? 'Session ended' : score >= 85 ? 'Smooth session' : score >= 60 ? 'Mostly smooth' : 'Rough connection'
   const c = s.consoles.find((x) => x.serverId === r.consoleId)
-  const advice = adviseSession(r, {
-    connection: s.probe?.connectionType ?? 'unknown',
-    band: s.probe?.wifi?.band,
-    profiles: allProfiles(s.settings.customProfiles).map((p) => ({ id: p.id, name: p.name, resolution: p.settings.resolution }))
-  })
+  // Stream settings are automatic, so advice that would switch a profile is left out.
+  const advice = adviseSession(r, { connection: s.probe?.connectionType ?? 'unknown', band: s.probe?.wifi?.band, profiles: [] }).filter((a) => !a.action)
   // Achievements unlocked while streaming: compared now and again 20 s later (Xbox Live can lag).
   const [unlocks, setUnlocks] = useState<(AchievementInfo & { game: string })[]>([])
   useEffect(() => {
@@ -359,9 +265,6 @@ function SummarySheet() {
           <button className="btn secondary" disabled={sharing} onClick={() => void share()}>
             <Icon name="camera" size={14} /> {sharing ? 'Making card…' : 'Share'}
           </button>
-          <button className="btn secondary" onClick={() => s.navigate('network')}>
-            Details
-          </button>
           <button className="btn ghost" onClick={() => (clearBaselines(), s.setLastSession(null))}>
             Dismiss
           </button>
@@ -388,16 +291,6 @@ function SummarySheet() {
           <div key={i} className={`advice-line ${a.tone}`}>
             <Icon name={a.tone === 'good' ? 'check' : a.tone === 'warn' ? 'alert' : 'info'} size={15} />
             <span>{a.text}</span>
-            {a.action && (
-              <button
-                className="btn sm secondary"
-                onClick={() =>
-                  void s.saveSettings((x) => ({ ...x, activeProfileId: a.action!.profileId })).then(() => s.toast({ title: `${a.action!.label.replace(/^Use /, '')} profile on`, body: 'It applies from your next stream.', tone: 'ok' }))
-                }
-              >
-                {a.action.label}
-              </button>
-            )}
           </div>
         ))}
       </div>
@@ -520,52 +413,64 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
   )
 }
 
-/** Shown only while Xbox Live reports problems that can stop Remote Play. */
-function XboxStatusBanner() {
-  const issues = streamingIssues(useXboxStatus().data)
-  if (!issues.length) return null
-  return (
-    <div className="xbox-status-banner" role="status">
-      <Icon name="alert" size={18} />
-      <span>
-        <strong>Xbox Live is having problems</strong> with {issues.map((i) => (i.scenarios.length ? `${i.service} (${i.scenarios.join(', ')})` : i.service)).join('; ')}. Streaming may not work until Microsoft fixes it.
-      </span>
-      <button className="btn sm secondary" onClick={() => void nx().app.openExternal(XBOX_STATUS_PAGE)}>
-        Xbox status
-      </button>
-    </div>
-  )
-}
-
-/** One tip at a time about features behind shortcuts or settings; "Next" dismisses it for good. */
-function TipCard() {
+/** Restart or turn off the console, each confirmed (anyone playing on it is interrupted). */
+function ConsoleMenu({ c }: { c: ConsoleInfo }) {
   const s = useStore()
-  const tip = nextTip(s.settings.tips.dismissed)
-  if (!tip) return null
-  // Dismisses the tip that is current when the change is saved, so quick repeated clicks move on
-  // one tip each instead of dismissing the same one twice.
-  const dismiss = () =>
-    void s.saveSettings((x) => {
-      const cur = nextTip(x.tips.dismissed)
-      return cur ? { ...x, tips: { ...x.tips, dismissed: [...x.tips.dismissed, cur.id] } } : x
-    })
+  const [open, setOpen] = useState(false)
+  const [confirm, setConfirm] = useState<'TurnOff' | 'Reboot' | null>(null)
+  const wrap = useRef<HTMLDivElement>(null)
+  // Closes on a click anywhere else or Esc, like any menu.
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', down)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+  if (c.powerState !== 'On') return null
+  const power = async (cmd: 'TurnOff' | 'Reboot') => {
+    setConfirm(null)
+    const r = await nx().consoles.power(c.serverId, cmd)
+    s.toast(r.ok ? { title: cmd === 'TurnOff' ? `Turning off ${c.name}` : `Restarting ${c.name}`, tone: 'ok' } : { title: 'That didn’t work', body: r.error.message, tone: 'danger' })
+    if (r.ok) setTimeout(() => void s.refreshConsoles(true), 5000)
+  }
   return (
-    <aside className="tip-card" aria-label="Tip">
-      <span className="tip-icon" aria-hidden>
-        <Icon name="sparkle" size={16} />
-      </span>
-      <span className="tip-text">{tip.text}</span>
-      {tip.action && (
-        <button className="btn sm secondary" onClick={() => (dismiss(), s.navigate(tip.action!.route, tip.action!.section ? { section: tip.action!.section } : undefined))}>
-          {tip.action.label}
-        </button>
+    <div className="menu-wrap" ref={wrap}>
+      <button className="btn secondary xl icon-xl" aria-label="More for this console" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Icon name="more" size={20} />
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          <button role="menuitem" onClick={() => (setOpen(false), setConfirm('Reboot'))}>
+            <Icon name="refresh" size={16} /> Restart
+          </button>
+          <button role="menuitem" onClick={() => (setOpen(false), setConfirm('TurnOff'))}>
+            <Icon name="power" size={16} /> Turn off
+          </button>
+        </div>
       )}
-      <button className="btn sm ghost" onClick={dismiss}>
-        Next tip
-      </button>
-      <button className="btn icon sm ghost" aria-label="Turn off tips" title="Turn off tips" onClick={() => void s.saveSettings((x) => ({ ...x, tips: { ...x.tips, show: false } }))}>
-        <Icon name="close" size={14} />
-      </button>
-    </aside>
+      {confirm && (
+        <Modal
+          title={confirm === 'TurnOff' ? `Turn off ${c.name}?` : `Restart ${c.name}?`}
+          onClose={() => setConfirm(null)}
+          actions={
+            <>
+              <button className="btn ghost" onClick={() => setConfirm(null)}>
+                Cancel
+              </button>
+              <button className="btn primary" onClick={() => void power(confirm)}>
+                {confirm === 'TurnOff' ? 'Turn off' : 'Restart'}
+              </button>
+            </>
+          }
+        >
+          <p>Anyone playing on it will be interrupted and unsaved progress may be lost.</p>
+        </Modal>
+      )}
+    </div>
   )
 }

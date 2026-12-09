@@ -20,7 +20,7 @@ Honest list of what Arnav Xbox Streaming 0.3 does not do, does not do yet, or ca
 * **Codec**: H.264 is what consoles negotiate for this client type today. HEVC is offered only if both Chromium and the console support it; Arnav Xbox Streaming shows the negotiated codec. AV1 is not offered by Xbox Remote Play.
 * **Bitrate**: chosen by the console's encoder. Arnav Xbox Streaming can only send an advisory ceiling (`b=AS`) at negotiation and pick the device tier.
 * **Mid-session resolution changes** need a new session; the Adaptive Engine recommends them instead of applying them silently.
-* **Low starts**: the console sometimes starts a stream at 720p and stays there. When the connection is healthy, the app restarts the stream once (at most once every 10 minutes per console) and otherwise offers a button; a restart takes a few seconds and cannot be avoided because the resolution is fixed for a session.
+* **Low starts**: the console sometimes starts a stream at 720p and stays there. When the connection is healthy, the app restarts the stream once, silently (at most once every 10 minutes per console); a restart takes a few seconds and cannot be avoided because the resolution is fixed for a session.
 * **Xbox Cloud Gaming** (xCloud) is out of scope for this release.
 * **Game Network Mode** changes Windows' power mode to Best performance during a stream and restores it afterwards; if the app is force-closed mid-stream the power mode stays at Best performance (the Wi-Fi changes are always undone by Windows).
 * **Latency Lab** measures everything on this PC and the network round trip; the console's capture and encode time is a fixed typical value (8 ms) because the console does not report it.
@@ -51,7 +51,7 @@ Honest list of what Arnav Xbox Streaming 0.3 does not do, does not do yet, or ca
 ## Networking
 
 * Internet propagation delay cannot be reduced by client software. Jubail ↔ Manipal is about 3,000 km, so about 30 ms RTT is the physical floor even on a perfectly straight fibre; real routes are longer.
-* An optional user-controlled TURN relay is supported, but it can add latency as easily as remove it. Measure with Network Lab before keeping it. Arnav Xbox Streaming never uses a relay by default and runs no servers of its own.
+* Arnav Xbox Streaming runs no servers of its own and has no relay setting: Xbox decides between a direct and a relayed path. Settings › Help › Check my connection tells you which to expect.
 * Route tracing uses `tracert` to the streaming region (Microsoft's servers), not to the console, because the console's address is only known inside a session.
 
 ## Distribution

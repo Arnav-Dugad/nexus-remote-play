@@ -40,7 +40,7 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 
 ## Away-from-home check
 
-* Runs only when the user clicks **Check this network** in Network Lab. One WebRTC connection asks two public STUN servers (`stun.l.google.com:19302`, `stun.cloudflare.com:3478`) for this network's outside address and port, to tell direct-friendly ("cone") NATs from symmetric ones. The servers see the public IP address, as any website does; the app sends nothing else, and the addresses are not stored, logged or shown.
+* Runs only when the user clicks **Check my connection** in Settings › Help. One WebRTC connection asks two public STUN servers (`stun.l.google.com:19302`, `stun.cloudflare.com:3478`) for this network's outside address and port, to tell direct-friendly ("cone") NATs from symmetric ones. The servers see the public IP address, as any website does; the app sends nothing else, and the addresses are not stored, logged or shown.
 
 ## Phone companion (second screen)
 

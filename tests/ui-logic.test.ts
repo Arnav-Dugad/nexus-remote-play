@@ -257,28 +257,6 @@ describe('connection advisor', async () => {
   })
 })
 
-describe('Latency Lab', async () => {
-  const { latencyBreakdown, CONSOLE_ESTIMATE_MS } = await import('../src/renderer/src/lib/latency')
-  it('adds up measured parts without double-counting the buffer', () => {
-    const b = latencyBreakdown([{ rttMs: 2, jitterBufferMs: 10, decodeMsAvg: 2, renderGpuMs: 0.5, receiveToPresentMs: 20 }], 165)!
-    const by = Object.fromEntries(b.segments.map((s) => [s.key, s.ms]))
-    expect(by.network).toBe(4)
-    expect(by.buffer).toBe(10)
-    expect(by.decode).toBe(10)
-    expect(by.console).toBe(CONSOLE_ESTIMATE_MS)
-    expect(by.display).toBeCloseTo(1000 / 165)
-    expect(b.total).toBeCloseTo(4 + 8 + 10 + 10 + 1000 / 165)
-    expect(b.verdict).toMatch(/console itself/)
-  })
-  it('averages samples, ignores gaps and needs a round trip', () => {
-    const b = latencyBreakdown([{ rttMs: 100, jitterBufferMs: 30, decodeMsAvg: 3, renderGpuMs: null, receiveToPresentMs: null }, { rttMs: 120, jitterBufferMs: null, decodeMsAvg: 5, renderGpuMs: null, receiveToPresentMs: null }], 60)!
-    expect(b.segments[0].ms).toBe(112)
-    expect(b.segments[3].ms).toBe(4)
-    expect(b.verdict).toMatch(/Noticeable/)
-    expect(latencyBreakdown([{ rttMs: null, jitterBufferMs: 1, decodeMsAvg: 1, renderGpuMs: 1, receiveToPresentMs: 1 }], 60)).toBeNull()
-  })
-})
-
 describe('image sizing', async () => {
   const { artUrl } = await import('../src/renderer/src/lib/text')
   it('sizes Store images only; Xbox Live images reject size parameters', () => {
@@ -315,12 +293,3 @@ describe('What\'s new highlights', async () => {
   })
 })
 
-describe('tips', async () => {
-  const { TIPS, nextTip } = await import('../src/renderer/src/lib/tips')
-  it('shows tips in order, skipping dismissed ones, then none', () => {
-    expect(nextTip([])?.id).toBe(TIPS[0].id)
-    expect(nextTip([TIPS[0].id])?.id).toBe(TIPS[1].id)
-    expect(nextTip(TIPS.map((t) => t.id))).toBeNull()
-    expect(new Set(TIPS.map((t) => t.id)).size).toBe(TIPS.length)
-  })
-})

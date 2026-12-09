@@ -199,7 +199,55 @@ function pickMouseMap(raw: unknown): Partial<Record<MouseInput, string>> {
  * Merges untrusted persisted settings with defaults, clamping every value to its valid range.
  * Unknown keys are dropped. Never throws.
  */
+/**
+ * The app decides these itself; they have no setting any more. Whatever an older version (or an
+ * imported setup) saved, they are pinned to the automatic value. Real preferences (notifications,
+ * startup, vibration, mouse sensitivity and invert, key and button maps, volume, night mode, the
+ * phone companion) are kept.
+ */
+export function withAutomatic(s: Settings): Settings {
+  const d = DEFAULT_SETTINGS
+  const dc = DEFAULT_CONTROLLER
+  return {
+    ...s,
+    activeProfileId: 'auto',
+    controller: {
+      ...s.controller,
+      leftStickDeadzone: dc.leftStickDeadzone,
+      rightStickDeadzone: dc.rightStickDeadzone,
+      leftTriggerDeadzone: dc.leftTriggerDeadzone,
+      rightTriggerDeadzone: dc.rightTriggerDeadzone,
+      vibrationIntensity: 1,
+      triggerRumble: true,
+      guideChordMs: dc.guideChordMs,
+      kbmMode: 'auto',
+      mouse: { ...s.controller.mouse, yRatio: dc.mouse.yRatio, antiDeadzone: dc.mouse.antiDeadzone, curve: dc.mouse.curve, smoothingMs: dc.mouse.smoothingMs }
+    },
+    audio: { ...s.audio, outputDeviceId: '', microphone: false, inputDeviceId: '' },
+    network: { ...d.network },
+    display: { ...s.display, startFullscreen: true, gameTheme: true, overlayLevel: 'off', overlayScale: 1, overlayOpacity: d.display.overlayOpacity, hideToolbarAfterMs: 2200 },
+    gpuPreference: 'high-performance',
+    reducedMotion: 'system',
+    tips: { show: false, dismissed: s.tips.dismissed },
+    keepRunning: s.startWithWindows,
+    replayBuffer: true,
+    gameNetworkMode: true,
+    networkProfiles: {},
+    autoReconnect: true,
+    retryLowStart: true,
+    autoSharpness: { on: true, games: s.autoSharpness.games },
+    maxReconnectAttempts: d.maxReconnectAttempts,
+    autoCheckUpdates: true,
+    experimental: { microphone: false, h264Level42: true }
+  }
+}
+
 export function sanitizeSettings(raw: unknown): Settings {
+  return withAutomatic(validateSettings(raw))
+}
+
+/** Validation only (types, ranges, safe values), without pinning the automatic values. Exported for tests and imports. */
+export function validateSettings(raw: unknown): Settings {
   const d = DEFAULT_SETTINGS
   const r = isObj(raw) ? raw : {}
   const c = isObj(r.controller) ? r.controller : {}

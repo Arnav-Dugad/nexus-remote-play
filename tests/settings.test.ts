@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { BUILT_IN_PROFILES, getProfile, parseProfileImport, sanitizeProfileSettings, serializeProfile } from '../src/shared/profiles'
-import { DEFAULT_SETTINGS, sanitizeSettings } from '../src/shared/settings'
+import { DEFAULT_SETTINGS, sanitizeSettings, validateSettings } from '../src/shared/settings'
 import { redactIp, redactString, redactValue } from '../src/shared/redact'
 
 describe('settings persistence & validation', () => {
   it('returns defaults for garbage input', () => {
-    expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS)
-    expect(sanitizeSettings('nope')).toEqual(DEFAULT_SETTINGS)
-    expect(sanitizeSettings({ controller: 5, audio: [] })).toEqual(DEFAULT_SETTINGS)
+    expect(validateSettings(null)).toEqual(DEFAULT_SETTINGS)
+    expect(validateSettings('nope')).toEqual(DEFAULT_SETTINGS)
+    expect(validateSettings({ controller: 5, audio: [] })).toEqual(DEFAULT_SETTINGS)
   })
 
   it('round-trips through JSON unchanged', () => {
-    const s = sanitizeSettings({ ...DEFAULT_SETTINGS, lastConsoleId: 'F4000ABC', autoReconnect: false })
-    expect(sanitizeSettings(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    const s = validateSettings({ ...DEFAULT_SETTINGS, lastConsoleId: 'F4000ABC', autoReconnect: false })
+    expect(validateSettings(JSON.parse(JSON.stringify(s)))).toEqual(s)
   })
 
   it('clamps out-of-range values and rejects unknown enums', () => {
-    const s = sanitizeSettings({
+    const s = validateSettings({
       controller: { leftStickDeadzone: 9, mouse: { sensitivity: -3, curve: 9 }, mouseMap: { Left: 'Teleport', Right: 'A' }, keyMap: { KeyW: 'LeftStickUp', KeyX: 'FireMissiles' } },
       audio: { volume: 7 },
       display: { overlayLevel: 'ultra', overlayOpacity: 0 },
@@ -39,19 +39,19 @@ describe('settings persistence & validation', () => {
   })
 
   it('migrates keyboard & mouse settings saved by 0.1/0.2', () => {
-    const enabled = sanitizeSettings({ controller: { keyboardMouse: true, mouseSensitivity: 2.5 } })
+    const enabled = validateSettings({ controller: { keyboardMouse: true, mouseSensitivity: 2.5 } })
     expect(enabled.controller.kbmMode).toBe('on')
     expect(enabled.controller.mouse.sensitivity).toBe(2.5)
-    const untouched = sanitizeSettings({ controller: { keyboardMouse: false } })
+    const untouched = validateSettings({ controller: { keyboardMouse: false } })
     expect(untouched.controller.kbmMode).toBe('auto')
-    expect(sanitizeSettings({}).controller.kbmMode).toBe('auto')
+    expect(validateSettings({}).controller.kbmMode).toBe('auto')
   })
 
   it('only accepts stun/turn ICE servers and only forces relay when a TURN server exists', () => {
-    const s = sanitizeSettings({ network: { iceServers: [{ urls: 'http://evil' }, { urls: 'stun:stun.example.org:3478' }], forceRelay: true } })
+    const s = validateSettings({ network: { iceServers: [{ urls: 'http://evil' }, { urls: 'stun:stun.example.org:3478' }], forceRelay: true } })
     expect(s.network.iceServers).toEqual([{ urls: 'stun:stun.example.org:3478' }])
     expect(s.network.forceRelay).toBe(false)
-    const t = sanitizeSettings({ network: { iceServers: [{ urls: 'turn:relay.example.org:3478', username: 'u', credential: 'p' }], forceRelay: true } })
+    const t = validateSettings({ network: { iceServers: [{ urls: 'turn:relay.example.org:3478', username: 'u', credential: 'p' }], forceRelay: true } })
     expect(t.network.forceRelay).toBe(true)
   })
 })
@@ -183,11 +183,12 @@ describe('moving a setup to another PC', async () => {
   const { buildBackup, parseBackup, mergeImportedSettings, validImage, summarize } = await import('../src/main/backup')
   const base = sanitizeSettings({})
   it('keeps this PC’s device choices and merges custom profiles', () => {
-    const here = sanitizeSettings({ gpuPreference: 'low-power', audio: { outputDeviceId: 'here-speakers' }, display: { overlayPosition: { x: 5, y: 6 } }, customProfiles: [{ ...BUILT_IN_PROFILES[0], id: 'custom-local', name: 'Local', builtIn: false }] })
-    const other = sanitizeSettings({ gpuPreference: 'high-performance', audio: { outputDeviceId: 'other-headset', volume: 0.5 }, perGame: { '1234': { name: 'Racer', profileId: 'competitive' } }, customProfiles: [{ ...BUILT_IN_PROFILES[1], id: 'custom-arnav', name: 'Arnav Preset', builtIn: false }] })
+    const here = validateSettings({ gpuPreference: 'low-power', audio: { outputDeviceId: 'here-speakers' }, display: { overlayPosition: { x: 5, y: 6 } }, customProfiles: [{ ...BUILT_IN_PROFILES[0], id: 'custom-local', name: 'Local', builtIn: false }] })
+    const other = validateSettings({ gpuPreference: 'high-performance', audio: { outputDeviceId: 'other-headset', volume: 0.5 }, perGame: { '1234': { name: 'Racer', profileId: 'competitive' } }, customProfiles: [{ ...BUILT_IN_PROFILES[1], id: 'custom-arnav', name: 'Arnav Preset', builtIn: false }] })
     const m = mergeImportedSettings(here, other)
-    expect(m.gpuPreference).toBe('low-power')
-    expect(m.audio.outputDeviceId).toBe('here-speakers')
+    // Graphics card and audio device are chosen automatically on every PC now.
+    expect(m.gpuPreference).toBe('high-performance')
+    expect(m.audio.outputDeviceId).toBe('')
     expect(m.audio.volume).toBe(0.5)
     expect(m.display.overlayPosition).toEqual({ x: 5, y: 6 })
     expect(m.perGame['1234'].name).toBe('Racer')
@@ -220,7 +221,42 @@ describe('privacy redaction in service addresses', () => {
 })
 
 it('keeps learned sharpness per game within bounds', () => {
-  const s = sanitizeSettings({ autoSharpness: { on: false, games: { '1234': { name: 'Racer', value: 3, sessions: 2 }, bad: { name: 'x', value: 0.3 }, '99': { value: 0.2 } } } })
+  const s = validateSettings({ autoSharpness: { on: false, games: { '1234': { name: 'Racer', value: 3, sessions: 2 }, bad: { name: 'x', value: 0.3 }, '99': { value: 0.2 } } } })
   expect(s.autoSharpness).toEqual({ on: false, games: { '1234': { name: 'Racer', value: 1, sessions: 2 } } })
   expect(sanitizeSettings({}).autoSharpness).toEqual({ on: true, games: {} })
+})
+
+it('pins everything the app decides itself, and keeps real preferences', () => {
+  const s = sanitizeSettings({
+    activeProfileId: 'cinematic',
+    replayBuffer: false,
+    gameNetworkMode: false,
+    autoReconnect: false,
+    gpuPreference: 'low-power',
+    network: { forceRelay: true, iceServers: [{ urls: 'turn:relay.example.org:3478', username: 'u', credential: 'p' }] },
+    display: { overlayLevel: 'engineering', startFullscreen: false },
+    audio: { outputDeviceId: 'headset', volume: 0.4, nightMode: true },
+    controller: { leftStickDeadzone: 0.4, vibration: false, mouse: { sensitivity: 2.5, invertY: true, curve: 1.8 } },
+    friendAlerts: 'all',
+    keepRunning: true,
+    startWithWindows: true,
+    autoSharpness: { on: false, games: { '1000': { name: 'Racer', value: 0.4, sessions: 2 } } }
+  })
+  expect(s).toMatchObject({ activeProfileId: 'auto', replayBuffer: true, gameNetworkMode: true, autoReconnect: true, gpuPreference: 'high-performance', keepRunning: true })
+  expect(s.network).toEqual(DEFAULT_SETTINGS.network)
+  expect(s.display).toMatchObject({ overlayLevel: 'off', startFullscreen: true })
+  expect(s.audio).toMatchObject({ outputDeviceId: '', volume: 0.4, nightMode: true })
+  expect(s.controller).toMatchObject({ leftStickDeadzone: 0.1, vibration: false, mouse: { sensitivity: 2.5, invertY: true, curve: 0.85 } })
+  expect(s).toMatchObject({ friendAlerts: 'all', startWithWindows: true })
+  expect(s.autoSharpness).toEqual({ on: true, games: { '1000': { name: 'Racer', value: 0.4, sessions: 2 } } })
+})
+
+it('chooses the stream settings automatically from the last session', async () => {
+  const { autoProfile } = await import('../src/shared/profiles')
+  const home = autoProfile({ candidateType: 'host', medianRttMs: 2 })
+  expect(home).toMatchObject({ id: 'auto', settings: { resolution: '1080p-hq', adaptiveJitter: true, renderMode: 'enhanced' } })
+  const away = autoProfile({ candidateType: 'relay', medianRttMs: 20 })
+  expect(away.settings).toMatchObject({ resolution: '1080p', jitterBufferCeilingMs: 80, conservativeAdaptation: true })
+  expect(autoProfile({ candidateType: 'host', medianRttMs: 95 }).settings.resolution).toBe('1080p')
+  expect(autoProfile(null).settings.resolution).toBe('1080p')
 })

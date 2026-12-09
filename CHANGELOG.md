@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.72.0 (2026-12-09)
+
+**A much simpler app.** Everything the app can work out for itself is now automatic, and the options for it are gone.
+
+- **Three places: Home, Games and Friends.** Search, Settings and your profile are icons at the top right. Captures are on your profile.
+- **Home** is your console and one big **Play**. Switch to another console, or restart and turn it off, right there. Notes about your setup appear only when something needs you, and each warning can be dismissed.
+- **Stream settings are automatic.** The app picks the highest picture tier at home and steadier settings away from home, from how your last stream went. Streaming profiles, resolution, codec, bitrate, graphics card, audio device, console language, network options, recording, reconnection and overlay settings no longer need choosing.
+- **Settings has five short sections**: General (friend notifications, start with Windows, night mode, phone as a second screen), Controls (vibration, mouse sensitivity, invert look, with button and key remapping folded away), Account, Help (check my connection, report a problem) and About (updates, moving to another PC, your data).
+- **First run** is two steps: sign in, then play.
+- **Updates** now download by themselves and install when you close the app (or press Restart to update).
+- Your keyboard layout (on foot or driving) is remembered for each game by itself.
+- The Picture, Network, Consoles and Keyboard & mouse pages are gone; what they did now happens automatically or lives in the places above.
+
 ## 0.71.0 (2026-12-09)
 
 - **Only the game while you stream.** No messages, banners, tips or statistics appear over the stream, and the top bar is gone. The stream always fills the screen.

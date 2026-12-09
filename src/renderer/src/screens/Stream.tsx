@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
-import { allProfiles } from '../../../shared/profiles'
 import type { AchievementSummary, KbmLayout, StreamStatsSnapshot, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
 import { Icon, type IconName } from '../components/Icon'
@@ -75,41 +74,29 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
   titleIdRef.current = titleId
   titleArtRef.current = titleArt
   const lastLookup = useRef<string | null>(null)
-  // ----- per-game setups: switch profile and keyboard layout while a remembered game is in front -----
+  // ----- per game: the keyboard layout last used in a game comes back when it is in front again -----
   const settingsRef = useRef(settings)
   settingsRef.current = settings
   const gameRef = useRef<{ id: string; name: string } | null>(null)
-  const baseProfile = useRef<string | null>(null)
   const baseLayout = useRef<KbmLayout | null>(null)
   const restoreBase = useCallback(() => {
-    if (baseProfile.current) {
-      const id = baseProfile.current
-      baseProfile.current = null
-      void saveSettings((x) => ({ ...x, activeProfileId: id }))
-    }
     if (baseLayout.current) {
       sessionRef.current?.input.setKbmLayout(baseLayout.current)
       baseLayout.current = null
     }
-  }, [saveSettings])
+  }, [])
   const applyGameSetup = useCallback(
     (id: string, name: string) => {
       gameRef.current = { id, name }
       const setup = settingsRef.current.perGame[id]
       if (!setup) return restoreBase()
-      const known = allProfiles(settingsRef.current.customProfiles).some((p) => p.id === setup.profileId)
-      if (setup.profileId && known && setup.profileId !== settingsRef.current.activeProfileId) {
-        baseProfile.current ??= settingsRef.current.activeProfileId
-        void saveSettings((x) => ({ ...x, activeProfileId: setup.profileId! }))
-      }
       const input = sessionRef.current?.input
       if (setup.kbmLayout && input && input.kbmLayout() !== setup.kbmLayout) {
         baseLayout.current ??= input.kbmLayout()
         input.setKbmLayout(setup.kbmLayout)
       }
-      toast({ title: `Your ${setup.name} setup`, body: 'Profile and keys switched for this game.', key: 'game-setup' })
     },
-    [restoreBase, saveSettings, toast]
+    [restoreBase]
   )
   const applyGameRef = useRef(applyGameSetup)
   applyGameRef.current = applyGameSetup
@@ -218,7 +205,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       serverId: consoleId,
       consoleName,
       profileId: profile.id,
-      locale: settings.locale,
+      // The console speaks the language Windows uses.
+      locale: /^[a-z]{2}-[A-Z]{2}$/.test(navigator.language) ? navigator.language : 'en-US',
       profile: profile.settings,
       controller: settings.controller,
       audio: settings.audio,
@@ -286,8 +274,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
       }),
       s.on('kbmLayout', (l) => {
         const g = gameRef.current
-        if (g && settingsRef.current.perGame[g.id] && settingsRef.current.perGame[g.id].kbmLayout !== l && !baseLayout.current)
-          void saveSettings((x) => ({ ...x, perGame: { ...x.perGame, [g.id]: { ...x.perGame[g.id], kbmLayout: l } } }))
+        // Remembered for the game in front, with nothing to switch on.
+        if (g && settingsRef.current.perGame[g.id]?.kbmLayout !== l)
+          void saveSettings((x) => ({ ...x, perGame: { ...x.perGame, [g.id]: { name: g.name, kbmLayout: l } } }))
         setLayout(l)
         setLayoutFlash(true)
         setTimeout(() => setLayoutFlash(false), 2200)
@@ -707,9 +696,6 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
             <div className="row">
               <button className="btn primary" onClick={onRetry} autoFocus>
                 <Icon name="refresh" size={16} /> Try again
-              </button>
-              <button className="btn" onClick={() => navigate('network')}>
-                Network Lab
               </button>
               <button className="btn ghost" onClick={() => openReportProblem({ streamError: { code: error.code, title: error.title } })}>
                 Report this
