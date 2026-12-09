@@ -12,7 +12,7 @@ import { cachedFriendGames, loadFriendGames, useAchievements, useFriends, useRec
 import { friendsWhoPlayed } from '../lib/friends'
 import { fmt } from '../components/ui'
 import { accentPalette } from '../lib/accent'
-import { achievementView, formatRarity, rarityTier, type AchievementFilter } from '../lib/achievements'
+import { achievementView, formatRarity, guideLinks, rarityTier, type AchievementFilter } from '../lib/achievements'
 
 /** A game's own page: Store art and story, your progress, friends playing it, and Play. */
 export function GameScreen() {
@@ -267,7 +267,7 @@ export function GameScreen() {
               ) : (
                 <ul className="hunt-list stagger">
                   {(achAll ? achList : achList.slice(0, 12)).map((a, i) => (
-                    <AchievementRow key={a.id} a={a} i={i} />
+                    <AchievementRow key={a.id} a={a} i={i} game={name} />
                   ))}
                 </ul>
               )}
@@ -409,25 +409,40 @@ export function GameScreen() {
   )
 }
 
-function AchievementRow({ a, i }: { a: AchievementInfo; i: number }) {
+function AchievementRow({ a, i, game }: { a: AchievementInfo; i: number; game: string }) {
   const tier = rarityTier(a.rarity)
+  const [open, setOpen] = useState(false)
+  const links = guideLinks(game, a.name)
   return (
-    <li className={`ach-row ${a.unlocked ? 'unlocked' : 'locked'}`} style={{ ['--i' as string]: Math.min(i, 10) }}>
-      <span className="ach-icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
-      <span className="ach-txt">
-        <strong>{a.name}</strong>
-        <span>{a.description}</span>
-      </span>
-      <span className="ach-end">
-        {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
-        {a.rarity !== undefined && (
-          <span className={`ach-rarity ${tier ?? ''}`} title={`${formatRarity(a.rarity)} of players have this`}>
-            {tier === 'ultra' ? 'Ultra rare · ' : tier === 'rare' ? 'Rare · ' : ''}
-            {formatRarity(a.rarity)}
-          </span>
-        )}
-        {a.unlocked && a.unlockedAt ? <small>{new Date(a.unlockedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</small> : null}
-      </span>
+    <li className={`ach-row ${a.unlocked ? 'unlocked' : 'locked'} ${open ? 'open' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }}>
+      <button className="ach-main" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span className="ach-icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+        <span className="ach-txt">
+          <strong>{a.name}</strong>
+          <span>{a.description}</span>
+        </span>
+        <span className="ach-end">
+          {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
+          {a.rarity !== undefined && (
+            <span className={`ach-rarity ${tier ?? ''}`} title={`${formatRarity(a.rarity)} of players have this`}>
+              {tier === 'ultra' ? 'Ultra rare · ' : tier === 'rare' ? 'Rare · ' : ''}
+              {formatRarity(a.rarity)}
+            </span>
+          )}
+          {a.unlocked && a.unlockedAt ? <small>{new Date(a.unlockedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</small> : null}
+        </span>
+      </button>
+      {open && (
+        <div className="ach-guides">
+          <span className="muted">{a.unlocked ? 'Unlocked' : 'How to get it'}:</span>
+          <button className="btn sm secondary" onClick={() => void nx().app.openExternal(links.video)}>
+            <Icon name="play" size={13} /> Watch a guide
+          </button>
+          <button className="btn sm ghost" onClick={() => void nx().app.openExternal(links.tips)}>
+            <Icon name="external" size={13} /> Read tips
+          </button>
+        </div>
+      )}
     </li>
   )
 }

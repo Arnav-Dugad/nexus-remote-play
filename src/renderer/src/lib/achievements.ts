@@ -102,3 +102,12 @@ export function easyWins(games: { name: string; titleId: string; list: Achieveme
   }
   return out
 }
+
+/** Search pages with guides for one achievement (opened in the browser). Exported for tests. */
+export function guideLinks(game: string, achievement: string): { video: string; tips: string } {
+  const q = `${game} ${achievement}`.replace(/\s+/g, ' ').trim()
+  return {
+    video: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${q} achievement guide`)}`,
+    tips: `https://www.trueachievements.com/searchresults.aspx?search=${encodeURIComponent(q)}`
+  }
+}

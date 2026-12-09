@@ -21,6 +21,7 @@ import { latencyBreakdown, type LatencySample, type LatencySegment } from '../li
 import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
 import { VirtualPad } from '../components/VirtualPad'
+import { openReportProblem } from '../components/ReportProblem'
 
 const STEPS: { state: SessionState; label: string }[] = [
   { state: 'starting', label: 'Contacting Xbox Live' },
@@ -639,6 +640,9 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
               </button>
               <button className="btn" onClick={() => navigate('network')}>
                 Network Lab
+              </button>
+              <button className="btn ghost" onClick={() => openReportProblem({ streamError: { code: error.code, title: error.title } })}>
+                Report this
               </button>
               <button className="btn ghost" onClick={disconnect}>
                 Back to Home

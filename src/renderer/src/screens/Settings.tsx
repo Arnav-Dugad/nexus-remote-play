@@ -13,6 +13,7 @@ import { Callout, Card, Field, InfoTip, Modal, Segmented, Select, Slider, Switch
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
 import { useProfile } from '../lib/xbl'
+import { openReportProblem } from '../components/ReportProblem'
 import { accentPalette } from '../lib/accent'
 
 const SECTIONS: { id: string; label: string; icon: IconName }[] = [
@@ -1075,6 +1076,11 @@ function AboutSection() {
     <Card title="About Arnav Xbox Streaming" icon="info">
       <Field title="Version" description={info ? `Electron ${info.electron} · Chromium ${info.chrome} · ${info.platform}` : ''}>
         <span className="mono">{info?.version}</span>
+      </Field>
+      <Field title="Report a problem" description="Describe what went wrong; a GitHub issue opens with the details filled in for you to check and post">
+        <button className="btn" onClick={() => openReportProblem()}>
+          Report a problem
+        </button>
       </Field>
       <Field title="Source code and releases" description="Open source under the MIT license">
         <button className="btn" onClick={() => void nx().app.openExternal('https://github.com/Arnav-Dugad/nexus-remote-play')}>

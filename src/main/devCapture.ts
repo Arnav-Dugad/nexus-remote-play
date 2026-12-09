@@ -962,6 +962,55 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'guides') {
+    // Achievement guide links: expand a row, open a guide (recorded, not opened, in capture mode).
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(3000)
+    await js(`(() => { const b = [...document.querySelectorAll('.game-rail .game:not(.jump)')][0]; b && b.click() })()`)
+    await wait(2500)
+    await js(`document.querySelector('.ach-hunter')?.scrollIntoView({ block: 'start' })`)
+    await wait(500)
+    await js(`document.querySelectorAll('.ach-row .ach-main')[1]?.click()`)
+    await wait(500)
+    await shot('guides-01')
+    const state = await js(`({ expanded: document.querySelectorAll('.ach-guides').length, aria: document.querySelectorAll('.ach-row .ach-main')[1]?.getAttribute('aria-expanded'), buttons: [...document.querySelectorAll('.ach-guides button')].map((b) => b.textContent) })`)
+    await clickText('.ach-guides button', 'Watch a guide')
+    await clickText('.ach-guides button', 'Read tips')
+    await wait(800)
+    const urls = fs.existsSync(path.join(outDir, 'opened-urls.txt')) ? fs.readFileSync(path.join(outDir, 'opened-urls.txt'), 'utf8').trim().split('\n') : []
+    fs.writeFileSync(path.join(outDir, 'guides.json'), JSON.stringify({ state, urls }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'report') {
+    // Report a problem: modal, saved file (moved out of Documents afterwards) and the GitHub link.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Settings')
+    await clickText('.nav-item', 'About')
+    await wait(500)
+    await clickText('button', 'Report a problem')
+    await wait(600)
+    await js(`(() => { const t = document.querySelector('.report-text'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'The picture froze after ten minutes. My mail is test@example.com'); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await shot('report-01')
+    await clickText('.modal button', 'Open on GitHub')
+    await wait(2500)
+    const urls = fs.existsSync(path.join(outDir, 'opened-urls.txt')) ? fs.readFileSync(path.join(outDir, 'opened-urls.txt'), 'utf8').trim().split('\n') : []
+    const dir = path.join(app.getPath('documents'), 'Arnav Xbox Streaming', 'Reports')
+    const file = fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => path.join(dir, f)).sort().pop() : undefined
+    let fileCheck: unknown = null
+    if (file && Date.now() - fs.statSync(file).mtimeMs < 60_000) {
+      const text = fs.readFileSync(file, 'utf8')
+      fileCheck = { bytes: text.length, hasXuidUrl: /xuid\(\d+\)/.test(text), hasEmail: /test@example\.com/.test(text), hasDescription: text.includes('picture froze') }
+      fs.renameSync(file, path.join(outDir, path.basename(file)))
+    }
+    const body = urls[0] ? decodeURIComponent(urls[0].split('&body=')[1] ?? '') : null
+    fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ url: urls[0]?.slice(0, 120), urlLength: urls[0]?.length, body, fileCheck }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
@@ -1336,6 +1385,11 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await js('window.__press(0)')
     await audit('osk')
     await js('window.__press(1)')
+    await js(`window.dispatchEvent(new CustomEvent('nx-report-problem', { detail: {} }))`)
+    await wait(500)
+    await audit('report-problem')
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
+    await wait(300)
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, lastSeenVersion: '0.1.0' }))`)
     await js('location.reload()')
     await wait(3000)

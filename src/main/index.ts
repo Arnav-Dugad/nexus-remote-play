@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { IPC, type IpcResult } from '../shared/ipc'
-import { redactValue } from '../shared/redact'
+import { redactString, redactValue } from '../shared/redact'
 import type { LogEntryForUi, PowerCommand, RemoteIceCandidate, SessionRecord, StartSessionOptions } from '../shared/types'
 import { AuthError, XboxAuth } from './auth/xboxAuth'
 import { hardwareInfo, probeNetwork } from './diagnostics'
@@ -17,6 +17,7 @@ import { isMini, setMiniPlayer } from './miniPlayer'
 import { watchFriends } from './friendAlerts'
 import { Background, setStartWithWindows } from './background'
 import { xboxStatus } from './xboxStatus'
+import { issueUrl } from './problemReport'
 import { SessionFailedError, XHomeClient } from './xbox/xhome'
 import { captureName, clipBegin, clipChunk, clipEnd, closeAllClips, copyCapture, deleteCapture, listCaptures, revealCapture, screenshotDir, serveCapture } from './captures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -276,7 +277,8 @@ function registerIpc(): void {
     demo: !app.isPackaged && process.env.NEXUS_DEMO === '1' && process.env.NEXUS_DEMO_STREAM === '1'
   }))
   raw(IPC.openExternal, async (url: unknown) => {
-    if (isStr(url) && /^https:\/\//.test(url)) await shell.openExternal(url)
+    if (isStr(url, 16000) && /^https:\/\//.test(url) && captureMode()) return void fs.appendFileSync(path.join(process.env.NEXUS_CAPTURE!, 'opened-urls.txt'), `${url}\n`)
+    if (isStr(url, 16000) && /^https:\/\//.test(url)) await shell.openExternal(url)
   })
   raw(IPC.setFullscreen, (on: unknown) => {
     if (mainWindow && isMini()) setMiniPlayer(mainWindow, false)
@@ -547,7 +549,7 @@ function registerIpc(): void {
     const lv = ['debug', 'info', 'warn', 'error'].includes(String(level)) ? (level as LogEntryForUi['level']) : 'info'
     log(lv, `ui:${String(scope).slice(0, 32)}`, String(message).slice(0, 2000))
   })
-  handle(IPC.logsExport, async (extra: unknown) => {
+  const buildDiagnostics = async (extra: unknown) => {
     const report = {
       generated: new Date().toISOString(),
       app: { version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, os: process.getSystemVersion() },
@@ -562,7 +564,10 @@ function registerIpc(): void {
       renderer: extra,
       logs: recentLogs()
     }
-    const content = JSON.stringify(redactValue(report), null, 2)
+    return redactValue(report) as Record<string, unknown>
+  }
+  handle(IPC.logsExport, async (extra: unknown) => {
+    const content = JSON.stringify(await buildDiagnostics(extra), null, 2)
     const r = await dialog.showSaveDialog(mainWindow!, {
       defaultPath: path.join(app.getPath('documents'), `nexus-diagnostics-${Date.now()}.json`),
       filters: [{ name: 'JSON', extensions: ['json'] }]
@@ -571,6 +576,24 @@ function registerIpc(): void {
     fs.writeFileSync(r.filePath, content, 'utf8')
     return r.filePath
   })
+  // Report a problem: the diagnostics file is saved (no dialog) and shown in File Explorer, and a
+  // pre-filled GitHub issue link is returned for the user to review before posting.
+  handle(IPC.logsReportProblem, async (description: unknown, extra: unknown) => {
+    const text = isStr(description, 4000) ? description : ''
+    const report = await buildDiagnostics(extra)
+    const dir = path.join(app.getPath('documents'), 'Arnav Xbox Streaming', 'Reports')
+    fs.mkdirSync(dir, { recursive: true })
+    const name = `report-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`
+    const file = path.join(dir, name)
+    fs.writeFileSync(file, JSON.stringify({ description: redactString(text), ...report }, null, 2), 'utf8')
+    if (!captureMode()) shell.showItemInFolder(file)
+    return { file, url: issueUrl(text, report as never, name) }
+  })
+}
+
+/** Development capture runs never open the browser or Explorer; they record what would open. */
+function captureMode(): boolean {
+  return !app.isPackaged && !!process.env.NEXUS_CAPTURE
 }
 
 // ---------------------------------------------------------------------------------------------

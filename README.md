@@ -69,7 +69,7 @@ Please read this before relying on it:
 | Official Xbox imagery | Not bundled. Licensed assets can be added through brand slots, see [docs/BRAND_ASSETS.md](docs/BRAND_ASSETS.md). |
 | Microphone | Experimental, off by default. |
 
-See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist in [TESTING.md](TESTING.md). Bug reports with an exported diagnostic report (Network Lab › Export report) are very welcome.
+See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and the manual test checklist in [TESTING.md](TESTING.md). Bug reports are very welcome: **Report a problem** (Settings › About, Network Lab or Ctrl K) opens a pre-filled issue and saves a privacy-safe diagnostics file to attach.
 
 ## Keyboard shortcuts while streaming
 

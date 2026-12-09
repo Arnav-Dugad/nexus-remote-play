@@ -603,3 +603,23 @@ describe('token refresh', () => {
     expect(calls.filter((c) => c.url.includes('xsts.auth.xboxlive.com')).length).toBe(before) // no new web XSTS
   })
 })
+
+describe('problem report issue link', async () => {
+  const { issueUrl } = await import('../src/main/problemReport')
+  it('fills in a short, redacted summary and stays within GitHub link limits', () => {
+    const report = {
+      app: { version: '0.65.0', os: '10.0.26300' },
+      hardware: { gpus: [{ device: 'NVIDIA GeForce RTX 4060 Laptop GPU', active: true }], displays: [{ width: 1920, height: 1200, refreshHz: 165, primary: true }] },
+      sessions: [{ summary: { resolution: '1280x720', resolutionsSeen: [{ resolution: '1280x720' }], medianRttMs: 2, stabilityScore: 97, lossPct: 0, codec: 'H264 Main L4.2', candidateType: 'host' }, endReason: 'user', startedAt: 0, endedAt: 120_000 }],
+      logs: Array.from({ length: 50 }, (_, i) => ({ level: i % 2 ? 'warn' : 'info', scope: 'http', message: `GET titlehub.xboxlive.com/users/xuid(2535417658439558)/x -> 500 ${'z'.repeat(400)}` }))
+    }
+    const url = issueUrl('Picture froze\nthen it disconnected. Mail me at a@b.com', report, 'report-1.json')
+    expect(url.startsWith('https://github.com/Arnav-Dugad/nexus-remote-play/issues/new?title=Picture%20froze&body=')).toBe(true)
+    const body = decodeURIComponent(url.split('&body=')[1])
+    expect(body).toContain('1280x720 · H264 Main L4.2 · 2 ms · stability 97')
+    expect(body).toContain('RTX 4060')
+    expect(body).not.toContain('2535417658439558')
+    expect(body).not.toContain('a@b.com')
+    expect(url.length).toBeLessThan(8000)
+  })
+})

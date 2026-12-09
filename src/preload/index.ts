@@ -116,7 +116,8 @@ const api: NexusApi = {
   logs: {
     recent: () => invoke(IPC.logsRecent),
     write: (level, scope, message) => ipcRenderer.send(IPC.logsWrite, level, scope, message),
-    exportReport: (extra) => invoke(IPC.logsExport, extra)
+    exportReport: (extra) => invoke(IPC.logsExport, extra),
+    reportProblem: (description, extra) => invoke(IPC.logsReportProblem, description, extra)
   }
 }
 

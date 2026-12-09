@@ -4095,6 +4095,7 @@ html[data-reduced-motion='true'] .focus-glider {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  align-items: start;
   gap: 8px;
 }
 .ach-row {
@@ -5368,4 +5369,48 @@ html[data-reduced-motion='true'] .osk-caret {
 .xbox-mark {
   display: block;
   pointer-events: none;
+}
+
+/* Achievement rows open to show guide links */
+.ach-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+.ach-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.ach-main:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.ach-guides {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px 12px 72px;
+  font-size: 13px;
+  animation: np-in 200ms ease both;
+}
+
+/* Report a problem */
+textarea.report-text {
+  height: auto;
+  min-height: 110px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.5;
+  font: inherit;
 }

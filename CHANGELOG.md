@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.65.0 (2026-12-09)
+
+- **Report a problem**: describe what went wrong and the app opens a GitHub issue with your words, app version, PC and last session filled in, ready for you to check before posting. A full diagnostics file is saved to Documents › Arnav Xbox Streaming › Reports for you to attach. It's in Settings › About, Network Lab, search (Ctrl K) and on the stream error screen.
+- **Achievement guides**: click any locked achievement on a game page for **Watch a guide** (YouTube) or **Read tips** (TrueAchievements), searched for that exact game and achievement.
+- Diagnostics files now also hide Xbox user IDs inside service addresses and console IDs (found in a diagnostic report).
+
 ## 0.64.2 (2026-12-09)
 
 - New picture slot `xbox-button`: put an Xbox button logo you're allowed to use into the brand folder (Settings › Display › Custom console and brand images) and the on-screen controller and controller diagrams show it on the Xbox button.

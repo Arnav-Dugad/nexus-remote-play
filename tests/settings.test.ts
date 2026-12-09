@@ -208,3 +208,13 @@ describe('moving a setup to another PC', async () => {
     expect(withImages.images?.map((i) => i.name)).toEqual(['controller.png'])
   })
 })
+
+describe('privacy redaction in service addresses', () => {
+  it('removes Xbox user IDs and console IDs from logged URLs', () => {
+    const line = 'GET titlehub.xboxlive.com/users/xuid(2535417658439558)/titles/titlehistory -> 200; xccs lists/installedApps?deviceId=F4000EF5F20A1653'
+    const out = redactString(line)
+    expect(out).not.toContain('2535417658439558')
+    expect(out).not.toContain('F4000EF5F20A1653')
+    expect(out).toContain('xuid([redacted])')
+  })
+})

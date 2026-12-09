@@ -313,3 +313,12 @@ describe('this week on Xbox (daily snapshots)', async () => {
     expect(Object.keys(old)).toEqual(['2026-12-10'])
   })
 })
+
+describe('achievement guide links', async () => {
+  const { guideLinks } = await import('../src/renderer/src/lib/achievements')
+  it('builds HTTPS search links with the game and achievement', () => {
+    const l = guideLinks('Forza Horizon 5', 'Keep Calm & Rally On')
+    expect(l.video).toBe('https://www.youtube.com/results?search_query=Forza%20Horizon%205%20Keep%20Calm%20%26%20Rally%20On%20achievement%20guide')
+    expect(l.tips.startsWith('https://www.trueachievements.com/searchresults.aspx?search=Forza%20Horizon%205')).toBe(true)
+  })
+})

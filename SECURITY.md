@@ -30,7 +30,8 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 
 ## Logging and diagnostics
 
-* All log lines and diagnostic reports pass through `src/shared/redact.ts`: JWTs, bearer/XBL3.0 headers, MSA tokens, long opaque blobs, OAuth `code`/`state`, e-mail addresses and public IP addresses are removed; sensitive keys (token, gamertag, xuid, credential…) are masked in structured data. Unit tests cover this.
+* All log lines and diagnostic reports pass through `src/shared/redact.ts`: JWTs, bearer/XBL3.0 headers, MSA tokens, long opaque blobs, OAuth `code`/`state`, e-mail addresses, public IP addresses, Xbox user IDs inside service addresses (`xuid(…)`) and 16-hex-digit console IDs are removed; sensitive keys (token, gamertag, xuid, credential…) are masked in structured data. Unit tests cover this.
+* **Report a problem** sends nothing by itself: it saves the redacted report to Documents and opens a pre-filled GitHub issue in the user's browser, where they read and edit everything before posting. The issue text holds only the redacted description, app version, OS, GPU, display and a one-line summary of the last session.
 * Updater errors are logged as one line (HTTP headers including cookies are dropped).
 * Logs rotate daily and keep 7 days. Crash minidumps are stored locally and **never uploaded**.
 * Arnav Xbox Streaming has **no telemetry**. It contacts only Microsoft/Xbox Live services, your console, GitHub (update checks, which can be turned off) and any STUN/TURN server you configure yourself.

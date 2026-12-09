@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { Callout, Card, InfoTip, StatTile, fmt, Select } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { useXboxStatus } from '../lib/xbl'
+import { openReportProblem } from '../components/ReportProblem'
 import { useStore } from '../lib/store'
 
 interface Finding {
@@ -73,6 +74,9 @@ export function NetworkLab() {
           <p>Measured connection quality between this PC, Xbox streaming servers and your console.</p>
         </div>
         <div className="row">
+          <button className="btn" onClick={() => openReportProblem({ latestSession: rec ? { ...rec, consoleName: '[redacted]', consoleId: '[redacted]' } : null })}>
+            <Icon name="alert" size={16} /> Report a problem
+          </button>
           <button className="btn" onClick={() => void exportReport()}>
             <Icon name="file" size={16} /> Export report
           </button>

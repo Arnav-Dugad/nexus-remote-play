@@ -20,7 +20,11 @@ const PATTERNS: [RegExp, string][] = [
   // OAuth authorization codes in URLs
   [/([?&#](?:code|state)=)[^&\s"']+/g, '$1[redacted]'],
   // e-mail
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[redacted-email]']
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[redacted-email]'],
+  // Xbox user IDs inside service addresses, e.g. /users/xuid(2535…)/ (found in a real report)
+  [/xuid\(\d+\)/gi, 'xuid([redacted])'],
+  // Console IDs (16 upper-case hex characters, e.g. in ?deviceId=… or console paths)
+  [/\b[0-9A-F]{16}\b/g, '[redacted-id]']
 ]
 
 function isPrivateIPv4(ip: string): boolean {

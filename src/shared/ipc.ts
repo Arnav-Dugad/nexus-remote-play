@@ -167,6 +167,8 @@ export interface NexusApi {
     recent(): Promise<LogEntryForUi[]>
     write(level: LogEntryForUi['level'], scope: string, message: string): void
     exportReport(extra: Record<string, unknown>): Promise<IpcResult<string | null>>
+    /** Saves a diagnostics file (shown in Explorer) and returns a pre-filled GitHub issue link. */
+    reportProblem(description: string, extra: Record<string, unknown>): Promise<IpcResult<{ file: string; url: string }>>
   }
 }
 
@@ -246,5 +248,6 @@ export const IPC = {
   updEvent: 'updates:event',
   logsRecent: 'logs:recent',
   logsWrite: 'logs:write',
+  logsReportProblem: 'logs:reportProblem',
   logsExport: 'logs:export'
 } as const

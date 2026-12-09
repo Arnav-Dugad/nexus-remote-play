@@ -3,6 +3,7 @@ import { allProfiles } from '../../../shared/profiles'
 import type { TitleInfo } from '../../../shared/types'
 import { useFriends, useRecentTitles } from '../lib/xbl'
 import { focusFriend } from '../lib/friends'
+import { openReportProblem } from './ReportProblem'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
 import { primaryConsole, useStore } from '../lib/store'
@@ -163,6 +164,7 @@ export function CommandPalette() {
       icon: 'file',
       run: close(() => void nx().logs.exportReport({}).then((r) => r.ok && r.value && s.toast({ title: 'Report saved', body: r.value, tone: 'ok' })))
     })
+    a.push({ id: 'report-problem', group: 'Actions', title: 'Report a problem', icon: 'alert', keywords: 'bug issue help support feedback github', run: close(() => openReportProblem()) })
     a.push({ id: 'fullscreen', group: 'Actions', title: s.fullscreen ? 'Exit fullscreen' : 'Enter fullscreen', icon: 'fullscreen', run: close(() => void nx().app.setFullscreen(!s.fullscreen)) })
     return a
   }, [s, setPaletteOpen, games, friends])
