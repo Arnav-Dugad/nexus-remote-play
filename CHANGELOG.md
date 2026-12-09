@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.70.1 (2026-12-09)
+
+- The shortcut tiles on Home (Keyboard & mouse, Picture, Network, Consoles) keep their text readable on light photos too.
+
 ## 0.70.0 (2026-12-09)
 
 - **Phone as a second screen**: turn it on in Settings › General and scan the QR code with your phone. Your phone then shows the game you're streaming, live latency, frame rate, resolution and bitrate, and the next achievements to go for, updating every second. It works over your home Wi-Fi, needs no app on the phone, and is read-only. The link has a secret key that changes every time you turn it on (or press **New link**), so old links stop working.

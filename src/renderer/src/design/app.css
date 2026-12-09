@@ -1412,7 +1412,8 @@ h2 {
 .tile .tile-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.1) 55%, rgba(0, 0, 0, 0) 100%);
+  /* Strong enough under the text for light photos too (a white console on a white wall). */
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.72) 26%, rgba(0, 0, 0, 0.2) 52%, rgba(0, 0, 0, 0) 72%);
 }
 .tile .tile-icon {
   position: absolute;
@@ -1435,7 +1436,10 @@ h2 {
 }
 .tile .tile-text span {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.82);
+}
+.tile .tile-text {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
 }
 
 /* Console rail tiles */

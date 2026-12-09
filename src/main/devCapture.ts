@@ -1380,7 +1380,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     const broken = async () => {
       await js(`(async () => { for (const i of document.querySelectorAll('.page img')) { i.scrollIntoView({ block: 'center', inline: 'center' }); await new Promise((r) => setTimeout(r, 120)) } })()`)
       await wait(2500)
-      return js(`[...document.querySelectorAll('.page img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.src.slice(0, 80))`)
+      return js(`[...document.querySelectorAll('.page img')].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => (i.parentElement?.className ?? '') + ' ' + i.src.slice(0, 240))`)
     }
     await clickText('.tab', 'Library')
     await wait(10000)
