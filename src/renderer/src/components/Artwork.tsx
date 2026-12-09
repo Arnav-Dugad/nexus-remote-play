@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { ButtonBit, type GamepadState } from '../../../engine/protocol/inputPacket'
 
 /**
@@ -189,91 +189,189 @@ export function ConsoleIllustration({ kind, on, size = 200 }: { kind: ConsoleKin
 }
 
 /**
- * Interactive controller diagram (original artwork, standard twin-stick layout). Shows live input:
- * pressed buttons light up, sticks move, triggers fill.
+ * An Xbox Series controller, drawn to its real proportions and layout, that shows live input:
+ * buttons light up, sticks move, triggers fill as they are squeezed. Original artwork; the Xbox
+ * button shows the user's own logo when one is in the brand folder (slot "xbox-button").
  */
 export function ControllerDiagram({ state, width = 420 }: { state: GamepadState | null; width?: number }) {
   const id = useId().replace(/:/g, '')
   const xboxLogo = useBrandAsset('xbox-button')
   const on = (b: keyof typeof ButtonBit) => !!state && (state.buttons & ButtonBit[b]) !== 0
   const accent = '#2fb872'
-  const btnFill = (b: keyof typeof ButtonBit) => (on(b) ? accent : '#1c2122')
-  const btnText = (b: keyof typeof ButtonBit) => (on(b) ? '#06110b' : '#a9b2ae')
   const lt = state?.lt ?? 0
   const rt = state?.rt ?? 0
-  // Plain render helpers (not components) so React keeps the same SVG nodes on every input frame.
-  const stick = ({ cx, cy, x, y, pressed }: { cx: number; cy: number; x: number; y: number; pressed: boolean }) => (
+  const u = (n: string) => `url(#${id}${n})`
+  // Shell outline (left half mirrored): top edge, shoulder, outer edge, grip, inner curve.
+  const body =
+    'M300 70 C250 70 215 60 172 60 C118 60 84 80 66 122 C49 164 33 246 29 302 C25 352 40 394 84 400 C120 404 144 384 164 360 C184 338 208 330 248 328 L352 328 C392 330 416 338 436 360 C456 384 480 404 516 400 C560 394 575 352 571 302 C567 246 551 164 534 122 C516 80 482 60 428 60 C385 60 350 70 300 70 Z'
+  const leftTrigger = 'M132 68 C146 44 176 34 212 34 C230 34 242 39 244 48 L243 60 C220 58 190 59 162 63 Z'
+  const rightTrigger = 'M468 68 C454 44 424 34 388 34 C370 34 358 39 356 48 L357 60 C380 58 410 59 438 63 Z'
+  const leftBumper = 'M70 118 C82 82 112 58 168 52 C200 49 232 50 254 56 C258 57 259 62 256 66 L250 74 C226 68 198 67 170 69 C124 72 98 92 86 124 Z'
+  const rightBumper = 'M530 118 C518 82 488 58 432 52 C400 49 368 50 346 56 C342 57 341 62 344 66 L350 74 C374 68 402 67 430 69 C476 72 502 92 514 124 Z'
+  const stick = (cx: number, cy: number, x: number, y: number, pressed: boolean) => {
+    const sx = cx + x * 13
+    const sy = cy - y * 13
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r="47" fill="#060607" />
+        <circle cx={cx} cy={cy} r="47" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="1.5" />
+        <circle cx={sx} cy={sy + 3} r="35" fill="rgba(0,0,0,0.6)" />
+        <circle cx={sx} cy={sy} r="35" fill={pressed ? accent : u('cap')} />
+        <circle cx={sx} cy={sy} r="35" fill="none" stroke={pressed ? '#bff5d6' : 'rgba(255,255,255,0.10)'} strokeWidth="1.2" />
+        <circle cx={sx} cy={sy} r="31" fill="none" stroke={pressed ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.05)'} strokeWidth="3" strokeDasharray="1.6 2.4" />
+        <circle cx={sx} cy={sy} r="24" fill={pressed ? '#25a463' : u('dish')} />
+      </g>
+    )
+  }
+  const FACE = { A: '#5dc21e', B: '#f0423c', X: '#3f8ff7', Y: '#f5c518' } as const
+  const face = (b: keyof typeof FACE, cx: number, cy: number) => (
     <g>
-      <circle cx={cx} cy={cy} r="19" fill="#0a0c0d" stroke="#262c2d" />
-      <circle cx={cx + x * 9} cy={cy - y * 9} r="13" fill={pressed ? accent : '#202627'} stroke={pressed ? accent : '#353c3d'} strokeWidth="1.2" />
-      <circle cx={cx + x * 9} cy={cy - y * 9} r="8" fill="none" stroke={pressed ? '#06110b' : '#2e3536'} strokeWidth="1" />
-    </g>
-  )
-  const face = ({ b, cx, cy }: { b: 'A' | 'B' | 'X' | 'Y'; cx: number; cy: number }) => (
-    <g>
-      <circle cx={cx} cy={cy} r="9" fill={btnFill(b)} stroke={on(b) ? accent : '#2e3536'} />
-      <text x={cx} y={cy + 3.6} textAnchor="middle" fontSize="10" fontWeight="700" fill={btnText(b)} fontFamily="Segoe UI, sans-serif">
+      <circle cx={cx} cy={cy + 2.5} r="19.5" fill="rgba(0,0,0,0.55)" />
+      <circle cx={cx} cy={cy} r="19.5" fill={on(b) ? FACE[b] : u('btn')} />
+      <circle cx={cx} cy={cy} r="19.5" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+      <text x={cx} y={cy + 7} textAnchor="middle" fontSize="20" fontWeight="700" fill={on(b) ? '#0b0b0c' : FACE[b]} fontFamily="Segoe UI, sans-serif">
         {b}
       </text>
     </g>
   )
+  const dpadArm = (pressed: boolean, d: string) => <path d={d} fill={pressed ? accent : 'transparent'} />
+  const small = (cx: number, cy: number, pressed: boolean, glyph: ReactNode) => (
+    <g>
+      <circle cx={cx} cy={cy + 1.5} r="11.5" fill="rgba(0,0,0,0.6)" />
+      <circle cx={cx} cy={cy} r="11.5" fill={pressed ? accent : u('btn')} stroke="rgba(255,255,255,0.12)" />
+      <g stroke={pressed ? '#06110b' : '#9aa0a3'} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {glyph}
+      </g>
+    </g>
+  )
   return (
-    <div style={{ position: 'relative', width, maxWidth: '100%' }}>
-      <svg viewBox="0 0 300 200" width="100%" role="img" aria-label="Controller input diagram" style={{ display: 'block', position: 'relative' }}>
+    <div className="controller-art" style={{ width, maxWidth: '100%' }}>
+      <svg viewBox="0 0 600 430" width="100%" role="img" aria-label="Xbox controller showing live input" style={{ display: 'block' }}>
         <defs>
-          <linearGradient id={`${id}shell`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#1a1f20" />
-            <stop offset="1" stopColor="#0e1112" />
+          <radialGradient id={`${id}body`} cx="0.5" cy="0.22" r="0.85">
+            <stop offset="0" stopColor="#2b2d30" />
+            <stop offset="0.45" stopColor="#17181a" />
+            <stop offset="1" stopColor="#09090a" />
+          </radialGradient>
+          <linearGradient id={`${id}rim`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="rgba(255,255,255,0.22)" />
+            <stop offset="0.35" stopColor="rgba(255,255,255,0.05)" />
+            <stop offset="1" stopColor="rgba(255,255,255,0)" />
           </linearGradient>
+          <linearGradient id={`${id}shoulder`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#303235" />
+            <stop offset="1" stopColor="#141516" />
+          </linearGradient>
+          <radialGradient id={`${id}cap`} cx="0.42" cy="0.36" r="0.75">
+            <stop offset="0" stopColor="#3a3c40" />
+            <stop offset="0.7" stopColor="#1b1c1e" />
+            <stop offset="1" stopColor="#0d0d0e" />
+          </radialGradient>
+          <radialGradient id={`${id}dish`} cx="0.5" cy="0.62" r="0.7">
+            <stop offset="0" stopColor="#26282b" />
+            <stop offset="1" stopColor="#111214" />
+          </radialGradient>
+          <radialGradient id={`${id}btn`} cx="0.45" cy="0.32" r="0.8">
+            <stop offset="0" stopColor="#323438" />
+            <stop offset="1" stopColor="#101112" />
+          </radialGradient>
+          <radialGradient id={`${id}glow`} cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="rgba(255,255,255,0.9)" />
+            <stop offset="1" stopColor="rgba(255,255,255,0)" />
+          </radialGradient>
+          <pattern id={`${id}tex`} width="7" height="7" patternUnits="userSpaceOnUse">
+            <circle cx="3.5" cy="3.5" r="1.1" fill="rgba(255,255,255,0.07)" />
+          </pattern>
+          <clipPath id={`${id}clip`}>
+            <path d={body} />
+          </clipPath>
+          <clipPath id={`${id}ltc`}>
+            <path d={leftTrigger} />
+          </clipPath>
+          <clipPath id={`${id}rtc`}>
+            <path d={rightTrigger} />
+          </clipPath>
+          <filter id={`${id}soft`} x="-20%" y="-20%" width="140%" height="160%">
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
         </defs>
-        {/* triggers */}
-        <rect x="58" y="14" width="46" height="16" rx="7" fill="#0f1213" stroke="#262c2d" />
-        <rect x="58" y="14" width={46 * lt} height="16" rx="7" fill={accent} opacity="0.9" />
-        <text x="81" y="25.5" textAnchor="middle" fontSize="9" fill={lt > 0.5 ? '#06110b' : '#a9b2ae'} fontFamily="Segoe UI, sans-serif" fontWeight="600">
-          LT
-        </text>
-        <rect x="196" y="14" width="46" height="16" rx="7" fill="#0f1213" stroke="#262c2d" />
-        <rect x={242 - 46 * rt} y="14" width={46 * rt} height="16" rx="7" fill={accent} opacity="0.9" />
-        <text x="219" y="25.5" textAnchor="middle" fontSize="9" fill={rt > 0.5 ? '#06110b' : '#a9b2ae'} fontFamily="Segoe UI, sans-serif" fontWeight="600">
-          RT
-        </text>
-        {/* bumpers */}
-        <path d="M54 44 Q60 34 84 34 L108 36 L106 44 Z" fill={btnFill('LeftShoulder')} stroke="#2e3536" />
-        <path d="M246 44 Q240 34 216 34 L192 36 L194 44 Z" fill={btnFill('RightShoulder')} stroke="#2e3536" />
+
+        {/* floor shadow */}
+        <ellipse cx="300" cy="404" rx="250" ry="18" fill="rgba(0,0,0,0.55)" filter={`url(#${id}soft)`} />
+
+        {/* triggers, behind the shell; they fill from the bottom as they are squeezed */}
+        <path d={leftTrigger} fill={u('shoulder')} stroke="rgba(255,255,255,0.08)" />
+        <rect x="120" y={62 - 30 * lt} width="130" height={30 * lt} fill={accent} opacity="0.85" clipPath={u('ltc')} />
+        <path d={rightTrigger} fill={u('shoulder')} stroke="rgba(255,255,255,0.08)" />
+        <rect x="350" y={62 - 30 * rt} width="130" height={30 * rt} fill={accent} opacity="0.85" clipPath={u('rtc')} />
+
         {/* shell */}
-        <path
-          d="M78 44 L222 44 Q262 44 272 86 L286 150 Q292 182 266 186 Q248 188 232 164 L214 138 Q206 130 194 130 L106 130 Q94 130 86 138 L68 164 Q52 188 34 186 Q8 182 14 150 L28 86 Q38 44 78 44 Z"
-          fill={`url(#${id}shell)`}
-          stroke="#2a3132"
-          strokeWidth="1.2"
-        />
-        <path d="M78 46 L222 46" stroke="#ffffff" strokeOpacity="0.06" />
-        {/* centre buttons */}
-        <circle cx="150" cy="66" r="11" fill={btnFill('Nexus')} stroke={on('Nexus') ? accent : '#2e3536'} />
-        {xboxLogo ? (
-          <image href={xboxLogo} x="143" y="59" width="14" height="14" style={{ filter: on('Nexus') ? 'brightness(0)' : 'brightness(0.6)' }} />
-        ) : (
-          <circle cx="150" cy="66" r="5" fill="none" stroke={on('Nexus') ? '#06110b' : '#4a5253'} strokeWidth="1.4" />
-        )}
-        <rect x="124" y="84" width="12" height="7" rx="3.5" fill={btnFill('View')} stroke="#2e3536" />
-        <rect x="164" y="84" width="12" height="7" rx="3.5" fill={btnFill('Menu')} stroke="#2e3536" />
-        {/* sticks: offset layout */}
-        {stick({ cx: 86, cy: 80, x: state?.lx ?? 0, y: state?.ly ?? 0, pressed: on('LeftThumb') })}
-        {stick({ cx: 182, cy: 112, x: state?.rx ?? 0, y: state?.ry ?? 0, pressed: on('RightThumb') })}
-        {/* d-pad */}
-        <g transform="translate(118 112)">
-          <rect x="-6" y="-19" width="12" height="38" rx="2.5" fill="#0f1213" stroke="#2e3536" />
-          <rect x="-19" y="-6" width="38" height="12" rx="2.5" fill="#0f1213" stroke="#2e3536" />
-          <rect x="-5" y="-18" width="10" height="12" rx="2" fill={on('DPadUp') ? accent : 'transparent'} />
-          <rect x="-5" y="6" width="10" height="12" rx="2" fill={on('DPadDown') ? accent : 'transparent'} />
-          <rect x="-18" y="-5" width="12" height="10" rx="2" fill={on('DPadLeft') ? accent : 'transparent'} />
-          <rect x="6" y="-5" width="12" height="10" rx="2" fill={on('DPadRight') ? accent : 'transparent'} />
+        <path d={body} fill={u('body')} />
+        <g clipPath={u('clip')}>
+          {/* textured grips */}
+          <ellipse cx="66" cy="338" rx="64" ry="104" fill={u('tex')} />
+          <ellipse cx="534" cy="338" rx="64" ry="104" fill={u('tex')} />
+          {/* raised centre where the Xbox button sits */}
+          <ellipse cx="300" cy="122" rx="110" ry="62" fill="rgba(255,255,255,0.035)" filter={`url(#${id}soft)`} />
         </g>
-        {/* face buttons */}
-        {face({ b: 'Y', cx: 216, cy: 62 })}
-        {face({ b: 'X', cx: 198, cy: 80 })}
-        {face({ b: 'B', cx: 234, cy: 80 })}
-        {face({ b: 'A', cx: 216, cy: 98 })}
+        <path d={body} fill="none" stroke={u('rim')} strokeWidth="2" />
+
+        {/* bumpers */}
+        <path d={leftBumper} fill={on('LeftShoulder') ? accent : u('shoulder')} stroke="rgba(255,255,255,0.12)" />
+        <path d={rightBumper} fill={on('RightShoulder') ? accent : u('shoulder')} stroke="rgba(255,255,255,0.12)" />
+
+        {/* Xbox button */}
+        {on('Nexus') && <circle cx="300" cy="118" r="44" fill={u('glow')} opacity="0.35" />}
+        <circle cx="300" cy="118" r="29" fill="#070708" />
+        <circle cx="300" cy="118" r="25" fill={u('btn')} stroke="rgba(255,255,255,0.14)" />
+        {xboxLogo ? (
+          <image href={xboxLogo} x="286" y="104" width="28" height="28" style={{ opacity: on('Nexus') ? 1 : 0.75 }} />
+        ) : (
+          <g stroke={on('Nexus') ? '#ffffff' : '#c8cccf'} strokeWidth="2.6" fill="none" strokeLinecap="round">
+            <circle cx="300" cy="118" r="12" />
+            <path d="M293 111l14 14M307 111l-14 14" />
+          </g>
+        )}
+
+        {/* View, Share, Menu */}
+        {small(250, 170, on('View'), (
+          <>
+            <rect x="243.5" y="164" width="8" height="6.5" rx="1.2" />
+            <rect x="248" y="168.5" width="8" height="6.5" rx="1.2" />
+          </>
+        ))}
+        {small(350, 170, on('Menu'), <path d="M344.5 165.5h11M344.5 170h11M344.5 174.5h11" />)}
+        <rect x="289" y="194" width="22" height="11" rx="5.5" fill={u('btn')} stroke="rgba(255,255,255,0.12)" />
+        <path d="M300 197v5M297.5 199l2.5-2.5 2.5 2.5" stroke="#9aa0a3" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+
+        {/* sticks: offset, left high and right low */}
+        {stick(178, 168, state?.lx ?? 0, state?.ly ?? 0, on('LeftThumb'))}
+        {stick(362, 262, state?.rx ?? 0, state?.ry ?? 0, on('RightThumb'))}
+
+        {/* hybrid d-pad: a faceted dish with a cross */}
+        <g>
+          <circle cx="238" cy="262" r="43" fill="#060607" />
+          <circle cx="238" cy="262" r="39" fill={u('dish')} stroke="rgba(255,255,255,0.08)" />
+          {Array.from({ length: 16 }, (_, i) => {
+            const a = (i / 16) * Math.PI * 2
+            return <line key={i} x1={238 + Math.cos(a) * 30} y1={262 + Math.sin(a) * 30} x2={238 + Math.cos(a) * 38} y2={262 + Math.sin(a) * 38} stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
+          })}
+          <path d="M228 230h20a3 3 0 0 1 3 3v19h19a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-19v19a3 3 0 0 1-3 3h-20a3 3 0 0 1-3-3v-19h-19a3 3 0 0 1-3-3v-14a3 3 0 0 1 3-3h19v-19a3 3 0 0 1 3-3z" fill={u('btn')} stroke="rgba(255,255,255,0.14)" />
+          {dpadArm(on('DPadUp'), 'M229 232h18v20h-18z')}
+          {dpadArm(on('DPadDown'), 'M229 272h18v20h-18z')}
+          {dpadArm(on('DPadLeft'), 'M207 253h20v18h-20z')}
+          {dpadArm(on('DPadRight'), 'M249 253h20v18h-20z')}
+          <circle cx="238" cy="262" r="5" fill="rgba(0,0,0,0.35)" />
+        </g>
+
+        {/* A B X Y */}
+        {face('Y', 438, 128)}
+        {face('X', 400, 166)}
+        {face('B', 476, 166)}
+        {face('A', 438, 204)}
+
+        {/* expansion port */}
+        <rect x="286" y="318" width="28" height="7" rx="2" fill="#050505" stroke="rgba(255,255,255,0.06)" />
       </svg>
     </div>
   )

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.73.0 (2026-12-09)
+
+- **A real Xbox controller** in Settings › Controls. It's drawn to the Xbox Series controller's real shape and layout: textured grips, offset sticks, the round hybrid D-pad, coloured A/B/X/Y letters, View, Share and Menu, and bumpers with triggers behind them. It shows your controller live, so buttons light up, the sticks move and the triggers fill as you squeeze. The Xbox button shows your own logo from the brand folder.
+- **Xbox icons throughout**, from Microsoft's Fluent UI set:
+  - Achievements: gold trophies, ribbons and medals; padlocks on locked ones; a star ribbon for rare unlocks.
+  - Controller hints: real A, B, X and Y buttons in their colours, plus bumpers, triggers, View and Menu.
+  - The rest: console and controller icons, a controller-with-battery indicator, and icons on the Home, Games and Friends tabs and section titles.
+
 ## 0.72.1 (2026-12-09)
 
 - **Games** is just your games: the console from Home, a search box and the covers. No console picker, storage bar, apps tab or sort menu.

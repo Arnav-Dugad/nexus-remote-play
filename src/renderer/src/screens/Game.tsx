@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AchievementInfo, GameDetails, GameFeature, TitleInfo } from '../../../shared/types'
+import { AchievementArt } from '../components/AchievementArt'
+import { Glyph } from '../components/Glyph'
 import { Icon } from '../components/Icon'
 import { nx } from '../lib/bridge'
 import { playGame } from '../lib/play'
@@ -241,7 +243,7 @@ export function GameScreen() {
             <section className="ach-hunter" aria-label="Achievements">
               <div className="row between" style={{ alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
                 <h2 className="rail-title" style={{ margin: 0 }}>
-                  Achievements <span className="rail-count">{ach.earned} of {ach.list.length} unlocked</span>
+                  <Glyph name="trophy-color" size={24} /> Achievements <span className="rail-count">{ach.earned} of {ach.list.length} unlocked</span>
                 </h2>
                 <div className="lib-search">
                   <Icon name="search" size={15} />
@@ -284,7 +286,9 @@ export function GameScreen() {
         <aside className="game-side">
           {counts && (
             <section className="side-card">
-              <h3>Your progress</h3>
+              <h3 className="side-title">
+                <Glyph name="trophy-filled" size={18} /> Your progress
+              </h3>
               <div className="row" style={{ gap: 16 }}>
                 <div className="big-ring" style={{ ['--p' as string]: `${progress ?? 0}` }}>
                   <span>{progress ?? 0}%</span>
@@ -305,7 +309,7 @@ export function GameScreen() {
                   <ul className="up-next">
                     {nextUp.map((a) => (
                       <li key={a.id}>
-                        <span className="icon">{a.icon ? <img src={artUrl(a.icon, 80)} alt="" /> : <Icon name="trophy" size={14} />}</span>
+                        <span className="icon"><AchievementArt a={a} size={14} px={80} /></span>
                         <span className="txt">
                           <strong>{a.name}</strong>
                           <span>{a.description}</span>
@@ -323,7 +327,9 @@ export function GameScreen() {
           )}
           {friends.length > 0 && (
             <section className="side-card">
-              <h3>Playing now</h3>
+              <h3 className="side-title">
+                <Glyph name="xbox-console-regular" size={18} /> Playing now
+              </h3>
               {friends.map((f) => (
                 <div key={f.xuid} className="row" style={{ gap: 10 }}>
                   <span className="mini-pic">{f.picture ? <img src={artUrl(f.picture, 64)} alt="" /> : f.gamertag.slice(0, 1)}</span>
@@ -334,7 +340,9 @@ export function GameScreen() {
           )}
           {played.length > 0 && (
             <section className="side-card">
-              <h3>Friends who play this</h3>
+              <h3 className="side-title">
+                <Glyph name="people-game-controller-regular" size={18} /> Friends who play this
+              </h3>
               <ul className="who-played">
                 {played.slice(0, 6).map(({ friend: f, game: fg }) => (
                   <li key={f.xuid}>
@@ -352,7 +360,9 @@ export function GameScreen() {
           )}
           {((mine && mine.sessions > 0) || (title?.minutesPlayed ?? 0) > 0) && (
             <section className="side-card">
-              <h3>Your time</h3>
+              <h3 className="side-title">
+                <Glyph name="games-regular" size={18} /> Your time
+              </h3>
               {(title?.minutesPlayed ?? 0) > 0 && (
                 <div className="row between">
                   <span className="muted">Played on Xbox</span>
@@ -416,7 +426,7 @@ function AchievementRow({ a, i, game }: { a: AchievementInfo; i: number; game: s
   return (
     <li className={`ach-row ${a.unlocked ? 'unlocked' : 'locked'} ${open ? 'open' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }}>
       <button className="ach-main" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className="ach-icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+        <span className="ach-icon"><AchievementArt a={a} /></span>
         <span className="ach-txt">
           <strong>{a.name}</strong>
           <span>{a.description}</span>

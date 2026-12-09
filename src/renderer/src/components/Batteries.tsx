@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PadBattery } from '../../../shared/types'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
+import { Glyph } from './Glyph'
 
 const LEVEL = ['empty', 'low', 'medium', 'full'] as const
 
@@ -15,17 +16,9 @@ export function useBatteries(): PadBattery[] {
   return list
 }
 
+/** A controller with its battery, the way Xbox draws it: red when it is running low. */
 function BatteryGlyph({ level }: { level: 0 | 1 | 2 | 3 }) {
-  const color = level <= 1 ? '#f0423c' : '#fff'
-  return (
-    <svg width="22" height="12" viewBox="0 0 22 12" aria-hidden>
-      <rect x="0.75" y="0.75" width="18" height="10.5" rx="2.5" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" />
-      <rect x="19.5" y="3.5" width="2" height="5" rx="1" fill="rgba(255,255,255,0.6)" />
-      {[0, 1, 2].map((i) => (
-        <rect key={i} x={2.75 + i * 5.2} y="2.75" width="4.4" height="6.5" rx="1" fill={i < Math.max(1, level) ? color : 'transparent'} />
-      ))}
-    </svg>
-  )
+  return <Glyph name={level <= 1 ? 'controller-battery-low' : 'controller-battery-full'} size={22} style={{ color: level <= 1 ? '#f0423c' : 'var(--text-2)' }} />
 }
 
 /** Top-bar indicator for wireless controllers; warns once per controller when a battery gets low. */

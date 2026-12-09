@@ -135,6 +135,33 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'controller') {
+    // The controller drawing in Settings › Controls, at rest and with input (window.__fakePad).
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Settings')
+    await clickText('.nav-item', 'Controls')
+    await wait(600)
+    await shot('controller-01-rest')
+    // A + LB + D-pad up + Xbox button, left stick right, right stick down-left, RT 70 %.
+    await js(`window.__fakePad = { index: 0, buttons: 16 | 4096 | 256 | 2, lx: 0.9, ly: 0, rx: -0.6, ry: -0.6, lt: 0, rt: 0.7 }`)
+    await wait(400)
+    await shot('controller-02-input')
+    await js(`window.__fakePad = { index: 0, buttons: 32 | 64 | 128 | 8 | 4 | 8192 | 16384 | 1024, lx: 0, ly: 0.8, rx: 0, ry: 0, lt: 1, rt: 0 }`)
+    await wait(400)
+    await shot('controller-03-input')
+    await js(`window.__fakePad = undefined`)
+    await js(`document.querySelectorAll('details.disclosure')[0].open = true`)
+    await js(`document.querySelector('details.disclosure')?.scrollIntoView({ block: 'start' })`)
+    await wait(400)
+    await shot('controller-04-remap')
+    await clickText('.tab', 'Home')
+    await wait(1200)
+    await shot('controller-05-home')
+    app.quit()
+    return
+  }
   if (only === 'simple') {
     // The simplified app: three tabs, Home with the console menu, Settings' five sections, first run.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
@@ -151,7 +178,7 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     await js(`document.querySelector('[aria-label="More for this console"]')?.click()`)
     await wait(400)
     await shot('simple-03-console-menu')
-    const menu = await js(`[...document.querySelectorAll('.menu button')].map((b) => b.textContent.trim())`)
+    const menu = await js(`[...document.querySelectorAll('.console-menu button')].map((b) => b.textContent.trim())`)
     await js(`document.querySelector('[aria-label="More for this console"]')?.click()`)
     const switcher = await js(`[...document.querySelectorAll('.console-switch button')].map((b) => b.textContent.trim())`)
     await clickText('.tab', 'Settings')

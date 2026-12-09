@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StreamSession, type SessionState } from '../../../engine/streamSession'
 import type { AchievementSummary, KbmLayout, StreamStatsSnapshot, TitleInfo, UserFacingError } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset } from '../components/Artwork'
+import { AchievementArt } from '../components/AchievementArt'
 import { Icon, type IconName } from '../components/Icon'
 import { PerformanceOverlay } from '../components/PerformanceOverlay'
 import { Modal, Segmented, Slider, Switch } from '../components/ui'
@@ -900,7 +901,7 @@ function AchievementsPanel({ titleId, title }: { titleId: string; title: string 
         {list.length === 0 && <p className="muted">{showUnlocked ? 'Nothing unlocked yet.' : 'Everything unlocked. Nice.'}</p>}
         {list.slice(0, 60).map((a) => (
           <div key={a.id} className={`ach ${a.unlocked ? 'done' : ''}`}>
-            <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+            <span className="icon"><AchievementArt a={a} /></span>
             <span className="text">
               <strong>{a.name}</strong>
               <span>{a.description}</span>

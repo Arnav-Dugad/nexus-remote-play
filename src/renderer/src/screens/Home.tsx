@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AchievementInfo, ConsoleInfo, TitleInfo } from '../../../shared/types'
 import { ConsoleVisual, consoleKind, useBrandAsset, type BrandSlot } from '../components/Artwork'
+import { AchievementArt } from '../components/AchievementArt'
+import { Glyph } from '../components/Glyph'
 import { Icon } from '../components/Icon'
 import { SignInPanel } from '../components/SignIn'
 import { GameAmbience } from '../components/GameAmbience'
@@ -143,7 +145,9 @@ function Stage({ c, running }: { c: ConsoleInfo; running: (TitleInfo & { detail?
           <div className="console-switch" role="group" aria-label="Other consoles">
             {others.map((o) => (
               <button key={o.serverId} className="chip" onClick={() => void s.saveSettings((x) => ({ ...x, favoriteConsoleId: o.serverId }))}>
-                <span className={`dot ${powerLabel(o.powerState).tone}`} /> {o.name}
+                <Glyph name={consoleKind(o.consoleType) === 'classic' ? 'xbox-one-console-regular' : 'xbox-console-regular'} size={16} />
+                {o.name}
+                <span className={`dot ${powerLabel(o.powerState).tone}`} />
               </button>
             ))}
           </div>
@@ -248,7 +252,7 @@ function SummarySheet() {
             <ul>
               {unlocks.slice(0, 4).map((a) => (
                 <li key={`${a.game}-${a.id}`} title={`${a.description} (${a.game})`}>
-                  <span className="icon">{a.icon ? <img src={artUrl(a.icon, 64)} alt="" /> : <Icon name="trophy" size={14} />}</span>
+                  <span className="icon"><AchievementArt a={a} size={14} px={64} /></span>
                   <span>{a.name}</span>
                   {a.gamerscore > 0 && <b>{a.gamerscore} G</b>}
                 </li>
@@ -310,7 +314,7 @@ function FriendsRail() {
     <section>
       <div className="row between">
         <h2 className="rail-title">
-          Friends <span className="rail-count">{online ? `${online} online` : 'nobody online'}</span>
+          <Glyph name="people-game-controller-regular" size={22} /> Friends <span className="rail-count">{online ? `${online} online` : 'nobody online'}</span>
         </h2>
         <div className="row" style={{ gap: 6 }}>
           <button
@@ -372,7 +376,9 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
   if (games === null)
     return (
       <section>
-        <h2 className="rail-title">Recently played</h2>
+        <h2 className="rail-title">
+        <Glyph name="games-regular" size={22} /> Recently played
+      </h2>
         <div className="game-rail">
           {[0, 1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="skeleton" style={{ aspectRatio: '1' }} />
@@ -384,7 +390,9 @@ function RecentGames({ primary, onLoaded }: { primary: ConsoleInfo | null; onLoa
   const play = (g: TitleInfo) => playGame(s, primary, g)
   return (
     <section>
-      <h2 className="rail-title">Recently played</h2>
+      <h2 className="rail-title">
+        <Glyph name="games-regular" size={22} /> Recently played
+      </h2>
       <div className="game-rail stagger">
         {games.slice(0, 18).map((g, i) => (
           <button key={g.titleId} className={`game ${i === 0 ? 'jump' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }} onClick={(e) => (i === 0 ? void play(g) : openGame(s, { name: g.name, titleId: g.titleId, productId: g.productId, image: g.image }, e.currentTarget.querySelector<HTMLElement>('.art')))} title={i === 0 ? `Play ${g.name}` : `${g.name}: open game page`}>
@@ -444,7 +452,7 @@ function ConsoleMenu({ c }: { c: ConsoleInfo }) {
         <Icon name="more" size={20} />
       </button>
       {open && (
-        <div className="menu" role="menu">
+        <div className="console-menu" role="menu">
           <button role="menuitem" onClick={() => (setOpen(false), setConfirm('Reboot'))}>
             <Icon name="refresh" size={16} /> Restart
           </button>

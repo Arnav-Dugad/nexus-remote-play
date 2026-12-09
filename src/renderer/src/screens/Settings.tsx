@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_BUTTON_MAP, DEFAULT_CONTROLLER, DEFAULT_KEY_MAP, DEFAULT_MOUSE_MAP, KEY_TARGETS, MOUSE_INPUTS, MOUSE_TARGETS, XBOX_BUTTONS } from '../../../shared/settings'
 import type { BackupSummary } from '../../../shared/types'
 import { ConnectionCheck } from '../components/ConnectionCheck'
+import { ControllerPreview } from '../components/ControllerPreview'
 import { Icon, type IconName } from '../components/Icon'
 import { keyLabel, MOUSE_LABEL, TARGET_LABEL } from '../components/KeyGuide'
 import { PhoneCompanionField } from '../components/PhoneCompanion'
@@ -10,6 +11,10 @@ import { SignInPanel } from '../components/SignIn'
 import { Callout, Card, Field, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { useStore } from '../lib/store'
+import { PadGlyph } from '../components/ButtonHints'
+
+// Controller buttons drawn as Xbox does, next to their names when remapping.
+const BUTTON_GLYPH: Record<string, Parameters<typeof PadGlyph>[0]['b'] | undefined> = { A: 'A', B: 'B', X: 'X', Y: 'Y', LeftShoulder: 'LB', RightShoulder: 'RB', LeftTrigger: 'LT', RightTrigger: 'RT', View: 'View', Menu: 'Menu' }
 
 /**
  * Only what needs the player. Everything the app can decide (stream quality, network, GPU, audio
@@ -169,6 +174,7 @@ function ControlsSection() {
   return (
     <>
       <Card title="Controller" icon="gamepad">
+        <ControllerPreview />
         <Field title="Vibration" description="Rumble from the game on your controller">
           <Switch label="Vibration" checked={c.vibration} onChange={(v) => setC({ vibration: v })} />
         </Field>
@@ -176,7 +182,7 @@ function ControlsSection() {
           <summary>Change button mapping</summary>
           <div className="grid cols-2" style={{ columnGap: 'var(--s8)' }}>
             {XBOX_BUTTONS.map((b) => (
-              <Field key={b} title={TARGET_LABEL[b] ?? b}>
+              <Field key={b} title={TARGET_LABEL[b] ?? b} lead={BUTTON_GLYPH[b] && <PadGlyph b={BUTTON_GLYPH[b]!} size={20} />}>
                 <span className="kbd">#{c.buttonMap[b]}</span>
                 <button className="btn sm" onClick={() => (setTarget(b), setCap(b))}>
                   {cap === b ? 'Press a button…' : 'Remap'}

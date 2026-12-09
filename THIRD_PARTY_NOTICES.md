@@ -43,6 +43,19 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 AMD, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. Arnav Xbox Streaming is not endorsed by AMD.
 
+## Icons
+
+`src/renderer/src/components/glyphs.ts` is generated from these icon sets (the Xbox logo is not included; it is only ever loaded from the user's own brand folder):
+
+| Icons | Copyright | License |
+|---|---|---|
+| [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): trophies, medals, ribbons, stars, locks, controller buttons, bumpers, triggers, consoles, controllers, games, chat | Copyright (c) 2020 Microsoft Corporation | MIT |
+| [Material Design Icons](https://pictogrammers.com/library/mdi/): controller battery, View and Menu buttons, trophy variants | Copyright (c) Pictogrammers | Apache License 2.0 |
+
+The Apache License 2.0 text is at https://www.apache.org/licenses/LICENSE-2.0.
+
+The controller drawing (`ControllerDiagram`) is original artwork made for this app.
+
 ## Runtime and build dependencies
 
 | Component | License |
@@ -51,6 +64,7 @@ AMD, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. Arnav Xbo
 | electron-updater, electron-builder | MIT |
 | React, React DOM | MIT |
 | koffi (calls Windows XInput for controller battery levels) | MIT |
+| qrcode-generator (QR codes for the phone companion), Kazuhiko Arase | MIT |
 | Vite, electron-vite, Vitest, TypeScript | MIT / Apache-2.0 (TypeScript) |
 | axe-core (development only: accessibility audit; not shipped in the app) | MPL-2.0 |
 

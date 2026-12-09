@@ -39,11 +39,14 @@ export function Slider({ value, min, max, step = 0.01, onChange, label, format }
   )
 }
 
-export function Field({ title, description, children, id }: { title: string; description?: ReactNode; children: ReactNode; id?: string }) {
+export function Field({ title, description, children, id, lead }: { title: string; description?: ReactNode; children: ReactNode; id?: string; lead?: ReactNode }) {
   return (
     <div className="field" id={id} data-search={`${title} ${typeof description === 'string' ? description : ''}`.toLowerCase()}>
       <div className="label">
-        <strong>{title}</strong>
+        <strong className={lead ? 'with-lead' : undefined}>
+          {lead}
+          {title}
+        </strong>
         {description && <span>{description}</span>}
       </div>
       <div className="control">{children}</div>

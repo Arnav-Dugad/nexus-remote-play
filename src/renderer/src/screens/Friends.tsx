@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FriendInfo, TitleInfo } from '../../../shared/types'
 import { Icon } from '../components/Icon'
+import { Glyph } from '../components/Glyph'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
 import { compareGames, filterFriends, headToHead, popularWithFriends, takeFriendFocus, takeMessagesView, type ComparedGame, type FriendFilter, type Matchup } from '../lib/friends'
@@ -93,7 +94,7 @@ export function FriendsScreen() {
         <MessagesView friends={friends} onOpenFriend={openFriend} />
       ) : friends && friends.length === 0 ? (
         <div className="empty" style={{ padding: '60px 0' }}>
-          <Icon name="user" size={34} />
+          <Glyph name="people-game-controller-regular" size={40} />
           <strong>No friends yet</strong>
           <span className="muted">Add friends on your Xbox or in the Xbox app and they'll show up here.</span>
         </div>
@@ -323,7 +324,7 @@ function PopularRail({ friends }: { friends: FriendInfo[] | null }) {
   return (
     <section aria-label="Popular with your friends">
       <h2 className="rail-title">
-        Popular with your friends <span className="rail-count">played in the last 30 days</span>
+        <Glyph name="games-regular" size={22} /> Popular with your friends <span className="rail-count">played in the last 30 days</span>
       </h2>
       <div className="popular-rail stagger">
         {popular.map((g, i) => (

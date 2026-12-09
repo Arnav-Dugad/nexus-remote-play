@@ -5857,7 +5857,7 @@ textarea.report-text {
   justify-content: center;
   flex: none;
 }
-.menu {
+.console-menu {
   position: absolute;
   /* Beside the button: the stage card clips anything that hangs below it. */
   left: calc(100% + 8px);
@@ -5872,7 +5872,7 @@ textarea.report-text {
   backdrop-filter: blur(16px);
   animation: rise 160ms var(--ease) both;
 }
-.menu button {
+.console-menu button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -5887,8 +5887,8 @@ textarea.report-text {
   text-align: left;
   cursor: pointer;
 }
-.menu button:hover,
-.menu button:focus-visible {
+.console-menu button:hover,
+.console-menu button:focus-visible {
   background: var(--surface-3);
 }
 
@@ -6027,4 +6027,82 @@ textarea.report-text {
 .onboard-warn {
   color: var(--warn);
   margin: 0;
+}
+
+/* Controller button glyphs (Fluent UI): Xbox colours for A/B/X/Y */
+.pad-glyph.g {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-2);
+}
+.pad-glyph.g.a {
+  color: #5dc21e;
+}
+.pad-glyph.g.b {
+  color: #f0423c;
+}
+.pad-glyph.g.x {
+  color: #3f8ff7;
+}
+.pad-glyph.g.y {
+  color: #f5c518;
+}
+.glyph {
+  flex: none;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tab .glyph {
+  opacity: 0.85;
+}
+.rail-title > .glyph {
+  vertical-align: -5px;
+  margin-right: 8px;
+}
+.profile-hero .gs > .glyph {
+  align-self: center;
+}
+.side-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.side-title .glyph {
+  color: var(--accent-text);
+}
+.field .label strong.with-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Live controller (Settings › Controls) */
+.controller-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 18px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.controller-art svg text {
+  pointer-events: none;
+  user-select: none;
+}
+.controller-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.controller-status.on {
+  color: var(--text-2);
+}
+.controller-status.on .glyph {
+  color: var(--accent-text);
 }

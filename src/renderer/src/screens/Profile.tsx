@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AchievementInfo, AchievementSummary, TitleInfo } from '../../../shared/types'
+import { AchievementArt } from '../components/AchievementArt'
+import { Glyph } from '../components/Glyph'
 import { Icon } from '../components/Icon'
 import { cachedAchievements, loadAchievements, useProfile, useRecentTitles } from '../lib/xbl'
 import { nx } from '../lib/bridge'
@@ -165,6 +167,7 @@ export function ProfileScreen() {
         <div>
           <h1>{profile?.gamertag || account.gamertag}</h1>
           <div className="gs">
+            <Glyph name="trophy-color" size={30} />
             <strong>{profile ? profile.gamerscore.toLocaleString() : '—'}</strong>
             <span>Gamerscore</span>
           </div>
@@ -201,7 +204,9 @@ export function ProfileScreen() {
 
       {closest.length > 0 && (
         <section>
-          <h2 className="rail-title">Closest to 100%</h2>
+          <h2 className="rail-title">
+            <Glyph name="trophy-color" size={24} /> Closest to 100%
+          </h2>
           <div className="closest stagger">
             {closest.map((g, i) => (
               <button key={g.titleId} className="closest-card" style={{ ['--i' as string]: i }} onClick={() => void playGame(s, primary, g)} title={`Play ${g.name}`}>
@@ -220,7 +225,7 @@ export function ProfileScreen() {
       {easy.length > 0 && (
         <section>
           <h2 className="rail-title">
-            Easy wins <span className="rail-count">locked achievements most players already have</span>
+            <Glyph name="reward-color" size={24} /> Easy wins <span className="rail-count">locked achievements most players already have</span>
           </h2>
           <div className="rare-grid stagger">
             {easy.map((a, i) => {
@@ -233,7 +238,7 @@ export function ProfileScreen() {
                   onClick={() => openGame(s, { name: a.game, titleId: a.titleId, productId: g?.productId, image: g?.image })}
                   title={`${a.description} (${a.game})`}
                 >
-                  <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" /> : <Icon name="trophy" size={20} />}</span>
+                  <span className="icon"><AchievementArt a={a} size={20} /></span>
                   <span className="txt">
                     <strong>{a.name}</strong>
                     <span>
@@ -254,7 +259,7 @@ export function ProfileScreen() {
       {timeline && timeline.days.length > 0 && (
         <section>
           <h2 className="rail-title">
-            Recent unlocks{' '}
+            <Glyph name="ribbon-color" size={24} /> Recent unlocks{' '}
             <span className="rail-count">
               {timeline.month.count
                 ? `${timeline.month.count} this month · ${timeline.month.gamerscore.toLocaleString()} G`
@@ -268,7 +273,7 @@ export function ProfileScreen() {
                 <ul>
                   {d.items.map((a) => (
                     <li key={`${a.titleId}-${a.id}`}>
-                      <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" loading="lazy" /> : <Icon name="trophy" size={18} />}</span>
+                      <span className="icon"><AchievementArt a={a} /></span>
                       <span className="txt">
                         <strong>{a.name}</strong>
                         <span>
@@ -286,7 +291,9 @@ export function ProfileScreen() {
       )}
 
       <section>
-        <h2 className="rail-title">Rarest achievements</h2>
+        <h2 className="rail-title">
+          <Glyph name="ribbon-star-color" size={24} /> Rarest achievements
+        </h2>
         {rare === null ? (
           <div className="rare-grid">
             {[0, 1, 2, 3].map((i) => (
@@ -299,7 +306,7 @@ export function ProfileScreen() {
           <div className="rare-grid stagger">
             {rare.map((a, i) => (
               <div key={`${a.game}-${a.id}`} className="rare-card" style={{ ['--i' as string]: i }}>
-                <span className="icon">{a.icon ? <img src={artUrl(a.icon, 96)} alt="" /> : <Icon name="trophy" size={20} />}</span>
+                <span className="icon"><AchievementArt a={a} size={20} /></span>
                 <span className="txt">
                   <strong>{a.name}</strong>
                   <span>{a.game}</span>
@@ -316,7 +323,7 @@ export function ProfileScreen() {
       {played.length > 0 && (
         <section>
           <h2 className="rail-title">
-            Play time on Xbox <span className="rail-count">{formatDuration(playedTotal * 60_000)} across your recent games</span>
+            <Glyph name="games-regular" size={22} /> Play time on Xbox <span className="rail-count">{formatDuration(playedTotal * 60_000)} across your recent games</span>
           </h2>
           {week && week.total > 0 && (
             <p className="week-on-xbox">
@@ -340,7 +347,7 @@ export function ProfileScreen() {
 
       <section>
         <h2 className="rail-title">
-          Streaming with this app <span className="rail-count">your last {stats.sessions} sessions</span>
+          <Glyph name="xbox-controller-regular" size={22} /> Streaming with this app <span className="rail-count">your last {stats.sessions} sessions</span>
         </h2>
         <div className="kpis">
           <div>
@@ -393,7 +400,7 @@ export function ProfileScreen() {
       {tracked.length > 0 && (
         <section>
           <h2 className="rail-title">
-            Completion <span className="rail-count">{tracked.length} games, most complete first</span>
+            <Glyph name="medal-regular" size={22} /> Completion <span className="rail-count">{tracked.length} games, most complete first</span>
           </h2>
           <div className="completion-grid">
             {tracked.map((g) => (

@@ -1,19 +1,33 @@
 import { useInputMode } from '../hooks/useGamepadNav'
+import { Glyph, type GlyphName } from './Glyph'
 
-type Glyph = 'A' | 'B' | 'X' | 'Y' | 'LB' | 'RB' | 'RS'
+type PadButton = 'A' | 'B' | 'X' | 'Y' | 'LB' | 'RB' | 'LT' | 'RT' | 'RS' | 'View' | 'Menu'
 
-/** A controller button drawn the way the console shows it: a dark disc with a coloured letter, or a bumper pill. */
-export function PadGlyph({ b, size = 22 }: { b: Glyph; size?: number }) {
-  if (b === 'LB' || b === 'RB' || b === 'RS') {
+const GLYPH_FOR: Partial<Record<PadButton, GlyphName>> = {
+  A: 'game-controller-button-a-filled',
+  B: 'game-controller-button-b-filled',
+  X: 'game-controller-button-x-filled',
+  Y: 'game-controller-button-y-filled',
+  LB: 'game-controller-bumper-left-filled',
+  RB: 'game-controller-bumper-right-filled',
+  LT: 'game-controller-trigger-left-filled',
+  RT: 'game-controller-trigger-right-filled',
+  View: 'controller-view',
+  Menu: 'controller-menu'
+}
+
+/** A controller button the way Xbox shows it: coloured A/B/X/Y discs, bumper and trigger shapes. */
+export function PadGlyph({ b, size = 22 }: { b: PadButton; size?: number }) {
+  const g = GLYPH_FOR[b]
+  if (!g)
     return (
-      <span className="pad-glyph pill" style={{ height: size, fontSize: size * 0.45 }} aria-label={b}>
+      <span className="pad-glyph pill" role="img" style={{ height: size, fontSize: size * 0.45 }} aria-label={b}>
         {b}
       </span>
     )
-  }
   return (
-    <span className={`pad-glyph face ${b.toLowerCase()}`} style={{ width: size, height: size, fontSize: size * 0.55 }} aria-label={`${b} button`}>
-      {b}
+    <span className={`pad-glyph g ${b.toLowerCase()}`} role="img" aria-label={`${b} button`}>
+      <Glyph name={g} size={b.length === 1 ? size : size * 1.15} />
     </span>
   )
 }

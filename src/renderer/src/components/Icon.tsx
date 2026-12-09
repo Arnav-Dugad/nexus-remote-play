@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Glyph, type GlyphName } from './Glyph'
 
 /** NEXUS icon set: original 24px stroke glyphs drawn for this app. */
 const PATHS: Record<string, string> = {
@@ -63,7 +64,19 @@ const PATHS: Record<string, string> = {
 
 export type IconName = keyof typeof PATHS
 
+// Where the bundled Fluent UI set has the real thing, it is used instead of the line drawing.
+const FLUENT: Partial<Record<IconName, GlyphName>> = {
+  trophy: 'trophy-regular',
+  star: 'star-filled',
+  gamepad: 'xbox-controller-regular',
+  console: 'xbox-console-regular',
+  message: 'game-chat-regular',
+  grid: 'games-regular'
+}
+
 export function Icon({ name, size = 18, stroke = 1.75, style, className, label }: { name: IconName; size?: number; stroke?: number; style?: CSSProperties; className?: string; label?: string }) {
+  const fluent = FLUENT[name]
+  if (fluent) return <Glyph name={fluent} size={size} style={style} className={className} label={label} />
   const filled = name === 'play'
   return (
     <svg

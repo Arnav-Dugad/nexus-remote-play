@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ConsoleInfo, GameDetails, InstalledApp } from '../../../shared/types'
 import { Icon } from '../components/Icon'
+import { Glyph } from '../components/Glyph'
 import { nx } from '../lib/bridge'
 import { gameKey, openGame } from '../lib/gameNav'
 import { playGame } from '../lib/play'
@@ -81,7 +82,7 @@ export function LibraryScreen() {
 
       {!target ? (
         <div className="empty" style={{ padding: '60px 0' }}>
-          <Icon name="console" size={34} />
+          <Glyph name="xbox-console-regular" size={40} />
           <h2>No console yet</h2>
           <p className="muted">Home shows how to get your Xbox ready.</p>
         </div>
@@ -99,7 +100,7 @@ export function LibraryScreen() {
         </div>
       ) : shown.length === 0 ? (
         <div className="empty" style={{ padding: '60px 0' }}>
-          <Icon name="grid" size={34} />
+          <Glyph name="games-regular" size={40} />
           <h2>{query ? 'Nothing matches' : 'No games installed'}</h2>
         </div>
       ) : (

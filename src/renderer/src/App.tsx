@@ -9,6 +9,7 @@ restoreGameAccent()
 import { CommandPalette } from './components/CommandPalette'
 import { WhatsNew } from './components/WhatsNew'
 import { Icon, NexusMark } from './components/Icon'
+import { Glyph, type GlyphName } from './components/Glyph'
 import { Modal } from './components/ui'
 import { moveFocus, useGamepadNav, useInputMode } from './hooks/useGamepadNav'
 import { nx } from './lib/bridge'
@@ -32,10 +33,10 @@ import { StreamScreen } from './screens/Stream'
 export const APP_NAME = 'Arnav Xbox Streaming'
 
 // Three places. Everything else is either automatic or one click away (search, settings, profile).
-const NAV: { route: Route; label: string }[] = [
-  { route: 'home', label: 'Home' },
-  { route: 'library', label: 'Games' },
-  { route: 'friends', label: 'Friends' }
+const NAV: { route: Route; label: string; glyph: GlyphName }[] = [
+  { route: 'home', label: 'Home', glyph: 'xbox-console-regular' },
+  { route: 'library', label: 'Games', glyph: 'games-regular' },
+  { route: 'friends', label: 'Friends', glyph: 'people-game-controller-regular' }
 ]
 
 export function App() {
@@ -234,6 +235,7 @@ export function App() {
             <span className="tab-pill" style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} aria-hidden />
             {NAV.map((n) => (
               <button key={n.route} className="tab" aria-current={route === n.route ? 'page' : undefined} onClick={() => navigate(n.route)}>
+                <Glyph name={n.glyph} size={18} />
                 {n.label}
               </button>
             ))}
