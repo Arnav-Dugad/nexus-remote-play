@@ -101,21 +101,7 @@ export function FriendsScreen() {
         <>
           <PopularRail friends={friends} />
 
-          <div className="lib-tools">
-            <div className="chip-row" style={{ margin: 0 }} role="group" aria-label="Show">
-              {(
-                [
-                  ['all', 'All', friends?.length],
-                  ['online', 'Online', online],
-                  ['playing', 'Playing', playing],
-                  ['favorites', 'Favorites', friends?.filter((f) => f.favorite).length]
-                ] as [FriendFilter, string, number | undefined][]
-              ).map(([k, label, n]) => (
-                <button key={k} className={`chip ${filter === k ? 'on' : ''}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                  {label} {n !== undefined && <span className="count">{n}</span>}
-                </button>
-              ))}
-            </div>
+          <div className="lib-tools friends-tools">
             <div className="lib-search">
               <Icon name="search" size={15} />
               <input className="input" placeholder="Search gamertags or games" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search friends" />

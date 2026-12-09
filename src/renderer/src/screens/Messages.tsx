@@ -4,55 +4,17 @@ import { XboxButtonMark } from '../components/Artwork'
 import { Icon } from '../components/Icon'
 import { fmt } from '../components/ui'
 import { nx } from '../lib/bridge'
-import { revalidate } from '../lib/swr'
 import { useInbox } from '../lib/xbl'
 import { artUrl } from '../lib/text'
 
-type MessageFilter = 'all' | 'unread' | 'players' | 'xbox'
-
 export function MessagesView({ friends, onOpenFriend }: { friends: FriendInfo[] | null; onOpenFriend: (xuid: string) => void }) {
   const inbox = useInbox()
-  const [filter, setFilter] = useState<MessageFilter>('all')
-  const [busy, setBusy] = useState(false)
-  const refresh = () => {
-    setBusy(true)
-    void revalidate('messages', () => nx().messages.inbox(true), false).finally(() => setBusy(false))
-  }
-  const threads = inbox.data?.threads ?? []
-  const shown = useMemo(
-    () => threads.filter((t) => filter === 'all' || (filter === 'unread' && t.unread) || (filter === 'players' && !t.system) || (filter === 'xbox' && t.system)),
-    [threads, filter]
-  )
+  // Newest first, unread marked; the inbox refreshes itself every minute.
+  const shown = inbox.data?.threads ?? []
   const friendIds = useMemo(() => new Set((friends ?? []).map((f) => f.xuid)), [friends])
-  const counts: Record<MessageFilter, number> = {
-    all: threads.length,
-    unread: threads.filter((t) => t.unread).length,
-    players: threads.filter((t) => !t.system).length,
-    xbox: threads.filter((t) => t.system).length
-  }
 
   return (
     <section className="messages" aria-label="Messages">
-      <div className="lib-tools">
-        <div className="chip-row" style={{ margin: 0 }} role="group" aria-label="Show">
-          {(
-            [
-              ['all', 'All'],
-              ['unread', 'Unread'],
-              ['players', 'From players'],
-              ['xbox', 'From Xbox']
-            ] as [MessageFilter, string][]
-          ).map(([k, label]) => (
-            <button key={k} className={`chip ${filter === k ? 'on' : ''}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>
-              {label} <span className="count">{counts[k]}</span>
-            </button>
-          ))}
-        </div>
-        <button className="btn sm ghost" onClick={refresh} disabled={busy || inbox.loading}>
-          <Icon name="refresh" size={14} className={busy ? 'spin' : undefined} /> Refresh
-        </button>
-      </div>
-
       <p className="msg-note muted">
         <Icon name="info" size={14} /> Read-only: reply on your Xbox, in the Xbox app on your phone, or on xbox.com. Messages stay on this PC only while the app is open.
       </p>
@@ -67,13 +29,13 @@ export function MessagesView({ friends, onOpenFriend }: { friends: FriendInfo[] 
         <div className="empty" style={{ padding: '40px 0' }}>
           <Icon name="alert" size={30} />
           <strong>Couldn't load your messages</strong>
-          <span className="muted">Xbox Live didn't answer. Try Refresh in a moment.</span>
+          <span className="muted">Xbox Live didn't answer. The app tries again in a minute.</span>
         </div>
       ) : shown.length === 0 ? (
         <div className="empty" style={{ padding: '40px 0' }}>
           <Icon name="check" size={30} />
-          <strong>{filter === 'unread' ? "You're all caught up" : 'No messages here'}</strong>
-          <span className="muted">{filter === 'all' ? 'Messages from friends and from Xbox show up here.' : 'Try another filter.'}</span>
+          <strong>No messages</strong>
+          <span className="muted">Messages from friends and from Xbox show up here.</span>
         </div>
       ) : (
         <ul className="msg-list stagger">

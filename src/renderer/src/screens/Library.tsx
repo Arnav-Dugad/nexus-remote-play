@@ -4,26 +4,23 @@ import { Icon } from '../components/Icon'
 import { nx } from '../lib/bridge'
 import { gameKey, openGame } from '../lib/gameNav'
 import { playGame } from '../lib/play'
-import { orderedConsoles, useStore } from '../lib/store'
+import { primaryConsole, useStore } from '../lib/store'
+import { fmt } from '../components/ui'
 import { artUrl } from '../lib/text'
 import { useRecentTitles } from '../lib/xbl'
 import { formatDuration } from '../lib/stats'
 
-const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(b >= 1e11 ? 0 : 1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`)
 
 /** Everything installed on the console, with Store art; open a game's page or play it directly. */
 export function LibraryScreen() {
   const s = useStore()
-  const consoles = orderedConsoles(s.consoles, s.settings).filter((c) => c.powerState !== 'Unknown')
-  const [consoleId, setConsoleId] = useState<string | null>(null)
-  const target: ConsoleInfo | undefined = consoles.find((c) => c.serverId === consoleId) ?? consoles[0]
+  // The console chosen on Home: one console at a time, no picker here.
+  const target: ConsoleInfo | null = primaryConsole(s.consoles, s.settings)
   const [apps, setApps] = useState<InstalledApp[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [art, setArt] = useState<Record<string, GameDetails>>({})
   // Pictures for items without a Store listing (built-in apps), from their Xbox Live title.
   const [titleArt, setTitleArt] = useState<Record<string, string>>({})
-  const [kind, setKind] = useState<'games' | 'apps'>('games')
-  const [sort, setSort] = useState<'recent' | 'played' | 'progress' | 'name' | 'size'>('recent')
   // Your progress and Xbox playtime, for installed games you've played recently.
   const recent = useRecentTitles(s.account.signedIn).data
   const mine = useMemo(() => new Map((recent ?? []).map((t) => [t.titleId, t])), [recent])
@@ -64,72 +61,31 @@ export function LibraryScreen() {
   const isGame = (a: InstalledApp) => a.isGame || (!!a.productId && art[a.productId]?.kind === 'game')
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = (apps ?? []).filter((a) => (kind === 'games' ? isGame(a) : !isGame(a)) && (!q || a.name.toLowerCase().includes(q)))
-    if (sort === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name))
-    if (sort === 'size') return [...list].sort((a, b) => b.sizeBytes - a.sizeBytes)
-    if (sort === 'played') return [...list].sort((a, b) => (mine.get(b.titleId)?.minutesPlayed ?? -1) - (mine.get(a.titleId)?.minutesPlayed ?? -1))
-    if (sort === 'progress') return [...list].sort((a, b) => (mine.get(b.titleId)?.progress ?? -1) - (mine.get(a.titleId)?.progress ?? -1))
-    return list
-  }, [apps, kind, sort, query, art, mine])
-  const totals = useMemo(() => ({ games: (apps ?? []).filter(isGame).length, apps: (apps ?? []).filter((a) => !isGame(a)).length }), [apps, art])
-  const st = target?.storage
+    // Games only (apps like video players live on the console), most recently played first.
+    return (apps ?? []).filter((a) => isGame(a) && (!q || a.name.toLowerCase().includes(q)))
+  }, [apps, query, art])
+  const count = useMemo(() => (apps ?? []).filter(isGame).length, [apps, art])
 
   return (
     <div className="page library">
       <div className="page-header">
         <div>
-          <h1>Library</h1>
-          <p>Everything installed on {target?.name ?? 'your console'}. Select a game for its page, or press Play.</p>
+          <h1>Games</h1>
+          <p>{target ? `${apps ? `${count} game${count === 1 ? '' : 's'} on` : 'On'} ${target.name}` : 'Your games appear here once a console is found.'}</p>
         </div>
-        <div className="row">
-          {consoles.length > 1 && (
-            <select className="select" value={target?.serverId} onChange={(e) => setConsoleId(e.target.value)} aria-label="Console">
-              {consoles.map((c) => (
-                <option key={c.serverId} value={c.serverId}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
+        <div className="lib-search">
+          <Icon name="search" size={15} />
+          <input className="input" placeholder="Find a game" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a game" />
         </div>
       </div>
 
-      {st && (st.total ?? 0) > 0 && (
-        <div className="lib-storage" title={`${gb(st.free ?? 0)} free of ${gb(st.total ?? 0)}`}>
-          <span className="bar">
-            <i style={{ width: `${Math.round((((st.total ?? 0) - (st.free ?? 0)) / (st.total ?? 1)) * 100)}%` }} />
-          </span>
-          <span className="muted">
-            {gb((st.total ?? 0) - (st.free ?? 0))} used · {gb(st.free ?? 0)} free
-          </span>
+      {!target ? (
+        <div className="empty" style={{ padding: '60px 0' }}>
+          <Icon name="console" size={34} />
+          <h2>No console yet</h2>
+          <p className="muted">Home shows how to get your Xbox ready.</p>
         </div>
-      )}
-
-      <div className="lib-tools">
-        <div className="chip-row" style={{ margin: 0 }} role="group" aria-label="Show">
-          <button className={`chip ${kind === 'games' ? 'on' : ''}`} aria-pressed={kind === 'games'} onClick={() => setKind('games')}>
-            Games {apps ? <span className="count">{totals.games}</span> : null}
-          </button>
-          <button className={`chip ${kind === 'apps' ? 'on' : ''}`} aria-pressed={kind === 'apps'} onClick={() => setKind('apps')}>
-            Apps {apps ? <span className="count">{totals.apps}</span> : null}
-          </button>
-        </div>
-        <div className="row" style={{ gap: 10 }}>
-          <div className="lib-search">
-            <Icon name="search" size={15} />
-            <input className="input" placeholder="Search your library" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search your library" />
-          </div>
-          <select className="select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
-            <option value="recent">Recently played</option>
-            <option value="played">Most played</option>
-            <option value="progress">Achievement progress</option>
-            <option value="name">Name</option>
-            <option value="size">Size</option>
-          </select>
-        </div>
-      </div>
-
-      {error ? (
+      ) : error ? (
         <div className="empty" style={{ padding: '60px 0' }}>
           <Icon name="console" size={34} />
           <h2>Couldn't read the console's library</h2>
@@ -144,7 +100,7 @@ export function LibraryScreen() {
       ) : shown.length === 0 ? (
         <div className="empty" style={{ padding: '60px 0' }}>
           <Icon name="grid" size={34} />
-          <h2>{query ? 'Nothing matches' : kind === 'games' ? 'No games installed' : 'No apps installed'}</h2>
+          <h2>{query ? 'Nothing matches' : 'No games installed'}</h2>
         </div>
       ) : (
         <div className="lib-grid stagger">
@@ -170,10 +126,10 @@ export function LibraryScreen() {
                       {[t.progress !== undefined ? `${t.progress}%` : null, (t.minutesPlayed ?? 0) > 0 ? `${formatDuration(t.minutesPlayed! * 60_000)} played` : null].filter(Boolean).join(' · ')}
                     </span>
                   )}
-                  <span className="muted">{[a.sizeBytes ? gb(a.sizeBytes) : null, a.lastActive ? `played ${new Date(a.lastActive).toLocaleDateString()}` : null].filter(Boolean).join(' · ')}</span>
+                  {a.lastActive && <span className="muted">Played {fmt.ago(a.lastActive)}</span>}
                   <span className="sr-only">, open game page</span>
                 </button>
-                {isGame(a) && a.productId && (
+                {a.productId && (
                   <button className="lib-play" aria-label={`Play ${a.name}`} onClick={() => void playGame(s, target ?? null, { titleId: a.titleId, name: a.name, image: img, productId: a.productId, devices: [] })}>
                     <Icon name="play" size={16} />
                   </button>

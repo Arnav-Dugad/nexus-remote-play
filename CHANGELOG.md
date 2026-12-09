@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.72.1 (2026-12-09)
+
+- **Games** is just your games: the console from Home, a search box and the covers. No console picker, storage bar, apps tab or sort menu.
+- **Friends** and **Messages** lose their filter buttons. Online friends and unread messages already come first, and messages refresh by themselves.
+
 ## 0.72.0 (2026-12-09)
 
 **A much simpler app.** Everything the app can work out for itself is now automatic, and the options for it are gone.
