@@ -904,6 +904,64 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'xboxbutton') {
+    // The Xbox button logo (brand slot xbox-button) on the on-screen controller, normal and pressed,
+    // and on the controller diagram in Settings.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(7000)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+    await wait(300)
+    await js(`document.querySelector('[aria-label="On-screen controller"]')?.click()`)
+    await wait(1200)
+    const mark = await js(`(() => { const i = document.querySelector('.vp-btn[aria-label="Xbox button"] img.xbox-mark'); return { logo: !!i && i.complete && i.naturalWidth > 0, w: i?.getBoundingClientRect().width ?? null } })()`)
+    const r = await js(`(() => { const b = document.querySelector('.vp-btn[aria-label="Xbox button"]').getBoundingClientRect(); return [b.x, b.y, b.width, b.height] })()`)
+    const crop = async (name: string) => {
+      const img = await win.webContents.capturePage({ x: Math.round(r[0] - 70), y: Math.round(r[1] - 40), width: 220, height: 120 })
+      fs.writeFileSync(path.join(outDir, `${name}.png`), img.toPNG())
+    }
+    await crop('xb-normal')
+    win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(r[0] + r[2] / 2), y: Math.round(r[1] + r[3] / 2), button: 'left', clickCount: 1 })
+    await wait(250)
+    await crop('xb-pressed')
+    win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(r[0] + r[2] / 2), y: Math.round(r[1] + r[3] / 2), button: 'left', clickCount: 1 })
+    await wait(300)
+    const received = await js(`window.__loopbackButtons ?? null`)
+    // Controller diagram (Controllers panel) with the logo.
+    await js(`document.querySelector('[aria-label="Controllers"]')?.click()`)
+    await wait(1200)
+    const diagram = await js(`(() => { const im = [...document.querySelectorAll('svg image')].find((i) => (i.getAttribute('href') || '').includes('xbox-button')); if (!im) return null; im.scrollIntoView({ block: 'center' }); const b = im.getBoundingClientRect(); return [b.x, b.y, b.width] })()`)
+    if (diagram) {
+      await wait(300)
+      const d = diagram as number[]
+      const img = await win.webContents.capturePage({ x: Math.max(0, Math.round(d[0] - 120)), y: Math.max(0, Math.round(d[1] - 50)), width: 260, height: 130 })
+      fs.writeFileSync(path.join(outDir, 'xb-diagram.png'), img.toPNG())
+    }
+    fs.writeFileSync(path.join(outDir, 'xboxbutton.json'), JSON.stringify({ mark, received, diagram }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'xbdiagram') {
+    // The Xbox button logo on the controller diagram (Settings › Controller).
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Settings')
+    await clickText('.nav-item', 'Controller')
+    await wait(1500)
+    const d = await js(`(() => { const im = [...document.querySelectorAll('svg image')].find((i) => (i.getAttribute('href') || '').includes('xbox-button')); if (!im) return null; im.scrollIntoView({ block: 'center' }); return true })()`)
+    await wait(500)
+    const r = await js(`(() => { const im = [...document.querySelectorAll('svg image')].find((i) => (i.getAttribute('href') || '').includes('xbox-button')); if (!im) return null; const b = im.getBoundingClientRect(); return [b.x, b.y, b.width] })()`)
+    if (r) {
+      const img = await win.webContents.capturePage({ x: Math.max(0, Math.round(r[0] - 160)), y: Math.max(0, Math.round(r[1] - 60)), width: 340, height: 170 })
+      fs.writeFileSync(path.join(outDir, 'xb-diagram.png'), img.toPNG())
+    }
+    fs.writeFileSync(path.join(outDir, 'xbdiagram.json'), JSON.stringify({ found: d, rect: r }))
+    app.quit()
+    return
+  }
   if (only === 'palettefriend') {
     // Search finds a friend by gamertag (only once you type) and opens them; the stream toolbar shows the clock.
     await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}' }))`)

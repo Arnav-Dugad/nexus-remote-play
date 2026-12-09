@@ -10,7 +10,7 @@ import type { BackupSummary, SessionRecord, Settings } from '../shared/types'
  * they are on the importing PC.
  */
 export const BACKUP_FORMAT = 'arnav-xbox-streaming-setup'
-export const BRAND_FILE = /^(console-series-x|console-series-s|console-xbox-one|controller|logo-platform|logo-account|hero-background|hero-series-x|hero-series-s|tile-controls|tile-quality|tile-network|tile-consoles)\.(svg|png|webp|jpg)$/
+export const BRAND_FILE = /^(console-series-x|console-series-s|console-xbox-one|controller|logo-platform|logo-account|hero-background|hero-series-x|hero-series-s|tile-controls|tile-quality|tile-network|tile-consoles|xbox-button)\.(svg|png|webp|jpg)$/
 
 export interface BackupFile {
   format: typeof BACKUP_FORMAT

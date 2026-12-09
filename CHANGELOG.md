@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.64.2 (2026-12-09)
+
+- New picture slot `xbox-button`: put an Xbox button logo you're allowed to use into the brand folder (Settings › Display › Custom console and brand images) and the on-screen controller and controller diagrams show it on the Xbox button.
+
 ## 0.64.1 (2026-12-09)
 
 - The first launch of the day is about a second faster to fill in your friends and games: refreshing your Microsoft sign-in no longer throws away Xbox Live sign-in tokens that are still valid (found in a diagnostic report).

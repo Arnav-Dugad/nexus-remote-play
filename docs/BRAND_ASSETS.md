@@ -22,6 +22,7 @@ Any slot left empty keeps the original Arnav Xbox Streaming artwork. Each slot a
 | `controller` | Reserved for controller screens | Transparent PNG/WebP, about 900 px wide |
 | `hero-series-x`, `hero-series-s` | Home stage photo for that console type (anchored right, darkened on the left for text) | JPG/WebP 16:9, 1920 px wide, product right of centre |
 | `tile-controls`, `tile-quality`, `tile-network`, `tile-consoles` | Home tile images | JPG/WebP 4:3, 960 × 720 |
+| `xbox-button` | The Xbox button's logo on the on-screen controller and controller diagrams; drawn in the button's colour from the image's transparency | PNG/SVG with transparency, square, 256 × 256 |
 | `logo-platform` | Next to console names and on the Home hero | SVG preferred, monochrome white works best on the dark UI |
 | `logo-account` | Inside the "Sign in with Microsoft" button | SVG, 20 px display size |
 | `hero-background` | Home hero backdrop (darkened automatically for legibility) | JPG/WebP, at least 2400 × 900 |

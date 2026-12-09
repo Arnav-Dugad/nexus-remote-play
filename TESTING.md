@@ -37,6 +37,7 @@ Run with `npm test` (Vitest). Last run: **145 tests, 6 files, all passing** (202
 | `palettefriend` | Demo: friends are absent from the empty search list, typing "quiet" finds QuietFalcon and Enter opens Friends on them; with `NEXUS_DEMO_STREAM=1` the stream toolbar shows the clock |
 | `palettesettings` | Quick settings in search: "keep running", "xbox colour" and "friend notifications" are the top result and Enter changes the real setting (restored afterwards) |
 | `tips` | Home tips: three quick "Next tip" clicks dismiss three different tips, a tip's action opens its page, × turns tips off (saved) |
+| `xboxbutton`, `xbdiagram` | With an `xbox-button` image in the brand folder: the on-screen controller's Xbox button shows it (loaded, 18 px) and a press reaches the loopback console; the Settings controller diagram shows it too |
 | `firstrun` | A brand-new user: every setup step can be reached (Continue/Skip) through to starting the first session, and What's new is not shown |
 | `background` | Loopback console with "Keep running in the background" on: closing hides the window (not destroyed), a second launch shows it, closing mid-stream returns to Home (stream ended); with the setting off the final close quits the app |
 | `xblstatus` | Xbox Live status: with real data (no outage) Home shows no banner and Network Lab reads "all services running"; with `NEXUS_DEMO=1 NEXUS_DEMO_XBL_DOWN=1` the Home banner and Network Lab line name the affected area |

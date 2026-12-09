@@ -22,6 +22,8 @@ export type BrandSlot =
   | 'tile-quality'
   | 'tile-network'
   | 'tile-consoles'
+  /** The Xbox button's logo (a shape on a transparent background; drawn in the button's colour). */
+  | 'xbox-button'
 
 const EXTENSIONS = ['svg', 'png', 'webp', 'jpg']
 const cache = new Map<BrandSlot, Promise<string | null>>()
@@ -192,6 +194,7 @@ export function ConsoleIllustration({ kind, on, size = 200 }: { kind: ConsoleKin
  */
 export function ControllerDiagram({ state, width = 420 }: { state: GamepadState | null; width?: number }) {
   const id = useId().replace(/:/g, '')
+  const xboxLogo = useBrandAsset('xbox-button')
   const on = (b: keyof typeof ButtonBit) => !!state && (state.buttons & ButtonBit[b]) !== 0
   const accent = '#2fb872'
   const btnFill = (b: keyof typeof ButtonBit) => (on(b) ? accent : '#1c2122')
@@ -247,7 +250,11 @@ export function ControllerDiagram({ state, width = 420 }: { state: GamepadState 
         <path d="M78 46 L222 46" stroke="#ffffff" strokeOpacity="0.06" />
         {/* centre buttons */}
         <circle cx="150" cy="66" r="11" fill={btnFill('Nexus')} stroke={on('Nexus') ? accent : '#2e3536'} />
-        <circle cx="150" cy="66" r="5" fill="none" stroke={on('Nexus') ? '#06110b' : '#4a5253'} strokeWidth="1.4" />
+        {xboxLogo ? (
+          <image href={xboxLogo} x="143" y="59" width="14" height="14" style={{ filter: on('Nexus') ? 'brightness(0)' : 'brightness(0.6)' }} />
+        ) : (
+          <circle cx="150" cy="66" r="5" fill="none" stroke={on('Nexus') ? '#06110b' : '#4a5253'} strokeWidth="1.4" />
+        )}
         <rect x="124" y="84" width="12" height="7" rx="3.5" fill={btnFill('View')} stroke="#2e3536" />
         <rect x="164" y="84" width="12" height="7" rx="3.5" fill={btnFill('Menu')} stroke="#2e3536" />
         {/* sticks: offset layout */}
@@ -306,5 +313,22 @@ export function HeroBackdrop({ tone = 'ok' }: { tone?: 'ok' | 'warn' | 'idle' })
         />
       )}
     </div>
+  )
+}
+
+/**
+ * The Xbox button's mark in the current text colour: the licensed logo when one is in the brand
+ * folder (slot "xbox-button"), otherwise an original circle-and-cross glyph.
+ */
+export function XboxButtonMark({ size = 16 }: { size?: number }) {
+  const logo = useBrandAsset('xbox-button')
+  // An image, not a CSS mask: masks only accept same-origin images and brand pictures come from
+  // the app's own nexus-brand: scheme. The logo is white.
+  if (logo) return <img className="xbox-mark" src={logo} alt="" aria-hidden width={size} height={size} draggable={false} />
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M7.5 7.5l9 9M16.5 7.5l-9 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   )
 }

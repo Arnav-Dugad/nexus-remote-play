@@ -5363,3 +5363,9 @@ html[data-reduced-motion='true'] .osk-caret {
   font-size: 14px;
   color: var(--text-1);
 }
+
+/* Xbox button logo (brand slot): white; the button's green ring shows when it is pressed */
+.xbox-mark {
+  display: block;
+  pointer-events: none;
+}
