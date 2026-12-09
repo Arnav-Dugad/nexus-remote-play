@@ -39,6 +39,7 @@ Never commit brand images (they live in `%APPDATA%/NEXUS/brand`). Use the Edit t
 - [x] v0.33.0: Game Network Mode (WlanSetInterface media-streaming + background-scan off, as Moonlight does; power overlay; priority) + Latency Lab (palette validated with the dataviz checker)
 - [x] v0.34.0: gliding focus + 3D tilt
 - [x] v0.36.0 (user: "only Gamerscore is correct"; "test every feature"): verified against the real account. titlehub's achievement decoration missing for 28/39 titles → achievements history (contract 2 + 1 for 360); rarity needs contract 4; MinutesPlayed via userstats batch; images-eds rejects w/h (400) → artUrl sizes Store images only; Store 9998 placeholder dates hidden; vpad 'down' class collision fixed. realcheck: 0 mismatches, 0 broken images
+- [x] v0.64.1 (user's diagnostics, 2026-12-09): refresh() no longer drops valid web/gssv XSTS tokens (morning launch made an extra 1.1 s XSTS). Report also showed: 44-min GTA VI session at 1080p, 2 ms RTT, stability 100; 4 short sessions at 720p although the console reported 1920x1080 (console's own choice); installed-build first paint 2.3 s after start (window shown at 0.33 s)
 - [x] v0.64.0: Home tips (settings.tips; dismiss computes the current tip at save time: fixed a double-dismiss on quick clicks found by the `tips` flow)
 - [x] v0.63.1: friend watcher makes no requests while streaming
 - [x] v0.63.0: weekly Xbox playtime from daily snapshots of MinutesPlayed (per account in localStorage, 60 days); real account snapshot: 36 games / 59,960 min. Shows once a day-old snapshot exists

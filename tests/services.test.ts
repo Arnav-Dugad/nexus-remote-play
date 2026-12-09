@@ -588,3 +588,18 @@ describe('saved tokens', () => {
     expect((store.peek() as { gssv?: unknown }).gssv).toBeUndefined()
   })
 })
+
+describe('token refresh', () => {
+  it('keeps a still-valid web token when the Microsoft token is refreshed', async () => {
+    const { auth, store } = await signedInAuth()
+    await auth.webAuthorizationHeader()
+    const creds = store.peek() as { user: { expires_at: number } }
+    creds.user.expires_at = Date.now() - 1000 // the Microsoft token has expired overnight
+    const restarted = new XboxAuth(store as never)
+    restarted.minPollIntervalMs = 0
+    await restarted.getGssvToken(true) // needs a fresh user token: refreshes
+    const before = calls.filter((c) => c.url.includes('xsts.auth.xboxlive.com')).length
+    expect(await restarted.webAuthorizationHeader()).toBe('XBL3.0 x=UHS;WEB')
+    expect(calls.filter((c) => c.url.includes('xsts.auth.xboxlive.com')).length).toBe(before) // no new web XSTS
+  })
+})

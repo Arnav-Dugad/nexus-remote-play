@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.64.1 (2026-12-09)
+
+- The first launch of the day is about a second faster to fill in your friends and games: refreshing your Microsoft sign-in no longer throws away Xbox Live sign-in tokens that are still valid (found in a diagnostic report).
+
 ## 0.64.0 (2026-12-08)
 
 - **Tips on Home**: one short tip at a time about features you might not have found yet (the mini player, search, typing with a controller, Record that and more). "Next tip" moves on, and the × turns tips off.

@@ -474,9 +474,14 @@ export class XboxAuth {
           )
           c.user = { access_token: tok.json.access_token, refresh_token: tok.json.refresh_token ?? c.user.refresh_token, expires_at: Date.now() + tok.json.expires_in * 1000 }
         }
-        this.webToken = null
-        c.web = undefined
-        this.gssvXsts = null
+        // Xbox Live (XSTS) tokens stay valid until they expire whatever happens to the Microsoft
+        // user token, so a refresh keeps them: dropping them cost a second sign-in round trip on the
+        // first launch of the day. A service that rejects one still gets a new one (invalidateWebToken).
+        if (this.webToken && secondsLeft(this.webToken.NotAfter) < 600) {
+          this.webToken = null
+          c.web = undefined
+        }
+        if (this.gssvXsts && secondsLeft(this.gssvXsts.NotAfter) < 600) this.gssvXsts = null
         this.persist()
         log.info('Tokens refreshed')
       } catch (e) {
