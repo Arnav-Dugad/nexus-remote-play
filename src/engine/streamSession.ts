@@ -192,7 +192,7 @@ export class StreamSession {
   async start(): Promise<void> {
     this.stopping = false
     this.startedAt = Date.now()
-    await this.renderer.configure(this.opts.profile)
+    await this.renderer.configure(this.drawn(this.opts.profile))
     this.input.start()
     await this.connect()
   }
@@ -635,10 +635,23 @@ export class StreamSession {
   }
 
   /** Applies a profile while streaming. Returns true when the change needs a new session to take effect. */
+  private sharpnessOverride: number | null = null
+  /** The profile as drawn: with the per-game auto sharpness in place of the profile's strength. */
+  private drawn(p: StreamProfileSettings): StreamProfileSettings {
+    return this.sharpnessOverride !== null && p.sharpen !== 'none' ? { ...p, sharpness: this.sharpnessOverride } : p
+  }
+
+  /** Auto sharpness for the game in front (null: the profile's own strength). */
+  async setSharpnessOverride(v: number | null): Promise<void> {
+    if (v === this.sharpnessOverride) return
+    this.sharpnessOverride = v
+    if (this.enhancementLevel === 2) await this.renderer.configure(this.drawn(this.opts.profile))
+  }
+
   async applyProfile(p: StreamProfileSettings): Promise<boolean> {
     const prev = this.opts.profile
     this.opts.profile = p
-    await this.renderer.configure(p)
+    await this.renderer.configure(this.drawn(p))
     this.enhancementLevel = p.renderMode === 'enhanced' ? 2 : 0
     this.applyJitterTarget(p.jitterBufferTargetMs)
     this.adaptive.updateConfig({
@@ -707,7 +720,7 @@ export class StreamSession {
     if (r.commands.requestKeyframe) this.requestKeyframe()
     if (r.commands.enhancementLevel !== undefined && r.commands.enhancementLevel < this.enhancementLevel) {
       this.enhancementLevel = r.commands.enhancementLevel
-      const p = this.opts.profile
+      const p = this.drawn(this.opts.profile)
       const reduced: StreamProfileSettings =
         this.enhancementLevel === 1
           ? { ...p, upscaler: 'bilinear', deband: false, artifactReduction: false }

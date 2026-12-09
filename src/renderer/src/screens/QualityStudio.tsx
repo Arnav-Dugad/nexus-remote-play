@@ -5,6 +5,7 @@ import type { StreamProfileSettings } from '../../../shared/types'
 import { Icon } from '../components/Icon'
 import { Callout, Card, Field, InfoTip, Segmented, Select, Slider, Switch, fmt } from '../components/ui'
 import { useStore } from '../lib/store'
+import { measureDetail, recommendSharpness, type FrameDetail } from '../lib/sharpness'
 
 /** Draws an animated synthetic scene that exercises scaling, sharpening and debanding. */
 function startTestPattern(canvas: HTMLCanvasElement): () => void {
@@ -83,6 +84,10 @@ export function QualityStudio() {
   const [gpuError, setGpuError] = useState<string | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const renderer = useRef<VideoRenderer | null>(null)
+  // A/B: A is the strength being edited, B what auto sharpness picks for this scene.
+  const [ab, setAb] = useState<'a' | 'b'>('a')
+  const [autoB, setAutoB] = useState<number | null>(null)
+  const srcRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => setDraft({ ...profile.settings, renderMode: 'enhanced' }), [profile.id, profile.settings])
 
@@ -92,6 +97,7 @@ export function QualityStudio() {
     const src = document.createElement('canvas')
     src.width = 1280
     src.height = 720
+    srcRef.current = src
     const stop = startTestPattern(src)
     const r = new VideoRenderer(el, draft)
     r.onGpuError = setGpuError
@@ -114,8 +120,28 @@ export function QualityStudio() {
   }, [])
 
   useEffect(() => {
-    void renderer.current?.configure(draft)
-  }, [draft])
+    void renderer.current?.configure(ab === 'b' && autoB !== null && draft.sharpen !== 'none' ? { ...draft, sharpness: autoB } : draft)
+  }, [draft, ab, autoB])
+  // Auto sharpness judges the test scene the way it judges a stream (a centre crop, once a second).
+  useEffect(() => {
+    const samples: FrameDetail[] = []
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 144
+    const g = c.getContext('2d', { willReadFrequently: true })
+    const t = setInterval(() => {
+      const src = srcRef.current
+      if (!g || !src) return
+      g.drawImage(src, Math.floor((src.width - 256) / 32) * 16, Math.floor((src.height - 144) / 2), 256, 144, 0, 0, 256, 144)
+      samples.push(measureDetail(g.getImageData(0, 0, 256, 144).data, 256, 144))
+      const rec = recommendSharpness(samples, src.height, Math.round(window.screen.height * devicePixelRatio))
+      if (rec !== null) {
+        setAutoB(rec)
+        clearInterval(t)
+      }
+    }, 700)
+    return () => clearInterval(t)
+  }, [])
   useEffect(() => renderer.current?.setCompareSplit(compare ? split : -1), [compare, split])
 
   const set = <K extends keyof StreamProfileSettings>(k: K, v: StreamProfileSettings[K]) => setDraft((d) => ({ ...d, [k]: v }))
@@ -241,6 +267,28 @@ export function QualityStudio() {
               <Slider label="Sharpening strength" value={draft.sharpness} min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set('sharpness', v)} />
             </Field>
           </Card>
+          <Card title="Auto sharpness" icon="bolt" actions={<InfoTip text="While you stream, the app looks at a small part of the picture every few seconds: how detailed it is, how much compression shows, and how far it is stretched to your display. It picks a strength for each game and refines it over your next sessions. Your profile's strength is used until then, and whenever auto sharpness is off." />}>
+            <Field title="Judge each game's picture" description="Learns a sharpening strength per game while you stream">
+              <Switch label="Auto sharpness" checked={settings.autoSharpness.on} onChange={(v) => void saveSettings((x) => ({ ...x, autoSharpness: { ...x.autoSharpness, on: v } }))} />
+            </Field>
+            <Field title="A/B on this scene" description={autoB === null ? 'Judging the test scene…' : `B is what auto picks for this scene on your display`}>
+              <Segmented
+                label="Compare sharpness"
+                value={ab}
+                options={[
+                  { value: 'a', label: `A · ${Math.round(draft.sharpness * 100)}%` },
+                  { value: 'b', label: autoB === null ? 'B · …' : `B · Auto ${Math.round(autoB * 100)}%` }
+                ]}
+                onChange={(v) => autoB !== null && setAb(v)}
+              />
+            </Field>
+            {ab === 'b' && autoB !== null && autoB !== draft.sharpness && (
+              <button className="btn sm" onClick={() => { set('sharpness', autoB); setAb('a') }}>
+                Use B as this profile's strength
+              </button>
+            )}
+            <LearnedGames />
+          </Card>
           <Card title="Clean-up" icon="eye">
             <Field title="Artifact reduction" description="Edge-preserving smoothing of blocking">
               <Switch label="Artifact reduction" checked={draft.artifactReduction} onChange={(v) => set('artifactReduction', v)} />
@@ -281,4 +329,37 @@ export function QualityStudio() {
 function visualOnly(d: StreamProfileSettings): Partial<StreamProfileSettings> {
   const { upscaler, sharpen, sharpness, outputResolution, scalingMode, colorRange, brightness, contrast, saturation, gamma, deband, debandStrength, artifactReduction, artifactStrength } = d
   return { renderMode: 'enhanced', upscaler, sharpen, sharpness, outputResolution, scalingMode, colorRange, brightness, contrast, saturation, gamma, deband, debandStrength, artifactReduction, artifactStrength }
+}
+
+/** Strengths auto sharpness has learned, one row per game, each with Forget. */
+function LearnedGames() {
+  const { settings, saveSettings } = useStore()
+  const games = Object.entries(settings.autoSharpness.games).sort((a, b) => a[1].name.localeCompare(b[1].name))
+  if (!games.length) return <p className="faint" style={{ fontSize: 'var(--fs-12)', margin: 0 }}>Nothing learned yet: stream a game with GPU enhancement and it appears here.</p>
+  return (
+    <ul className="learned-list" aria-label="Learned per game">
+      {games.map(([id, g]) => (
+        <li key={id}>
+          <span className="learned-name">{g.name}</span>
+          <span className="learned-val">{Math.round(g.value * 100)}%</span>
+          <span className="faint">
+            {g.sessions} session{g.sessions === 1 ? '' : 's'}
+          </span>
+          <button
+            className="btn sm ghost"
+            aria-label={`Forget ${g.name}`}
+            onClick={() =>
+              void saveSettings((x) => {
+                const next = { ...x.autoSharpness.games }
+                delete next[id]
+                return { ...x, autoSharpness: { ...x.autoSharpness, games: next } }
+              })
+            }
+          >
+            Forget
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
 }

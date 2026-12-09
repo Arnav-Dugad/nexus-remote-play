@@ -163,6 +163,7 @@ export const DEFAULT_SETTINGS: Settings = {
   networkProfiles: {},
   autoReconnect: true,
   retryLowStart: true,
+  autoSharpness: { on: true, games: {} },
   maxReconnectAttempts: 5,
   autoCheckUpdates: true,
   telemetryOptIn: false,
@@ -310,6 +311,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     networkProfiles: sanitizeNetworkProfiles(r.networkProfiles),
     autoReconnect: bool(r.autoReconnect, d.autoReconnect),
     retryLowStart: bool(r.retryLowStart, d.retryLowStart),
+    autoSharpness: sanitizeAutoSharpness(r.autoSharpness),
     maxReconnectAttempts: Math.round(num(r.maxReconnectAttempts, 0, 20, d.maxReconnectAttempts)),
     autoCheckUpdates: bool(r.autoCheckUpdates, d.autoCheckUpdates),
     telemetryOptIn: bool(r.telemetryOptIn, false),
@@ -328,6 +330,18 @@ export function sanitizePerGame(v: unknown): Record<string, GameSetup> {
     if (raw.kbmLayout === 'foot' || raw.kbmLayout === 'driving' || raw.kbmLayout === 'menus') setup.kbmLayout = raw.kbmLayout
     out[id] = setup
   }
+  return out
+}
+
+export function sanitizeAutoSharpness(v: unknown): Settings['autoSharpness'] {
+  const out: Settings['autoSharpness'] = { on: true, games: {} }
+  if (!isObj(v)) return out
+  out.on = bool(v.on, true)
+  if (isObj(v.games))
+    for (const [id, raw] of Object.entries(v.games).slice(0, 300)) {
+      if (!/^\d{1,12}$/.test(id) || !isObj(raw) || typeof raw.name !== 'string' || typeof raw.value !== 'number') continue
+      out.games[id] = { name: raw.name.slice(0, 120), value: num(raw.value, 0, 1, 0.3), sessions: Math.round(num(raw.sessions, 1, 1000, 1)) }
+    }
   return out
 }
 

@@ -143,6 +143,57 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'autosharp') {
+    // Needs NEXUS_DEMO_STREAM=1. Auto sharpness judges the loopback scene, applies it, A/B flips it
+    // in Stream settings, and the learned strength is saved for the game.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, favoriteConsoleId: 'DEMO-1', lastSeenVersion: '${app.getVersion()}', activeProfileId: 'balanced', autoSharpness: { on: true, games: {} } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('button', 'Play')
+    await wait(9000)
+    const cfg = () => js(`window.__nxSession?.renderer.currentConfig().sharpness ?? null`)
+    const before = await cfg()
+    const poke = () => win.webContents.sendInputEvent({ type: 'mouseMove', x: 700, y: 500 })
+    await poke()
+    await js(`document.querySelector('[aria-label="Stream settings"]')?.click()`)
+    const status = await js(`(async () => { for (let i = 0; i < 400; i++) { const t = [...document.querySelectorAll('.faint')].find((x) => /judged|learned/.test(x.textContent)); if (t) return t.textContent; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
+    const tuned = await cfg()
+    await shot('autosharp-01-panel')
+    await clickText('.segmented button', 'B · Profile')
+    await wait(400)
+    const showingB = await cfg()
+    await clickText('.segmented button', 'A · Auto')
+    await wait(400)
+    const backToA = await cfg()
+    const saved = await js(`(async () => { for (let i = 0; i < 400; i++) { const s = await window.nexus.settings.get(); const g = s.autoSharpness.games['1000']; if (g) return g; await new Promise((r) => setTimeout(r, 150)) } return null })()`)
+    const logs = await js(`window.nexus.logs.recent().then((l) => l.filter((e) => /Auto sharpness/.test(e.message)).map((e) => e.message))`)
+    fs.writeFileSync(path.join(outDir, 'autosharp.json'), JSON.stringify({ before, status, tuned, showingB, backToA, saved, logs }, null, 1))
+    app.quit()
+    return
+  }
+  if (only === 'pictureab') {
+    // Picture: A/B on the test scene, Use B, and the learned list with Forget.
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}', activeProfileId: 'cinematic', autoSharpness: { on: true, games: { '1000': { name: 'Demo Racer', value: 0.45, sessions: 3 }, '1001': { name: 'Sample Quest', value: 0.25, sessions: 1 } } } }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Picture')
+    const b = await js(`(async () => { for (let i = 0; i < 100; i++) { const x = [...document.querySelectorAll('.segmented button')].find((e) => e.textContent.startsWith('B · Auto')); if (x) return x.textContent; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
+    await clickText('.segmented button', 'B · Auto')
+    await wait(400)
+    await js(`[...document.querySelectorAll('.card')].find((c) => c.textContent.includes('Auto sharpness'))?.scrollIntoView({ block: 'center' })`)
+    await wait(300)
+    await shot('pictureab-01')
+    const learned = await js(`[...document.querySelectorAll('.learned-list li')].map((l) => l.innerText.split(String.fromCharCode(10)).join(' | '))`)
+    await clickText('button', "Use B as this profile")
+    await wait(300)
+    const aAfter = await js(`[...document.querySelectorAll('.segmented button')].find((e) => e.textContent.startsWith('A · '))?.textContent`)
+    await clickText('.learned-list button', 'Forget')
+    await wait(400)
+    const afterForget = await js(`document.querySelectorAll('.learned-list li').length`)
+    fs.writeFileSync(path.join(outDir, 'pictureab.json'), JSON.stringify({ b, learned, aAfter, afterForget }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'lowstart') {
     // Needs NEXUS_DEMO=1 NEXUS_DEMO_STREAM=1. The loopback console claims 1080p but sends 720p: the
     // app should reconnect once by itself, then offer a button when the next start is low too.

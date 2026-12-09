@@ -27,7 +27,7 @@ export const ipcTransport: SignalingTransport = {
 }
 
 let demoFlag: Promise<boolean> | null = null
-const isDemo = () =>
+export const isDemo = () =>
   (demoFlag ??= nx()
     .app.info()
     .then((i) => !!i.demo)

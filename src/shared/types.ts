@@ -174,6 +174,8 @@ export interface Settings {
   autoReconnect: boolean
   /** Reconnect once when the console starts a stream at 720p on a healthy connection. */
   retryLowStart: boolean
+  /** Sharpening strength judged from each game's picture and learned per game (decimal title ID). */
+  autoSharpness: { on: boolean; games: Record<string, { name: string; value: number; sessions: number }> }
   maxReconnectAttempts: number
   autoCheckUpdates: boolean
   telemetryOptIn: boolean

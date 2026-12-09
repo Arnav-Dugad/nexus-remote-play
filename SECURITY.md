@@ -34,6 +34,10 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 * Message text is kept only in memory (30 seconds in the main process, the open window's memory in the renderer). It is never written to disk, logged or included in diagnostics. Signing out clears it with the other cached account data.
 * Links inside messages open in the browser only when they are `https://` web links; app links and other schemes are dropped.
 
+## Auto sharpness
+
+* Every few seconds during a stream the renderer copies a 256×144 crop of the decoded frame to an in-memory canvas and computes three numbers (detail, contrast, blockiness). Pixels are never saved or sent; only the chosen strength per game (a number and the game's name, keyed by title ID) is stored in settings.
+
 ## Logging and diagnostics
 
 * All log lines and diagnostic reports pass through `src/shared/redact.ts`: JWTs, bearer/XBL3.0 headers, MSA tokens, long opaque blobs, OAuth `code`/`state`, e-mail addresses, public IP addresses, Xbox user IDs inside service addresses (`xuid(…)`) and 16-hex-digit console IDs are removed; sensitive keys (token, gamertag, xuid, credential…) are masked in structured data. Unit tests cover this.

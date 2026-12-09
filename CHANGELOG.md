@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.68.0 (2026-12-09)
+
+- **Auto sharpness**: while you stream, the app looks at the picture every few seconds (how detailed it is, how much compression shows, how far it's stretched to your screen) and picks a sharpening strength for that game. It refines it over your next sessions, so each game ends up with its own. Smooth-looking games get more, busy and detailed ones less, and blocky low-bitrate pictures less again so blocks aren't amplified.
+- **A/B**: in Stream settings, flip between **A · Auto** and **B · Profile** to compare on the real game. In Picture, compare your strength with what auto picks for the test scene, use it with one click, and see (and forget) what's been learned for each game.
+- Turn it off in Stream settings or Picture; your profile's strength is used then.
+
 ## 0.67.0 (2026-12-09)
 
 - **Fix for 720p starts**: sometimes the Xbox starts a stream at 720p and stays there, even on a fast connection where the next stream gets 1080p (seen in your diagnostics: same profile, same network, the console reporting 1080p, the whole session at 720p). The app now notices within about 15 seconds and, when your connection is healthy, starts a fresh stream once by itself. If it happens again soon after, you get a **Reconnect for 1080p** button instead. It never fights a struggling network. Turn it off in Settings › General › Fix low-resolution starts.

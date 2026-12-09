@@ -10,7 +10,7 @@ import { PerformanceOverlay } from '../components/PerformanceOverlay'
 import { Callout, Modal, Segmented, Select, Slider, Switch } from '../components/ui'
 import { KeyGuide, keyLabel } from '../components/KeyGuide'
 import { KBM_LAYOUTS } from '../../../shared/settings'
-import { autoTransport, nx, uiLog } from '../lib/bridge'
+import { autoTransport, isDemo, nx, uiLog } from '../lib/bridge'
 import { streamingIssues, useRecentTitles, useXboxStatus } from '../lib/xbl'
 import { clearBaselines, noteBaseline, sessionBaselines } from '../lib/sessionUnlocks'
 import { achievementView, formatRarity, rarityTier } from '../lib/achievements'
@@ -22,6 +22,7 @@ import { moveFocus, useGamepadNav } from '../hooks/useGamepadNav'
 import { PadGlyph } from '../components/ButtonHints'
 import { VirtualPad } from '../components/VirtualPad'
 import { openReportProblem } from '../components/ReportProblem'
+import { learn, measureDetail, recommendSharpness, usable, type FrameDetail } from '../lib/sharpness'
 import { clearLowStartRetry, lowStartVerdict, takeLowStartRetry, targetHeight, type LowStartSample } from '../lib/lowStart'
 
 const STEPS: { state: SessionState; label: string }[] = [
@@ -133,6 +134,54 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
 
   // ----- live quality badge -----
   const [quality, setQuality] = useState<{ w: number; h: number; fps: number } | null>(null)
+
+  // ----- auto sharpness: judged from the picture, learned per game (lib/sharpness.ts) -----
+  const [sharpAb, setSharpAb] = useState<'auto' | 'profile'>('auto')
+  const [autoSharp, setAutoSharp] = useState<{ value: number; source: 'learned' | 'tuned' | 'measuring'; sessions?: number } | null>(null)
+  const sharpOn = settings.autoSharpness.on && profile.settings.renderMode === 'enhanced' && profile.settings.sharpen !== 'none'
+  const isStreaming = state === 'streaming'
+  useEffect(() => {
+    setAutoSharp(null)
+    if (!sharpOn || !titleId || isHomeTitle(titleId) || !isStreaming) return
+    const learned = settingsRef.current.autoSharpness.games[titleId]
+    setAutoSharp(learned ? { value: learned.value, source: 'learned', sessions: learned.sessions } : { value: profile.settings.sharpness, source: 'measuring' })
+    const samples: FrameDetail[] = []
+    let applied = !!learned
+    let saved = false
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 144
+    const g = canvas.getContext('2d', { willReadFrequently: true })
+    const name = title ?? 'This game'
+    const tick = () => {
+      const v = container.current?.querySelector('video')
+      if (document.hidden || !g || !v || v.videoWidth < 256 || v.videoHeight < 144) return
+      // A centre crop at the stream's own resolution (x on the 16-pixel macroblock grid).
+      g.drawImage(v, Math.floor((v.videoWidth - 256) / 32) * 16, Math.floor((v.videoHeight - 144) / 2), 256, 144, 0, 0, 256, 144)
+      samples.push(measureDetail(g.getImageData(0, 0, 256, 144).data, 256, 144))
+      if (samples.length > 40) samples.shift()
+      const rec = recommendSharpness(samples, v.videoHeight, Math.round(window.innerHeight * devicePixelRatio))
+      if (rec === null) return
+      if (!applied) {
+        applied = true
+        setAutoSharp({ value: rec, source: 'tuned' })
+        log.info(`Auto sharpness for ${titleId}: ${Math.round(rec * 100)}% (stream ${v.videoWidth}x${v.videoHeight})`)
+      }
+      if (!saved && samples.filter(usable).length >= 15) {
+        saved = true
+        // A first-time game: the longer look refines what was applied at first.
+        if (!learned) setAutoSharp({ value: rec, source: 'tuned' })
+        void saveSettings((x) => ({ ...x, autoSharpness: { ...x.autoSharpness, games: { ...x.autoSharpness.games, [titleId]: { name, ...learn(x.autoSharpness.games[titleId], rec) } } } }))
+      }
+    }
+    const t = setInterval(tick, 3000)
+    return () => clearInterval(t)
+    // Per game and per stream; the profile's own strength is only the starting point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharpOn, titleId, isStreaming])
+  useEffect(() => {
+    void session?.setSharpnessOverride(autoSharp && autoSharp.source !== 'measuring' && sharpAb === 'auto' ? autoSharp.value : null)
+  }, [session, autoSharp, sharpAb])
   // ----- Game Network Mode: on while streaming, everything restored afterwards -----
   const [netMode, setNetMode] = useState<NetModeStatus | null>(null)
   const netModeOn = settings.gameNetworkMode && state === 'streaming'
@@ -296,6 +345,8 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         }
       }
     }
+    // Development demo only: the capture flows read the live session.
+    void isDemo().then((d) => d && ((window as unknown as { __nxSession?: StreamSession }).__nxSession = s))
     if (settings.display.startFullscreen) void nx().app.setFullscreen(true)
     void s.start()
     const offPower = nx().app.onPowerEvent((e) => void s.handlePowerEvent(e))
@@ -902,7 +953,16 @@ function StreamView({ consoleId, consoleName, onRetry }: { consoleId: string; co
         <div style={{ position: 'absolute', bottom: 84, left: '50%', transform: 'translateX(-50%)', zIndex: 31, width: 380 }} className="card" onMouseEnter={() => hideTimer.current && clearTimeout(hideTimer.current)}>
           {panel === 'audio' && <AudioPanel />}
           {panel === 'controller' && <ControllerPanel pads={pads} onTest={(slot) => session?.input.testRumble(slot)} />}
-          {panel === 'quality' && <QualityPanel compare={compare} setCompare={setCompare} game={titleId && title ? { id: titleId, name: title } : null} onRemember={rememberGame} netMode={netMode} />}
+          {panel === 'quality' && (
+            <QualityPanel
+              compare={compare}
+              setCompare={setCompare}
+              game={titleId && title ? { id: titleId, name: title } : null}
+              onRemember={rememberGame}
+              netMode={netMode}
+              sharp={{ auto: autoSharp, ab: sharpAb, setAb: setSharpAb }}
+            />
+          )}
           {panel === 'achievements' && titleId && <AchievementsPanel titleId={titleId} title={title} />}
           {panel === 'latency' && <LatencyPanel samples={latencySamples} refreshHz={store.hardware?.displays.find((d) => d.primary)?.refreshHz ?? 60} />}
           {panel === 'games' && <GamesPanel consoleId={consoleId} current={title} onLaunched={() => setPanel(null)} />}
@@ -1151,9 +1211,25 @@ function ControllerPanel({ pads, onTest }: { pads: ConnectedPad[]; onTest: (slot
   )
 }
 
-function QualityPanel({ compare, setCompare, game, onRemember, netMode }: { compare: boolean; setCompare: (v: boolean) => void; game: { id: string; name: string } | null; onRemember: (on: boolean) => void; netMode: NetModeStatus | null }) {
+type SharpState = { auto: { value: number; source: 'learned' | 'tuned' | 'measuring'; sessions?: number } | null; ab: 'auto' | 'profile'; setAb: (v: 'auto' | 'profile') => void }
+
+function QualityPanel({ compare, setCompare, game, onRemember, netMode, sharp }: { compare: boolean; setCompare: (v: boolean) => void; game: { id: string; name: string } | null; onRemember: (on: boolean) => void; netMode: NetModeStatus | null; sharp: SharpState }) {
   const { settings, saveSettings, profile } = useStore()
   const remembered = !!game && !!settings.perGame[game.id]
+  const pct = (v: number) => `${Math.round(v * 100)}%`
+  const enhanced = profile.settings.renderMode === 'enhanced' && profile.settings.sharpen !== 'none'
+  const a = sharp.auto
+  const sharpStatus = !settings.autoSharpness.on
+    ? `Off · the profile's ${pct(profile.settings.sharpness)} is used`
+    : !enhanced
+      ? 'Needs a profile with GPU enhancement and a sharpener'
+      : !a
+        ? 'Starts when a game is in front'
+        : a.source === 'measuring'
+          ? "Measuring this game's picture…"
+          : a.source === 'tuned'
+            ? `${pct(a.value)} for ${game?.name ?? 'this game'}, judged from its picture`
+            : `${pct(a.value)} for ${game?.name ?? 'this game'}, learned over ${a.sessions ?? 1} session${(a.sessions ?? 1) === 1 ? '' : 's'}`
   return (
     <div className="col">
       <h3>Stream settings</h3>
@@ -1195,6 +1271,31 @@ function QualityPanel({ compare, setCompare, game, onRemember, netMode }: { comp
             </span>
           </span>
           <Switch label={`Remember for ${game.name}`} checked={remembered} onChange={onRemember} />
+        </div>
+      )}
+      <div className="row between">
+        <span>
+          Auto sharpness
+          <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+            {sharpStatus}
+          </span>
+        </span>
+        <Switch label="Auto sharpness" checked={settings.autoSharpness.on} onChange={(v) => void saveSettings((x) => ({ ...x, autoSharpness: { ...x.autoSharpness, on: v } }))} />
+      </div>
+      {settings.autoSharpness.on && enhanced && a && a.source !== 'measuring' && (
+        <div className="col" style={{ gap: 6 }}>
+          <Segmented
+            label="Compare sharpness"
+            value={sharp.ab}
+            options={[
+              { value: 'auto', label: `A · Auto ${pct(a.value)}` },
+              { value: 'profile', label: `B · Profile ${pct(profile.settings.sharpness)}` }
+            ]}
+            onChange={sharp.setAb}
+          />
+          <span className="faint" style={{ fontSize: 12 }}>
+            Flip between A and B to compare. {sharp.ab === 'profile' ? 'Showing your profile’s strength.' : 'Showing the auto strength.'}
+          </span>
         </div>
       )}
       <div className="row between">

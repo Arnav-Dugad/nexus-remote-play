@@ -116,6 +116,11 @@ export class VideoRenderer {
   }
 
   /** Before/after comparison: fraction 0..1 of the width shown unprocessed, or -1 to disable. */
+  /** The settings being drawn with (development checks). */
+  currentConfig(): Readonly<StreamProfileSettings> {
+    return this.cfg
+  }
+
   setCompareSplit(split: number): void {
     this.split = split
   }

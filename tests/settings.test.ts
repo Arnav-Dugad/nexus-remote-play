@@ -218,3 +218,9 @@ describe('privacy redaction in service addresses', () => {
     expect(out).toContain('xuid([redacted])')
   })
 })
+
+it('keeps learned sharpness per game within bounds', () => {
+  const s = sanitizeSettings({ autoSharpness: { on: false, games: { '1234': { name: 'Racer', value: 3, sessions: 2 }, bad: { name: 'x', value: 0.3 }, '99': { value: 0.2 } } } })
+  expect(s.autoSharpness).toEqual({ on: false, games: { '1234': { name: 'Racer', value: 1, sessions: 2 } } })
+  expect(sanitizeSettings({}).autoSharpness).toEqual({ on: true, games: {} })
+})
