@@ -38,6 +38,10 @@ Please open a private security advisory on GitHub (Security › Report a vulnera
 
 * Every few seconds during a stream the renderer copies a 256×144 crop of the decoded frame to an in-memory canvas and computes three numbers (detail, contrast, blockiness). Pixels are never saved or sent; only the chosen strength per game (a number and the game's name, keyed by title ID) is stored in settings.
 
+## Away-from-home check
+
+* Runs only when the user clicks **Check this network** in Network Lab. One WebRTC connection asks two public STUN servers (`stun.l.google.com:19302`, `stun.cloudflare.com:3478`) for this network's outside address and port, to tell direct-friendly ("cone") NATs from symmetric ones. The servers see the public IP address, as any website does; the app sends nothing else, and the addresses are not stored, logged or shown.
+
 ## Logging and diagnostics
 
 * All log lines and diagnostic reports pass through `src/shared/redact.ts`: JWTs, bearer/XBL3.0 headers, MSA tokens, long opaque blobs, OAuth `code`/`state`, e-mail addresses, public IP addresses, Xbox user IDs inside service addresses (`xuid(…)`) and 16-hex-digit console IDs are removed; sensitive keys (token, gamertag, xuid, credential…) are masked in structured data. Unit tests cover this.

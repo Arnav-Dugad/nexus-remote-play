@@ -143,6 +143,28 @@ export async function devCapture(win: BrowserWindow, outDir: string): Promise<vo
     app.quit()
     return
   }
+  if (only === 'awaycheck') {
+    // Away-from-home check on this PC's real network (two public STUN servers). Records the verdict
+    // shape only: NAT kind, path, profile, step count (no addresses).
+    await js(`window.nexus.settings.get().then(s => window.nexus.settings.set({ ...s, onboardingComplete: true, lastSeenVersion: '${app.getVersion()}', activeProfileId: 'balanced' }))`)
+    await js('location.reload()')
+    await wait(2500)
+    await clickText('.tab', 'Network')
+    await wait(800)
+    await clickText('button', 'Check this network')
+    const t0 = Date.now()
+    const verdict = await js(`(async () => { for (let i = 0; i < 300; i++) { const v = document.querySelector('.away-verdict'); if (v) return { path: v.className.replace('away-verdict', '').trim(), headline: v.querySelector('strong')?.textContent, chips: [...v.querySelectorAll('.chip')].map((c) => c.textContent.replace(/[0-9]+ ms/, 'N ms')), points: v.querySelectorAll('li').length, profile: v.querySelector('.away-profile strong')?.textContent, steps: document.querySelectorAll('.away-steps li.done').length }; await new Promise((r) => setTimeout(r, 100)) } return null })()`)
+    const tookS = Math.round((Date.now() - t0) / 1000)
+    await js(`document.querySelector('.away-verdict')?.scrollIntoView({ block: 'center' })`)
+    await wait(300)
+    await shot('away-01')
+    await clickText('.away-profile button', 'Use ')
+    await wait(500)
+    const active = await js(`window.nexus.settings.get().then((s) => s.activeProfileId)`)
+    fs.writeFileSync(path.join(outDir, 'awaycheck.json'), JSON.stringify({ verdict, tookS, active }, null, 1))
+    app.quit()
+    return
+  }
   if (only === 'autosharp') {
     // Needs NEXUS_DEMO_STREAM=1. Auto sharpness judges the loopback scene, applies it, A/B flips it
     // in Stream settings, and the learned strength is saved for the game.

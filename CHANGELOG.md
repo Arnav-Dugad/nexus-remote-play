@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.69.0 (2026-12-09)
+
+- **Playing away from home?** (Network Lab): run it on the network you'll stream from, like a friend's house, a hotel or another country. It checks whether that network lets your PC reach your Xbox directly or only through Microsoft's relay (it finds the network's NAT type), how far away Xbox is from there, and whether IPv6 works. Then it tells you in plain words what to expect, with the profile to use and a one-click switch. It also reminds you to run Test remote play on the Xbox for the home side.
+
 ## 0.68.0 (2026-12-09)
 
 - **Auto sharpness**: while you stream, the app looks at the picture every few seconds (how detailed it is, how much compression shows, how far it's stretched to your screen) and picks a sharpening strength for that game. It refines it over your next sessions, so each game ends up with its own. Smooth-looking games get more, busy and detailed ones less, and blocky low-bitrate pictures less again so blocks aren't amplified.

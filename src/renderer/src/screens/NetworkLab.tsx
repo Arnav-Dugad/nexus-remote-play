@@ -9,6 +9,7 @@ import { nx } from '../lib/bridge'
 import { useXboxStatus } from '../lib/xbl'
 import { openReportProblem } from '../components/ReportProblem'
 import { useStore } from '../lib/store'
+import { awayAdvice, runNatCheck, type AwayAdvice, type NatResult } from '../lib/natCheck'
 
 interface Finding {
   tone: 'ok' | 'warn' | 'danger' | 'info'
@@ -199,6 +200,8 @@ export function NetworkLab() {
         </Card>
       )}
 
+      <AwayCheck past={relayCompare} />
+
       <Card
         title={rec ? `Session · ${rec.consoleName} · ${new Date(rec.startedAt).toLocaleString()}` : 'Session history'}
         icon="chart"
@@ -309,5 +312,89 @@ function XboxLiveStatusLine() {
       <span className={`dot ${st.ok ? 'ok' : 'warn'}`} />
       {st.ok ? 'Xbox Live: all services running' : `Xbox Live: problems with ${st.issues.map((i) => i.service).join(', ')}`}
     </span>
+  )
+}
+
+const NAT_LABEL: Record<NatResult['kind'], string> = { open: 'Open (no NAT)', cone: 'Allows direct connections', symmetric: 'Strict (symmetric NAT)', 'udp-blocked': 'Game traffic blocked' }
+
+/** Guided check before streaming from somewhere else: this network's NAT, the distance to Xbox and a profile. */
+function AwayCheck({ past }: { past: { direct: number[]; relay: number[] } }) {
+  const { probe, runProbe, account, settings, saveSettings, toast } = useStore()
+  const [step, setStep] = useState(-1)
+  const [result, setResult] = useState<{ nat: NatResult; advice: AwayAdvice } | null>(null)
+  const steps = ['This network', 'Direct or relayed', 'Distance to Xbox']
+  const run = async () => {
+    setResult(null)
+    setStep(0)
+    let p = probe
+    if (account.signedIn) p = (await runProbe(false)) ?? p
+    setStep(1)
+    const nat = await runNatCheck()
+    setStep(2)
+    await new Promise((r) => setTimeout(r, 300))
+    setResult({ nat, advice: awayAdvice(nat, p?.tcpRttMedianMs ?? null, p?.connectionType === 'wifi', past) })
+    setStep(3)
+  }
+  const recommended = result && allProfiles(settings.customProfiles).find((x) => x.id === result.advice.profileId)
+  const busy = step >= 0 && step < 3
+  return (
+    <Card title="Playing away from home?" icon="globe" actions={<InfoTip text="Run this on the network you'll stream from (a friend's house, a hotel, another country). It asks two public STUN servers (Google and Cloudflare) how this network looks from outside, the same thing every video call does. They see this network's public address, like any website; nothing is saved or shown." />}>
+      <div className="col away">
+        <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-13)' }}>
+          Checks whether this network lets your PC reach your Xbox directly or only through Microsoft's relay, how far away Xbox is from here, and which profile to use.
+        </p>
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <button className="btn primary" onClick={() => void run()} disabled={busy}>
+            {busy ? <span className="spinner" style={{ borderTopColor: 'var(--text-inverse)' }} /> : <Icon name="route" size={16} />} {result ? 'Check again' : 'Check this network'}
+          </button>
+          {step >= 0 && (
+            <ol className="away-steps" aria-label="Progress">
+              {steps.map((label, i) => (
+                <li key={label} className={i < step ? 'done' : i === step ? 'now' : ''}>
+                  <Icon name={i < step ? 'check' : 'clock'} size={13} /> {label}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        {result && (
+          <div className={`away-verdict ${result.advice.path}`} role="status">
+            <div className="away-head">
+              <strong>{result.advice.headline}</strong>
+              <span className="away-chips">
+                <span className="chip static">{NAT_LABEL[result.nat.kind]}</span>
+                {result.nat.ipv6 && <span className="chip static">IPv6</span>}
+                {probe?.tcpRttMedianMs != null && <span className="chip static">Xbox {Math.round(probe.tcpRttMedianMs)} ms</span>}
+              </span>
+            </div>
+            <ul>
+              {result.advice.points.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            {recommended && (
+              <div className="row between away-profile">
+                <span>
+                  Recommended profile: <strong>{recommended.name}</strong>
+                  <span className="faint" style={{ display: 'block', fontSize: 12 }}>
+                    {recommended.description}
+                  </span>
+                </span>
+                {settings.activeProfileId === recommended.id ? (
+                  <span className="chip static on">In use</span>
+                ) : (
+                  <button
+                    className="btn sm primary"
+                    onClick={() => void saveSettings((x) => ({ ...x, activeProfileId: recommended.id })).then(() => toast({ title: `${recommended.name} profile active`, tone: 'ok' }))}
+                  >
+                    Use {recommended.name}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
   )
 }
